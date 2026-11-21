@@ -332,6 +332,7 @@ namespace RepoCity.EditorTools
         /// Screenshots/glitch-editor-{none,analog,digital,fallback}.png: the main camera with each effect at the web test's
         /// strengths, to compare with the web build (index.html?glitch).
         /// </summary>
+        [MenuItem("Repo City/Save Glitch Shots", priority = 23)]
         public static void SaveGlitchShots()
         {
             var cam = Camera.main;
