@@ -37,6 +37,7 @@ No code copied; our code follows these designs and says so where it does.
 | Uncommitted Memory's weight rule (an item fits only if it stays under the cap) | [RaulMrSouza/Unity-Crafting-System](https://github.com/RaulMrSouza/Unity-Crafting-System) `Inventory.TryAdd` | MIT |
 | The inventory as a model that raises a change event | [SunnyValleyStudio/Unity-Inventory-system-using-SO-and-MVC](https://github.com/SunnyValleyStudio/Unity-Inventory-system-using-SO-and-MVC) `InventorySO` | MIT |
 | The save as a JsonUtility object, with a ledger of finished ids so a run settles once | [UnityTechnologies/open-project-1](https://github.com/UnityTechnologies/open-project-1) `SaveSystem` | Apache-2.0 |
+| Contracts as data plus an instance that completes exactly once | [ashblue/unity-quest-journal](https://github.com/ashblue/unity-quest-journal) `QuestInstance` | MIT |
 
 ## Fonts
 

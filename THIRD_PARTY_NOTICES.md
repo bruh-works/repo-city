@@ -165,6 +165,8 @@ No code was copied from these; Repo City's own code follows their designs and na
   (MIT), https://github.com/SunnyValleyStudio/Unity-Inventory-system-using-SO-and-MVC
 - The save as a JsonUtility object with a ledger of finished ids: UnityTechnologies/open-project-1, `SaveSystem`
   (Apache-2.0), https://github.com/UnityTechnologies/open-project-1
+- Contracts as data plus an instance that completes exactly once: ashblue/unity-quest-journal, `QuestInstance` (MIT),
+  https://github.com/ashblue/unity-quest-journal
 
 ## Packages
 

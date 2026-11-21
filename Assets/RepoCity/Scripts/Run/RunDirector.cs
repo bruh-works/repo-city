@@ -38,12 +38,26 @@ namespace RepoCity.Run
         /// <summary>For tests: act as if E is held down.</summary>
         public bool TestHold { get; set; }
 
+        /// <summary>The Dispatch terminal's city menu is up.</summary>
+        public bool DispatchOpen { get; private set; }
+        /// <summary>Any run menu or screen is up (the game holds Esc and the map back while one is).</summary>
+        public bool MenuOpen => DispatchOpen || OfferOpen || ScreenOpen;
+        /// <summary>Where Repo Man stands to use the Dispatch terminal, on the plaza.</summary>
+        public Vector3 DispatchSpot { get; private set; }
+        /// <summary>Red beacons up on this run's open contracts.</summary>
+        public int BeaconCount => beacons.Count;
+
         RepoCityGame game;
         GameHud hud;
-        GameObject marker;
+        GameObject marker, terminal;
         KinoGlitch.AnalogGlitchController glitch;
         float nextPulse, pulseUntil;
         bool dismissRequested;
+        string dispatchChoice;
+        readonly Dictionary<string, GameObject> beacons = new Dictionary<string, GameObject>();
+        readonly Dictionary<string, Vector3> contractDoors = new Dictionary<string, Vector3>();
+        Dictionary<string, int> repoIndex;
+        static readonly Color Red = new Color(0.973f, 0.318f, 0.286f);
 
         public void Init(RepoCityGame owner, GameHud gameHud)
         {
@@ -55,9 +69,245 @@ namespace RepoCity.Run
             Session.Changed += OnChanged;
             Session.Bus.SubscribeTo<ExtractionOpened>(OnExtractionOpened);
             Session.Bus.SubscribeTo<StageChanged>(OnStageChanged);
+            Session.Bus.SubscribeTo<RunStarted>(OnRunStarted);
+            Session.Bus.SubscribeTo<ContractCompleted>(OnContractCompleted);
             var cam = Camera.main;
             if (cam != null) glitch = cam.GetComponent<KinoGlitch.AnalogGlitchController>();
             if (store.LoadNote.Length > 0) Debug.LogWarning($"Repo City: {store.LoadNote}");
+            BuildTerminal();
+        }
+
+        int RepoIndex(string id)
+        {
+            if (repoIndex == null)
+            {
+                repoIndex = new Dictionary<string, int>();
+                var repos = game.city.City.repos;
+                for (int i = 0; i < repos.Length; i++) repoIndex[repos[i].id] = i;
+            }
+            return repoIndex.TryGetValue(id, out int ri) ? ri : -1;
+        }
+
+        // ---------- contracts ----------
+
+        // A contract's tower door in the real city Repo Man is in, if it has one and the repo still has an open bug.
+        bool ContractDoor(ContractDef def, out CityDoors.Door door)
+        {
+            door = default;
+            int ri = RepoIndex(def.repo);
+            return ri >= 0 && game.city.Bugs.Remaining(ri) > 0 && game.Real.TryDoor(ri, out door);
+        }
+
+        /// <summary>
+        /// This run's contracts in the real city just built: one for the drill, up to three otherwise, among repos with
+        /// a tower here and an open bug left; nearest to "from" first when given (a deploy through a repo's own table).
+        /// </summary>
+        public List<ContractDef> PickContracts(Vector3? from)
+        {
+            int count = Session.Drill ? ContractBook.DrillContracts : ContractBook.RunContracts;
+            return ContractBook.Pick(game.Real.Manifest.slug, count, def => ContractDoor(def, out var door) ? door.position : (Vector3?)null, from);
+        }
+
+        /// <summary>
+        /// Where a run from the Dispatch terminal comes out: a tower door about 220 m from the first contract's, so
+        /// there's a short walk to it (never a contract's own door). With no contract, the first tower.
+        /// </summary>
+        public CityDoors.Door PickArrival(List<ContractDef> contracts)
+        {
+            var doors = game.Real.Doors;
+            if (contracts == null || contracts.Count == 0 || !ContractDoor(contracts[0], out var target)) return doors[0];
+            var taken = new HashSet<int>();
+            foreach (var def in contracts) taken.Add(RepoIndex(def.repo));
+            int best = 0;
+            float bestScore = float.MaxValue;
+            for (int i = 0; i < doors.Count; i++)
+            {
+                var d = doors[i].position - target.position;
+                d.y = 0f;
+                float dist = d.magnitude;
+                float score = Mathf.Abs(dist - 220f) + (dist < 120f ? 1000f : 0f) + (taken.Contains(doors[i].repoIndex) ? 5000f : 0f);
+                if (score < bestScore) { bestScore = score; best = i; }
+            }
+            return doors[best];
+        }
+
+        // The run is under way: a red beacon on each contract's tower, and the waypoint on the nearest one.
+        void OnRunStarted(ref RunStarted e)
+        {
+            RemoveBeacons();
+            if (e.runId != Session.RunId || !game.InRealCity) return;
+            foreach (var contract in Session.Contracts)
+                if (ContractDoor(contract.Def, out var door))
+                {
+                    contractDoors[contract.Def.id] = door.position;
+                    beacons[contract.Def.id] = BuildBeacon(door);
+                }
+            var next = NextContract(out var at);
+            if (next != null) game.SetWaypoint(at, $"Contract: {next.Def.repo}", RepoIndex(next.Def.repo));
+        }
+
+        void OnContractCompleted(ref ContractCompleted e)
+        {
+            if (e.runId != Session.RunId) return;
+            if (beacons.TryGetValue(e.contractId, out var beacon)) { Destroy(beacon); beacons.Remove(e.contractId); }
+        }
+
+        /// <summary>The nearest contract not done yet, and its door.</summary>
+        ContractInstance NextContract(out Vector3 door)
+        {
+            ContractInstance best = null;
+            door = default;
+            float bestDist = float.MaxValue;
+            var from = game.OutdoorPosition;
+            foreach (var contract in Session.Contracts)
+            {
+                if (contract.Complete || !contractDoors.TryGetValue(contract.Def.id, out var at)) continue;
+                var d = at - from;
+                d.y = 0f;
+                if (d.sqrMagnitude < bestDist) { bestDist = d.sqrMagnitude; best = contract; door = at; }
+            }
+            return best;
+        }
+
+        // A red beam rising in front of a contract's tower door (the bug color), from above head height.
+        GameObject BuildBeacon(CityDoors.Door door)
+        {
+            var kit = new MeshKit();
+            var glow = Red.linear * 3f;
+            kit.Box(new Vector3(0f, 64f, 0f), new Vector3(0.35f, 120f, 0.35f), glow);
+            kit.Box(new Vector3(0f, 0.06f, 0f), new Vector3(2.4f, 0.12f, 2.4f), Quaternion.Euler(0f, 45f, 0f), glow);
+            var go = kit.Spawn("Contract beacon", null, game.glowMaterial);
+            go.transform.position = door.position + door.outward * 2.5f;
+            return go;
+        }
+
+        void RemoveBeacons()
+        {
+            foreach (var beacon in beacons.Values) if (beacon != null) Destroy(beacon);
+            beacons.Clear();
+            contractDoors.Clear();
+        }
+
+        // ---------- the Dispatch terminal (the brief's P0 hub terminal) ----------
+
+        // A console on the plaza, a few steps ahead and to the left of where a new game starts, facing that spot.
+        void BuildTerminal()
+        {
+            var spawn = game.PlazaSpawn;
+            var at = new Vector3(spawn.x - 5.5f, 0f, spawn.z + 6f);
+            var toSpawn = spawn - at;
+            toSpawn.y = 0f;
+            var kit = new MeshKit();
+            var body = new Color(0.03f, 0.16f, 0.12f);
+            var edge = new Color(0.2f, 1.3f, 0.8f);
+            var screen = new Color(0.25f, 1.6f, 1.1f);
+            kit.Box(new Vector3(0f, 0.5f, 0f), new Vector3(1.8f, 1.0f, 0.7f), body);
+            kit.Box(new Vector3(0f, 1.02f, 0f), new Vector3(1.9f, 0.05f, 0.8f), edge);
+            kit.Box(new Vector3(0f, 1.75f, -0.12f), new Vector3(1.7f, 1.05f, 0.08f), Quaternion.Euler(-12f, 0f, 0f), body);
+            kit.Box(new Vector3(0f, 1.75f, -0.07f), new Vector3(1.5f, 0.85f, 0.04f), Quaternion.Euler(-12f, 0f, 0f), screen);
+            kit.Box(new Vector3(-0.95f, 1.2f, 0f), new Vector3(0.06f, 2.4f, 0.06f), edge);
+            kit.Box(new Vector3(0.95f, 1.2f, 0f), new Vector3(0.06f, 2.4f, 0.06f), edge);
+            terminal = kit.Spawn("Dispatch terminal", null, game.glowMaterial);
+            terminal.transform.SetPositionAndRotation(at, Quaternion.LookRotation(-toSpawn.normalized));
+            terminal.AddComponent<BoxCollider>(); // solid: Repo Man stands at it, not in it
+            var label = InteriorBuilder.Label(terminal.transform, "DISPATCH", new Vector3(0f, 2.75f, 0f), Quaternion.identity, 0.42f,
+                                              new Color(0.62f, 1f, 0.75f), TextAnchor.MiddleCenter);
+            label.gameObject.AddComponent<FaceCamera>();
+            DispatchSpot = at + toSpawn.normalized * 1.4f;
+        }
+
+        /// <summary>The terminal's prompt, for RepoCityGame: in Repo City, between runs, standing at the terminal.</summary>
+        public Interaction DispatchInteraction(Vector3 position)
+        {
+            if (terminal == null || game.InRealCity || game.Inside || Session.InRun || MenuOpen) return null;
+            var d = position - DispatchSpot;
+            d.y = 0f;
+            if (d.sqrMagnitude > 2.2f * 2.2f) return null;
+            return new Interaction { prompt = "E  Dispatch: choose a real city to deploy to", run = () => StartCoroutine(DispatchMenu()) };
+        }
+
+        /// <summary>For tests: pick this city in the open Dispatch menu, as if chosen and confirmed.</summary>
+        public void DispatchChoose(string slug) => dispatchChoice = slug;
+
+        IEnumerator DispatchMenu()
+        {
+            var cities = game.Real.Index?.cities;
+            if (cities == null || cities.Length == 0) { hud.Toast("No real city is baked yet.", 3f); yield break; }
+            DispatchOpen = true;
+            var player = game.Player;
+            player.Frozen = true;
+            bool drill = Session.Extractions == 0;
+            // The drill's recommended city (Toronto) first, then the cities with the most contracts.
+            var list = new List<RealCityEntry>(cities);
+            int Contracts(RealCityEntry c) => ContractBook.For(c.slug)?.contracts.Length ?? 0;
+            list.Sort((a, b) =>
+            {
+                int pa = drill && a.slug == "toronto" ? 1 : 0, pb = drill && b.slug == "toronto" ? 1 : 0;
+                return pa != pb ? pb.CompareTo(pa) : Contracts(b).CompareTo(Contracts(a));
+            });
+            int selected = 0;
+            RealCityEntry chosen = null;
+            yield return null; // the E that opened it doesn't also deploy
+            while (DispatchOpen)
+            {
+                var sb = new StringBuilder();
+                sb.Append("DISPATCH\n");
+                sb.Append(drill ? "Next run: a 6:00 drill with 1 contract (your first extraction ends the drills)\n"
+                                : "Next run: 12:00 with up to 3 contracts\n");
+                var d = Store.Data;
+                sb.Append($"Banked: {Banked(d)}   Score {d.score:N0}   {d.extractions} extraction{(d.extractions == 1 ? "" : "s")}\n\n");
+                for (int i = 0; i < list.Count; i++)
+                {
+                    int n = Contracts(list[i]);
+                    sb.Append(i == selected ? ">  " : "    ");
+                    sb.Append($"{list[i].name}  ({n} contract{(n == 1 ? "" : "s")})");
+                    if (drill && list[i].slug == "toronto") sb.Append("   recommended for the drill");
+                    if (n == 0) sb.Append("   nothing to repair: the exit opens on arrival");
+                    sb.Append('\n');
+                }
+                var pick = ContractBook.For(list[selected].slug);
+                if (pick != null && pick.contracts.Length > 0)
+                {
+                    sb.Append($"\n{list[selected].name}: ");
+                    for (int i = 0; i < pick.contracts.Length && i < 3; i++) sb.Append((i > 0 ? ", " : "") + pick.contracts[i].repo);
+                    sb.Append(pick.contracts.Length > 3 ? ", ..." : "");
+                    sb.Append("\nEach repair: a Commit Fragment (2 units), uncommitted until you extract.");
+                }
+                sb.Append("\n\nW/S choose   E deploy   Esc cancel");
+                hud.SetScreen(sb.ToString());
+
+                var kb = Keyboard.current;
+                var pad = Gamepad.current;
+                if (kb != null)
+                {
+                    if (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame) selected = Mathf.Max(0, selected - 1);
+                    if (kb.sKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame) selected = Mathf.Min(list.Count - 1, selected + 1);
+                }
+                if (pad != null)
+                {
+                    if (pad.dpad.up.wasPressedThisFrame) selected = Mathf.Max(0, selected - 1);
+                    if (pad.dpad.down.wasPressedThisFrame) selected = Mathf.Min(list.Count - 1, selected + 1);
+                }
+                if (dispatchChoice != null)
+                {
+                    chosen = list.Find(c => c.slug == dispatchChoice);
+                    dispatchChoice = null;
+                    break;
+                }
+                if ((kb != null && (kb.eKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)) ||
+                    (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.buttonWest.wasPressedThisFrame)))
+                {
+                    chosen = list[selected];
+                    break;
+                }
+                if ((kb != null && (kb.escapeKey.wasPressedThisFrame || kb.qKey.wasPressedThisFrame)) || (pad != null && pad.buttonEast.wasPressedThisFrame)) break;
+                yield return null;
+            }
+            hud.SetScreen("");
+            DispatchOpen = false;
+            yield return null; // the key that closed it doesn't also do something else
+            if (chosen != null) game.StartCoroutine(game.Deploy(chosen));
+            else player.Frozen = false;
         }
 
         /// <summary>Uses another save (the smoke test's own, so the player's save is never touched), optionally empty.</summary>
@@ -76,9 +326,10 @@ namespace RepoCity.Run
             StopAllCoroutines();
             Session.Reset();
             RemoveMarker();
+            RemoveBeacons();
             SetGlitch(0f);
             Prompt = null;
-            ScreenOpen = OfferOpen = false;
+            ScreenOpen = OfferOpen = DispatchOpen = false;
             hud.SetScreen("");
             hud.SetRun("", Calm);
         }
@@ -259,6 +510,7 @@ namespace RepoCity.Run
             // An abandoned run that carried nothing just gets a line; anything else gets the screen.
             bool screen = extracted || s.End != RunEnd.Abandoned || (record != null && (record.items.Count > 0 || record.repairs.Count > 0));
             RemoveMarker();
+            RemoveBeacons();
             Prompt = null;
             if (OfferOpen) { hud.SetScreen(""); OfferOpen = false; }
             SetGlitch(extracted ? 0f : 0.35f); // a last burst as the world rewrites him
@@ -418,13 +670,22 @@ namespace RepoCity.Run
                 return;
             }
             string objective;
+            int openContracts = s.Contracts.Count - s.ContractsDone;
             if (s.State == RunState.Extracting) objective = $"EXTRACTING   {Mathf.CeilToInt(RunSession.HoldSeconds - s.Hold)} s";
-            else if (!s.ExtractionOpen) objective = $"Fix a bug in a {s.City} repo to open the extraction point";
+            else if (!s.ExtractionOpen)
+            {
+                var next = NextContract(out var at);
+                var d = at - game.OutdoorPosition;
+                d.y = 0f;
+                objective = next != null ? $"Contract: {ContractBook.Describe(next.Def)} ({d.magnitude:N0} m, red beacon)"
+                                         : $"Fix a contract's bug in {s.City} to open the extraction point";
+            }
             else if (marker != null)
             {
                 var d = ExtractionPoint - game.OutdoorPosition;
                 d.y = 0f;
-                objective = $"Extraction open: {d.magnitude:N0} m (gold marker)";
+                objective = $"Extraction open: {d.magnitude:N0} m (gold marker)" +
+                            (openContracts > 0 ? $"   {openContracts} more contract{(openContracts == 1 ? "" : "s")} for more memory" : "");
             }
             else objective = "Extraction open";
             var color = s.Remaining <= 60f ? Danger : s.Stage >= 2 ? Warning : Calm;

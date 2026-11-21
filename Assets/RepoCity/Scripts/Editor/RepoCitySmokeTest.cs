@@ -662,13 +662,34 @@ namespace RepoCity.EditorTools
             if (drillCity == null || drillRepo < 0) Check(false, "Toronto is baked, with a repo in Repo City to deploy from");
             else
             {
+                // The contracts, baked by Tools/bake/contracts.mjs from the real open issues of the repos placed in each city.
+                var torontoContracts = ContractBook.For("toronto");
+                int bakedContracts = 0;
+                foreach (var c in ContractBook.Manifest.cities) bakedContracts += c.contracts.Length;
+                Check(torontoContracts != null && torontoContracts.contracts.Length >= 2 && bakedContracts > 20,
+                      $"contracts are baked for {ContractBook.Manifest.cities.Length} cities, {bakedContracts} in all (Toronto {torontoContracts?.contracts.Length})");
+
+                // The Dispatch terminal on the plaza: Toronto for the drill.
                 int lastRun = session.RunId; // the city visits above started (and abandoned) runs of their own
-                game.StartCoroutine(game.ShiftFromRepo(drillCity, drillRepo));
+                player.Teleport(runs.DispatchSpot + Vector3.up * 0.1f, Quaternion.identity);
+                yield return 0.5f;
+                Check(Prompt(player).StartsWith("E  Dispatch"), $"at the Dispatch terminal on the plaza the prompt reads \"{Prompt(player)}\"");
+                player.Current?.run?.Invoke();
+                yield return 0.5f;
+                Check(runs.DispatchOpen && runs.ScreenText.StartsWith("DISPATCH") && runs.ScreenText.Contains("Toronto") && runs.ScreenText.Contains("recommended for the drill"),
+                      "E opens the Dispatch menu: the real cities and their contracts, Toronto recommended for the drill");
+                GameViewShot("run-dispatch.png");
+                yield return 0.6f;
+                runs.DispatchChoose("toronto");
                 for (int i = 0; i < 200 && (session.State != RunState.Active || player.Frozen); i++) yield return 0.25f;
+                var firstContract = session.Contracts.Count > 0 ? session.Contracts[0].Def : null;
                 Check(session.State == RunState.Active && session.City == "Toronto" && session.Drill && session.RunId == lastRun + 1 && session.Integrity == 100 &&
-                      session.Memory.Count == 0 && store.Data.activeRunId == session.RunId,
-                      $"deploying into Toronto starts run #{session.RunId}: the {RunDirector.Clock(session.Length)} drill, Integrity {session.Integrity}, memory empty, " +
-                      $"written ahead to the save; the run panel reads \"{game.RunHudText.Replace('\n', ' ')}\"");
+                      session.Memory.Count == 0 && store.Data.activeRunId == session.RunId && session.Contracts.Count == 1 && runs.BeaconCount == 1 &&
+                      game.ActiveWaypoint != null && game.ActiveWaypoint.label.StartsWith("Contract: "),
+                      $"Dispatch deploys run #{session.RunId} to Toronto: the {RunDirector.Clock(session.Length)} drill with 1 contract ({firstContract?.repo}: a red beacon " +
+                      $"and the waypoint), memory empty, written ahead to the save; the run panel reads \"{game.RunHudText.Replace('\n', ' ')}\"");
+                GameViewShot("run-contract.png");
+                yield return 0.6f;
                 float before = session.Remaining;
                 yield return 1.2f;
                 Check(session.Remaining < before - 0.5f, $"its clock counts down: {RunDirector.Clock(before)} to {RunDirector.Clock(session.Remaining)}");
@@ -685,11 +706,14 @@ namespace RepoCity.EditorTools
 
                 // The first repair: a Commit Fragment into memory, and the exit opens.
                 var toronto = game.Real;
-                int runBugDoor = toronto.Doors.FindIndex(d => city.Bugs.Remaining(d.repoIndex) > 0);
-                if (runBugDoor < 0) Check(false, "a Toronto repo has an open bug to fix");
+                int contractRepo = firstContract == null ? -1 : Array.FindIndex(city.City.repos, r => r.id == firstContract.repo);
+                CityDoors.Door runDoor = default;
+                if (contractRepo < 0 || !toronto.TryDoor(contractRepo, out runDoor)) Check(false, "the drill's contract repo has a tower in Toronto");
                 else
                 {
-                    var runDoor = toronto.Doors[runBugDoor];
+                    var walk = runDoor.position - player.transform.position;
+                    walk.y = 0f;
+                    Check(walk.magnitude > 100f && walk.magnitude < 400f, $"Repo Man comes out {walk.magnitude:N0} m from the contract's tower: a short walk");
                     string bugRepo = city.City.repos[runDoor.repoIndex].id;
                     player.Teleport(runDoor.position + runDoor.outward * 1.4f + Vector3.up * 0.1f, Quaternion.LookRotation(-runDoor.outward));
                     yield return 0.5f;
@@ -706,9 +730,10 @@ namespace RepoCity.EditorTools
                         for (int i = 0; i < 60 && (!runBug.bug.Fixed || player.Frozen); i++) yield return 0.25f;
                         var away = runs.ExtractionPoint - runDoor.position;
                         away.y = 0f;
-                        Check(session.ExtractionOpen && session.Repairs == 1 && runs.MarkerShown && game.ActiveWaypoint?.label == "Extraction point" &&
+                        Check(session.ExtractionOpen && session.Repairs == 1 && session.ContractsDone == 1 && runs.BeaconCount == 0 && runs.MarkerShown &&
+                              game.ActiveWaypoint?.label == "Extraction point" &&
                               session.Memory.Count == 1 && session.Memory.Used == 2 && session.Memory.Carried[0].kind == ItemKind.CommitFragment,
-                              $"fixing a bug in {bugRepo} puts a Commit Fragment (2 units) in memory ({session.Memory.Used}/{session.Memory.Capacity}) " +
+                              $"fixing a bug in {bugRepo} completes the contract, puts a Commit Fragment (2 units) in memory ({session.Memory.Used}/{session.Memory.Capacity}) " +
                               $"and opens the extraction point: a gold ring and waypoint {away.magnitude:N0} m from its door");
                         var reward = session.Memory.Carried[0];
                         session.Bus.Raise(new BugFixed { runId = session.RunId, repoId = reward.repo, issue = reward.issue });
@@ -778,13 +803,15 @@ namespace RepoCity.EditorTools
                 game.StartCoroutine(game.ShiftFromRepo(drillCity, drillRepo));
                 for (int i = 0; i < 200 && (session.State != RunState.Active || player.Frozen); i++) yield return 0.25f;
                 Check(session.State == RunState.Active && session.RunId == doneRun + 1 && session.Length == RunSession.RunSeconds && !session.ExtractionOpen &&
-                      session.Repairs == 0 && session.Memory.Count == 0,
-                      $"after a first extraction the next run (#{session.RunId}) gets the full {RunDirector.Clock(session.Length)}, with a fresh clock, empty memory and the exit shut again");
+                      session.Repairs == 0 && session.Memory.Count == 0 && session.Contracts.Count >= 1 && session.Contracts.Count <= ContractBook.RunContracts,
+                      $"after a first extraction the next run (#{session.RunId}) gets the full {RunDirector.Clock(session.Length)} and {session.Contracts.Count} contracts, " +
+                      "with a fresh clock, empty memory and the exit shut again");
                 Check(!session.Deploy("Elsewhere") && session.City == "Toronto" && session.State == RunState.Active, "a second deploy during a run does nothing");
                 for (int i = 1; i <= 6; i++) session.Bus.Raise(new BugFixed { runId = session.RunId, repoId = "smoke/test", issue = $"#{i}" });
                 yield return 0.5f;
-                Check(session.Memory.Used == 10 && session.PendingOffer.HasValue && runs.OfferOpen && runs.ScreenText.StartsWith("MEMORY FULL"),
-                      "five repairs fill memory (10/10); the sixth reward waits on Replace or Leave");
+                Check(session.Memory.Used == 10 && session.PendingOffer.HasValue && runs.OfferOpen && runs.ScreenText.StartsWith("MEMORY FULL") &&
+                      !session.ExtractionOpen && session.ContractsDone == 0,
+                      "five repairs outside the run's contracts fill memory (10/10) but don't open the exit; the sixth reward waits on Replace or Leave");
                 GameViewShot("run-memory-full.png");
                 yield return 0.6f;
                 session.ResolveOffer(-1);

@@ -71,7 +71,7 @@ namespace RepoCity
             var backGo = new GameObject("Screen panel");
             backGo.transform.SetParent(go.transform, false);
             hud.screenBack = backGo.AddComponent<Image>();
-            hud.screenBack.color = new Color(0.01f, 0.03f, 0.02f, 0.94f);
+            hud.screenBack.color = new Color(0.01f, 0.03f, 0.02f, 0.97f);
             hud.screenBack.raycastTarget = false;
             var brt = hud.screenBack.rectTransform;
             brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(0.5f, 0.5f);

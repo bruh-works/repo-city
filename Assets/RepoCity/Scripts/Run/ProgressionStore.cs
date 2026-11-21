@@ -44,6 +44,9 @@ namespace RepoCity.Run
         public string when;
         public List<string> items = new List<string>();
         public List<string> repairs = new List<string>();
+        /// <summary>The ids of the contracts completed, of contractsTaken.</summary>
+        public List<string> contracts = new List<string>();
+        public int contractsTaken;
     }
 
     /// <summary>

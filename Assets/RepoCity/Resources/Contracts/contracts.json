@@ -1,0 +1,590 @@
+{
+ "schemaVersion": 1,
+ "bakedAt": "2026-11-21T08:15:07.120Z",
+ "cityDataBakedAt": "2026-11-19T13:09:41.922Z",
+ "cities": [
+  {
+   "slug": "palo-alto",
+   "name": "Palo Alto",
+   "contracts": [
+    {
+     "id": "palo-alto-1",
+     "repo": "StackStorm/st2",
+     "issue": "#5814 Have st2 pack install checkout git submodules when cloning a pack repo",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "palo-alto-2",
+     "repo": "meta/zstd",
+     "issue": "#4368 Possible division by zero in zstdcli_trace.c",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "palo-alto-3",
+     "repo": "vmware/photon",
+     "issue": "#722 Mariadb with wsrep support",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "palo-alto-4",
+     "repo": "graphql/graphiql",
+     "issue": "#1980 Vite example for `monaco-graphql`",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "palo-alto-5",
+     "repo": "meta/docusaurus",
+     "issue": "#5691 Last updated: feeding data through front matter, new \"created\" metadata",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "palo-alto-6",
+     "repo": "adnanaziz/EPIJudge",
+     "issue": "#132 Add additional C++ CI configurations",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "palo-alto-7",
+     "repo": "OpenAPITools/openapi-generator",
+     "issue": "#17508 [php] PHP 8.0 end of life",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "palo-alto-8",
+     "repo": "facebookexperimental/libunifex",
+     "issue": "#516 implement `next_adapt_stream` / `cleanup_adapt_stream` in terms of `adap",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "palo-alto-9",
+     "repo": "ourownstory/neural_prophet",
+     "issue": "#932 Transfer our existing pre-commit hooks to standardized tooling",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "palo-alto-10",
+     "repo": "meta/lexical",
+     "issue": "#5840 Quick start guide that requires HTML file only",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "palo-alto-11",
+     "repo": "facebookincubator/velox",
+     "issue": "#16210 AssertQueryBuilder::countResults - Count result rows without accumulatin",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "palo-alto-12",
+     "repo": "geekan/HowToLiveLonger",
+     "issue": "#1 为什么取消了维持多巴胺中轴的目标呢？",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "palo-alto-13",
+     "repo": "kyegomez/swarms",
+     "issue": "#1851 [Cleanup] Four overlapping 'format any data structure as a string' helpe",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "palo-alto-14",
+     "repo": "meta/astryx",
+     "issue": "#5941 Close recorded input-family public prop gaps",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    }
+   ]
+  },
+  {
+   "slug": "toronto",
+   "name": "Toronto",
+   "contracts": [
+    {
+     "id": "toronto-1",
+     "repo": "airyland/vux",
+     "issue": "#3694 china_address未压缩就打包在app.js",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "toronto-2",
+     "repo": "dsherret/ts-morph",
+     "issue": "#1472 .getChildSyntaxList() unexpectedly returns undefined for UnionTypeNode",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "toronto-3",
+     "repo": "FuelLabs/sway",
+     "issue": "#7324 forc-debug can't view decoded logs",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "toronto-4",
+     "repo": "ImranR98/Obtainium",
+     "issue": "#3390 Feature Request: Add a Paste Button to the URL TextField",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    }
+   ]
+  },
+  {
+   "slug": "san-francisco",
+   "name": "San Francisco",
+   "contracts": [
+    {
+     "id": "san-francisco-1",
+     "repo": "github-linguist/linguist",
+     "issue": "#8322 Algol 68",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "san-francisco-2",
+     "repo": "hashicorp/consul",
+     "issue": "#13364 Metrics missing from documentation",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "san-francisco-3",
+     "repo": "airbnb/lottie-web",
+     "issue": "#2859 variable not modified in loop",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "san-francisco-4",
+     "repo": "keras-team/keras",
+     "issue": "#23732 pearson_correlation has no zero-variance guard, unlike concordance_corre",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "san-francisco-5",
+     "repo": "square/leakcanary",
+     "issue": "#1839 🙏 Guest Book 🙏",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "san-francisco-6",
+     "repo": "apache/superset",
+     "issue": "#35853 Line chart skips intermediate categories when x‑axis is string (but data",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "san-francisco-7",
+     "repo": "swiftlang/swift",
+     "issue": "#89131 Invalid fix-it on unused optional binding when multiple conditions",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "san-francisco-8",
+     "repo": "kubernetes/minikube",
+     "issue": "#23944 Make every curl fail on HTTP errors",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "san-francisco-9",
+     "repo": "vercel/next.js",
+     "issue": "#53473 `@next/next/no-html-link-for-pages` rule does not work with `pageExtensi",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "san-francisco-10",
+     "repo": "practical-tutorials/project-based-learning",
+     "issue": "#380 Broken/Dead Links: Implementing a Search Engine",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "san-francisco-11",
+     "repo": "parcel-bundler/parcel",
+     "issue": "#10076 webextension: add support for `options_page` key",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "san-francisco-12",
+     "repo": "brave/brave-browser",
+     "issue": "#61900 Clean-up WebGLBalancedFingerprintingProtection feature flag",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "san-francisco-13",
+     "repo": "milvus-io/milvus",
+     "issue": "#52049 [Bug]: REST API returns wrong values for large integers (>2^53) in dynam",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "san-francisco-14",
+     "repo": "PostHog/posthog",
+     "issue": "#76233 Long command approvals overflow the full bottom container",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "san-francisco-15",
+     "repo": "GraphiteEditor/Graphite",
+     "issue": "#4026 The Artboard tool needs to support G/S (grab and scale) transformation",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "san-francisco-16",
+     "repo": "DioxusLabs/dioxus",
+     "issue": "#5642 asset!() re-encodes PNG by default and significantly increases file size",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "san-francisco-17",
+     "repo": "TabbyML/tabby",
+     "issue": "#4104 Context provider sheduled jobs failing on Windows",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "san-francisco-18",
+     "repo": "ollama/ollama",
+     "issue": "#12954 app: sidebar animates opening on load instead of appearing open",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "san-francisco-19",
+     "repo": "abi/screenshot-to-code",
+     "issue": "#176 Add a better looking frame for mobile and web previews",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "san-francisco-20",
+     "repo": "cline/cline",
+     "issue": "#8635 Image Support toggle in model configuration is ignored when pasting imag",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "san-francisco-21",
+     "repo": "heygen-com/hyperframes",
+     "issue": "#7670 cli: `hyperframes compositions` prints NaN for a non-numeric data-width/",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    }
+   ]
+  },
+  {
+   "slug": "hangzhou",
+   "name": "Hangzhou",
+   "contracts": [
+    {
+     "id": "hangzhou-1",
+     "repo": "apache/dubbo",
+     "issue": "#15810 [BUG] Questions about Dubbo Adaptive Load Balance",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "hangzhou-2",
+     "repo": "3b1b/manim",
+     "issue": "#1243 Manim current status and contribution guidelines",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "hangzhou-3",
+     "repo": "apolloconfig/apollo",
+     "issue": "#5441 希望可以提供一个创建用户的api",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "hangzhou-4",
+     "repo": "antvis/G2",
+     "issue": "#7139 [Feat]: 柱状图hover到空白区域怎么不显示tooltip",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "hangzhou-5",
+     "repo": "antvis/G6",
+     "issue": "#6828 [Bug]: after removing last node new nodes not shown (they added but not",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "hangzhou-6",
+     "repo": "youzan/vant",
+     "issue": "#12005 [Bug Report] Tabs不支持受控",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "hangzhou-7",
+     "repo": "alibaba/spring-cloud-alibaba",
+     "issue": "#4296 Question: Is the fix in #3644 effective in version 2025.1.0.0?",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "hangzhou-8",
+     "repo": "alibaba/nacos",
+     "issue": "#13535 建议让nacos operator做去重限制",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "hangzhou-9",
+     "repo": "umijs/qiankun",
+     "issue": "#830 [Feature Request] 关于子系统的热重载问题",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "hangzhou-10",
+     "repo": "logseq/logseq",
+     "issue": "#9515 Inappropriate alignment for numbered list",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "hangzhou-11",
+     "repo": "binary-husky/gpt_academic",
+     "issue": "#1802 Gradio主题能否下载一次后保存为本地文件，不用反复下载",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "hangzhou-12",
+     "repo": "nexu-io/open-design",
+     "issue": "#9553 SKILL.md frontmatter does not follow the Agent Skills spec",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "hangzhou-13",
+     "repo": "alibaba/open-code-review",
+     "issue": "#1704 rules check功能可以不依赖git",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    }
+   ]
+  },
+  {
+   "slug": "new-york-city",
+   "name": "New York City",
+   "contracts": [
+    {
+     "id": "new-york-city-1",
+     "repo": "react/react",
+     "issue": "#17355 \"Should not already be working\" in Firefox after a breakpoint/alert",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "new-york-city-2",
+     "repo": "cockroachdb/cockroach",
+     "issue": "#65659 kv,server: do more verbose logging of graceful drain range lease transfe",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "new-york-city-3",
+     "repo": "pytorch/pytorch",
+     "issue": "#188317 [RFC] Add process group revoke in torch.distributed",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "new-york-city-4",
+     "repo": "forem/forem",
+     "issue": "#24805 When we embed a comment on DEV finding that particular comment within th",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "new-york-city-5",
+     "repo": "catdad/canvas-confetti",
+     "issue": "#188 Confetti Opacity",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "new-york-city-6",
+     "repo": "vectordotdev/vector",
+     "issue": "#26581 website: make content headings keyboard-focusable so Tab moves through t",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "new-york-city-7",
+     "repo": "gristlabs/grist-core",
+     "issue": "#1905 Prevent auto-creation of user or personal Team",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "new-york-city-8",
+     "repo": "AI4Finance-Foundation/FinRL",
+     "issue": "#1264 Can't reproduce test results with FinRL after restarting Jupyter Noteboo",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "new-york-city-9",
+     "repo": "immich-app/immich",
+     "issue": "#33325 [Web] Star rating in detail panel is applied to the wrong asset / sticks",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    }
+   ]
+  },
+  {
+   "slug": "washington-dc",
+   "name": "Washington D.C.",
+   "contracts": [
+    {
+     "id": "washington-dc-1",
+     "repo": "mapbox/mapbox-gl-js",
+     "issue": "#12975 When a character from custom font is not found.",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "washington-dc-2",
+     "repo": "Artikash/Textractor",
+     "issue": "#854 Selecting Text Auto-Copies and Auto-Pastes",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "washington-dc-3",
+     "repo": "noahgorstein/jqp",
+     "issue": "#188 Feature request: support 2-space json indent",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    }
+   ]
+  },
+  {
+   "slug": "sydney",
+   "name": "Sydney",
+   "contracts": []
+  },
+  {
+   "slug": "dubai",
+   "name": "Dubai",
+   "contracts": [
+    {
+     "id": "dubai-1",
+     "repo": "mpatacchiola/deepgaze",
+     "issue": "#78 Notebook Examples",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "dubai-2",
+     "repo": "aquasecurity/trivy",
+     "issue": "#11666 bug(flag): `--compliance` ignores `--cache-dir`",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    },
+    {
+     "id": "dubai-3",
+     "repo": "onsails/lspkind.nvim",
+     "issue": "#18 Preset which doesn't require custom font",
+     "objective": "routine_repair",
+     "units": 2,
+     "difficulty": 1
+    }
+   ]
+  }
+ ]
+}

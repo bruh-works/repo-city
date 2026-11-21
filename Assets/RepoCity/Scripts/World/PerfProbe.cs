@@ -92,7 +92,9 @@ namespace RepoCity
             float r0 = s.Remaining;
             yield return new WaitForSecondsRealtime(1f);
             RunLog("DEPLOYED", $"{{\"run\":{s.RunId},\"state\":\"{s.State}\",\"length\":{F(s.Length)},\"clockMoved\":{(s.Remaining < r0 ? "true" : "false")},\"panel\":\"{Esc(game.RunHudText.Replace("\n", " / "))}\"}}");
-            s.Bus.Raise(new RepoCity.Run.BugFixed { runId = s.RunId, repoId = "web-test", issue = "#0 web test" });
+            // The run's first contract, repaired (a repair outside the contracts wouldn't open the exit).
+            var contract = s.Contracts.Count > 0 ? s.Contracts[0].Def : null;
+            s.Bus.Raise(new RepoCity.Run.BugFixed { runId = s.RunId, repoId = contract?.repo ?? "web-test", issue = contract?.issue ?? "#0 web test" });
             yield return null;
             RunLog("OPENED", $"{{\"open\":{(s.ExtractionOpen ? "true" : "false")},\"marker\":{(runs.MarkerShown ? "true" : "false")},\"waypoint\":\"{Esc(game.ActiveWaypoint?.label)}\"," +
                              $"\"memory\":\"{s.Memory.Used}/{s.Memory.Capacity}\"}}");

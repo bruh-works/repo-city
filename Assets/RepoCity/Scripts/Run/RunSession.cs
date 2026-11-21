@@ -24,6 +24,7 @@ namespace RepoCity.Run
     public struct ItemTaken : IRunEvent { public int runId; public MemoryItem item; public bool replaced; public MemoryItem dropped; }
     public struct RewardOffered : IRunEvent { public int runId; public MemoryItem item; }
     public struct RewardLeft : IRunEvent { public int runId; public MemoryItem item; }
+    public struct ContractCompleted : IRunEvent { public int runId; public string contractId; public string repo; }
     public struct RunEnded : IRunEvent { public int runId; public RunEnd end; }
 
     /// <summary>
@@ -61,6 +62,19 @@ namespace RepoCity.Run
 
         /// <summary>Uncommitted Memory: what Repo Man carries on this run.</summary>
         public readonly MemoryInventory Memory = new MemoryInventory();
+
+        /// <summary>This run's contracts (routine repairs in this city), given when Repo Man arrives.</summary>
+        public readonly List<ContractInstance> Contracts = new List<ContractInstance>();
+
+        public int ContractsDone
+        {
+            get
+            {
+                int n = 0;
+                foreach (var c in Contracts) if (c.Complete) n++;
+                return n;
+            }
+        }
 
         /// <summary>Called whenever the state changes (after the change).</summary>
         public event Action<RunState> Changed;
@@ -165,18 +179,24 @@ namespace RepoCity.Run
             repairs.Clear();
             rewardKeys.Clear();
             Memory.Clear();
+            Contracts.Clear();
             PendingOffer = null;
             fsm.Trigger(RunTrigger.Deploy);
             return State == RunState.Deploying;
         }
 
-        /// <summary>Repo Man is standing in the city: the clock starts. With nothing to repair there, the exit opens now.</summary>
-        public void Arrived(bool nothingToRepair)
+        /// <summary>
+        /// Repo Man is standing in the city with this run's contracts: the clock starts. With no contract to take
+        /// (nothing to repair there), the extraction point opens now.
+        /// </summary>
+        public void Arrived(IReadOnlyList<ContractDef> contracts)
         {
             if (State != RunState.Deploying) return;
+            Contracts.Clear();
+            if (contracts != null) foreach (var def in contracts) Contracts.Add(new ContractInstance(def));
             fsm.Trigger(RunTrigger.Arrived);
             Bus.Raise(new RunStarted { runId = RunId, city = City, length = Length });
-            if (nothingToRepair) Open(true);
+            if (Contracts.Count == 0) Open(true);
         }
 
         /// <summary>The city didn't load: back to the hub as if nothing happened.</summary>
@@ -231,8 +251,9 @@ namespace RepoCity.Run
 
         // ---------- repairs and rewards ----------
 
-        // A repair in this run: rewarded once (the ledger), then the first one opens the extraction point (the brief's
-        // early-exit rule). Events from another run, or from the hub, are ignored.
+        // A repair in this run: rewarded once (the ledger). If it's in a contract's repo, that contract completes, and
+        // the first completed contract opens the extraction point (the brief's early-exit rule). Repairs elsewhere still
+        // pay, but don't open the exit. Events from another run, or from the hub, are ignored.
         void OnBugFixed(ref BugFixed e)
         {
             if (!ClockRunning || e.runId != RunId) return;
@@ -240,7 +261,14 @@ namespace RepoCity.Run
             if (!rewardKeys.Add(key)) return;
             repairs.Add($"{e.repoId}   {e.issue}");
             Offer(Items.ForRepair(key, e.repoId, e.issue));
-            Open(false);
+            bool completed = false;
+            foreach (var contract in Contracts)
+                if (contract.TryComplete(e.repoId))
+                {
+                    completed = true;
+                    Bus.Raise(new ContractCompleted { runId = RunId, contractId = contract.Def.id, repo = contract.Def.repo });
+                }
+            if (completed) Open(false);
         }
 
         void Offer(MemoryItem item)
@@ -293,6 +321,8 @@ namespace RepoCity.Run
                 integrity = Integrity, when = Now(), repairs = new List<string>(repairs),
             };
             foreach (var item in carried) record.items.Add($"{item.Name} ({item.weight})   {item.repo}");
+            foreach (var contract in Contracts) if (contract.Complete) record.contracts.Add(contract.Def.id);
+            record.contractsTaken = Contracts.Count;
             if (extracted)
             {
                 foreach (var item in carried) { d.banked[(int)item.kind]++; record.score += item.value; }

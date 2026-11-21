@@ -65,6 +65,10 @@ searches GitHub's users and organizations by location, keeps those whose locatio
 `Tools/bake/extra-repos.json`. `node bake.mjs --add-extras` then adds them to Repo City without re-baking the rest;
 a full bake includes them too. Run `realcity.mjs` for the city afterwards so its towers include them.
 
+`node contracts.mjs` bakes each real city's contracts for the Extraction Protocol runs into
+`Assets/RepoCity/Resources/Contracts/contracts.json`: one routine repair per repo placed in the city with an open "good first
+issue". Run it after a bake or a new city too. The issues are only read; repairing one is game state, never a write to GitHub.
+
 After a bake or a new city, `node cjkfont.mjs` rebuilds Repo City Han, the small font for Chinese, Japanese and
 Korean text (street names like 中环东路 in Hangzhou, and Chinese repos' bugs, folders and descriptions). A web game
 can't use the computer's fonts, so without it that text would be blank in the browser. It needs Python with
