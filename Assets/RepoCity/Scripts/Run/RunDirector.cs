@@ -49,7 +49,7 @@ namespace RepoCity.Run
 
         RepoCityGame game;
         GameHud hud;
-        GameObject marker, terminal;
+        GameObject marker, terminal, terminalLabel;
         KinoGlitch.AnalogGlitchController glitch;
         float nextPulse, pulseUntil;
         bool dismissRequested;
@@ -213,6 +213,7 @@ namespace RepoCity.Run
             var label = InteriorBuilder.Label(terminal.transform, "DISPATCH", new Vector3(0f, 2.75f, 0f), Quaternion.identity, 0.42f,
                                               new Color(0.62f, 1f, 0.75f), TextAnchor.MiddleCenter);
             label.gameObject.AddComponent<FaceCamera>();
+            terminalLabel = label.gameObject;
             DispatchSpot = at + toSpawn.normalized * 1.4f;
         }
 
@@ -234,6 +235,7 @@ namespace RepoCity.Run
             var cities = game.Real.Index?.cities;
             if (cities == null || cities.Length == 0) { hud.Toast("No real city is baked yet.", 3f); yield break; }
             DispatchOpen = true;
+            if (terminalLabel != null) terminalLabel.SetActive(false); // its glowing sign would show through the menu
             var player = game.Player;
             player.Frozen = true;
             bool drill = Session.Extractions == 0;
@@ -305,6 +307,7 @@ namespace RepoCity.Run
             }
             hud.SetScreen("");
             DispatchOpen = false;
+            if (terminalLabel != null) terminalLabel.SetActive(true);
             yield return null; // the key that closed it doesn't also do something else
             if (chosen != null) game.StartCoroutine(game.Deploy(chosen));
             else player.Frozen = false;
@@ -330,6 +333,7 @@ namespace RepoCity.Run
             SetGlitch(0f);
             Prompt = null;
             ScreenOpen = OfferOpen = DispatchOpen = false;
+            if (terminalLabel != null) terminalLabel.SetActive(true);
             hud.SetScreen("");
             hud.SetRun("", Calm);
         }
