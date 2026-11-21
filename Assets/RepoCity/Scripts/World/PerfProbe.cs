@@ -24,6 +24,12 @@ namespace RepoCity
             (Application.absoluteURL ?? "").Contains("cities") ||
             Array.Exists(Environment.GetCommandLineArgs(), a => a == "-cities");
 
+        // index.html?glitch: stand in the city and turn on each screen-corruption effect in turn, KinoGlitch's analog and
+        // digital passes, then URP's own effects (the fallback), logging REPO_CITY_GLITCH lines. For the web test.
+        static bool GlitchRequested =>
+            (Application.absoluteURL ?? "").Contains("glitch") ||
+            Array.Exists(Environment.GetCommandLineArgs(), a => a == "-glitch");
+
         readonly Queue<float> recent = new Queue<float>();
         float firstFrameAt = -1f;
         bool showOverlay, benchRunning;
@@ -41,8 +47,8 @@ namespace RepoCity
 
         IEnumerator Start()
         {
-            bool bench = BenchRequested, cities = CitiesRequested;
-            if (!bench && !cities) yield break;
+            bool bench = BenchRequested, cities = CitiesRequested, glitch = GlitchRequested;
+            if (!bench && !cities && !glitch) yield break;
             PlayerController player;
             while ((player = FindAnyObjectByType<PlayerController>()) == null) yield return null;
             yield return null;
@@ -50,9 +56,63 @@ namespace RepoCity
             game?.StartGame(true); // skip the title screen
             float readyAt = Time.realtimeSinceStartup;
             yield return new WaitForSecondsRealtime(2f);
+            if (glitch) yield return GlitchTest();
             if (cities && game != null) yield return CityTour(game, player, readyAt);
             if (bench) yield return Bench(player, readyAt);
         }
+
+        // Each effect in turn for a few seconds (&hold=N to change it), with a frame rate for each:
+        // none, KinoGlitch analog, KinoGlitch digital, URP's built-in effects (Resources/GlitchFallbackProfile), none again.
+        IEnumerator GlitchTest()
+        {
+            benchRunning = true;
+            var cam = Camera.main;
+            var analog = cam != null ? cam.GetComponent<KinoGlitch.AnalogGlitchController>() : null;
+            var digital = cam != null ? cam.GetComponent<KinoGlitch.DigitalGlitchController>() : null;
+            var fallback = Resources.Load<UnityEngine.Rendering.VolumeProfile>("GlitchFallbackProfile");
+            float hold = float.TryParse(Query("hold"), NumberStyles.Float, CultureInfo.InvariantCulture, out var h) ? Mathf.Clamp(h, 2f, 60f) : 4f;
+            Glitch("ENV", $"{{\"analog\":{(analog != null ? "true" : "false")},\"digital\":{(digital != null ? "true" : "false")}," +
+                          $"\"fallback\":{(fallback != null ? "true" : "false")},\"gpu\":\"{Esc(SystemInfo.graphicsDeviceName)}\",\"api\":\"{SystemInfo.graphicsDeviceType}\"," +
+                          $"\"width\":{Screen.width},\"height\":{Screen.height}}}");
+            yield return GlitchPhase("none", hold);
+            if (analog != null) { SetTestAnalog(analog, true); yield return GlitchPhase("analog", hold); SetTestAnalog(analog, false); }
+            if (digital != null) { digital.Intensity = TestDigital; yield return GlitchPhase("digital", hold); digital.Intensity = 0f; }
+            if (fallback != null)
+            {
+                var go = new GameObject("Glitch test volume");
+                var volume = go.AddComponent<UnityEngine.Rendering.Volume>();
+                volume.isGlobal = true;
+                volume.priority = 100f;
+                volume.sharedProfile = fallback;
+                yield return GlitchPhase("fallback", hold);
+                Destroy(go);
+            }
+            yield return GlitchPhase("after", 2f);
+            Glitch("DONE", "{}");
+            benchRunning = false;
+        }
+
+        IEnumerator GlitchPhase(string name, float hold)
+        {
+            Glitch("PHASE", $"{{\"name\":\"{name}\",\"hold\":{F(hold)}}}");
+            var times = new List<float>(512);
+            for (float t = 0f; t < hold; t += Time.unscaledDeltaTime) { yield return null; times.Add(Time.unscaledDeltaTime); }
+            Glitch("FPS", $"{{\"name\":\"{name}\",\"fps\":{F(Fps(times))}}}");
+        }
+
+        /// <summary>The strengths the glitch test uses, shared with the editor's Save Glitch Shots.</summary>
+        public const float TestDigital = 0.35f;
+
+        public static void SetTestAnalog(KinoGlitch.AnalogGlitchController analog, bool on)
+        {
+            analog.ScanLineJitter = on ? 0.5f : 0f;
+            analog.VerticalJump = on ? 0.05f : 0f;
+            analog.HorizontalShake = on ? 0.15f : 0f;
+            analog.ColorDrift = on ? 0.6f : 0f;
+            analog.HorizontalRipple = on ? 0.3f : 0f;
+        }
+
+        static void Glitch(string kind, string json) => Debug.Log($"REPO_CITY_GLITCH {kind} {json}");
 
         // Every baked real city in turn: shift in (as from one of its repos), hold at street level and measure the frame
         // rate, open the map, then shift back to Repo City. One REPO_CITY_TOUR CITY line per city, then DONE.

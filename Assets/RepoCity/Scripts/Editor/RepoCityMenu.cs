@@ -174,6 +174,7 @@ namespace RepoCity.EditorTools
             cam.farClipPlane = 6000f;
             cam.GetUniversalAdditionalCameraData().renderPostProcessing = true;
             if (cam.GetComponent<FlyCamera>() == null) cam.gameObject.AddComponent<FlyCamera>();
+            EnsureGlitch(cam);
             float r = builder.Layout != null ? builder.Layout.outerRadius : 800f;
             cam.transform.SetPositionAndRotation(new Vector3(0f, r * 0.2f, -r * 0.62f), Quaternion.Euler(16f, 0f, 0f));
 
@@ -247,6 +248,115 @@ namespace RepoCity.EditorTools
             if (panel.panelSettings == null || panel.visualTreeAsset == null || compass.style == null)
                 Debug.LogError($"Repo City: the compass's UI files are missing ({CompassRoot}/UI, {Root}/UI/RepoCityCompass.uss).");
             return compass;
+        }
+
+        // Screen corruption: KinoGlitch URP (keijiro/KinoGlitchURP, Unlicense). Its analog and digital passes go on both URP
+        // renderers, and their controllers on the main camera at zero strength, which is off. The run will drive them.
+        // Resources/GlitchFallbackProfile holds URP's own effects for the fallback; as an asset it also keeps URP from
+        // stripping those post-processing variants out of builds.
+        static void EnsureGlitch(Camera cam)
+        {
+            foreach (var path in new[] { "Assets/Settings/PC_Renderer.asset", "Assets/Settings/Mobile_Renderer.asset" })
+            {
+                var data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(path);
+                if (data == null) { Debug.LogWarning($"Repo City: no URP renderer at {path}"); continue; }
+                EnsureRendererFeature(data, "KinoGlitch.AnalogGlitchRendererFeature", "KinoGlitch Analog");
+                EnsureRendererFeature(data, "KinoGlitch.DigitalGlitchRendererFeature", "KinoGlitch Digital");
+            }
+            const string shaders = "Packages/jp.keijiro.kino-glitch.universal/Runtime/";
+            var analog = cam.GetComponent<KinoGlitch.AnalogGlitchController>();
+            if (analog == null) analog = cam.gameObject.AddComponent<KinoGlitch.AnalogGlitchController>();
+            SetShader(analog, shaders + "AnalogGlitch.shader");
+            var digital = cam.GetComponent<KinoGlitch.DigitalGlitchController>();
+            if (digital == null) digital = cam.gameObject.AddComponent<KinoGlitch.DigitalGlitchController>();
+            SetShader(digital, shaders + "DigitalGlitch.shader");
+
+            EnsureFolder(Root, "Resources");
+            const string fallbackPath = Root + "/Resources/GlitchFallbackProfile.asset";
+            var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(fallbackPath);
+            if (profile == null)
+            {
+                profile = ScriptableObject.CreateInstance<VolumeProfile>();
+                AssetDatabase.CreateAsset(profile, fallbackPath);
+            }
+            Get<ChromaticAberration>(profile).intensity.Override(1f);
+            var grain = Get<FilmGrain>(profile);
+            grain.type.Override(FilmGrainLookup.Medium4);
+            grain.intensity.Override(1f);
+            grain.response.Override(0.5f);
+            var vignette = Get<Vignette>(profile);
+            vignette.intensity.Override(0.5f);
+            vignette.smoothness.Override(0.6f);
+            vignette.color.Override(new Color(0.55f, 0f, 0.06f));
+            Get<LensDistortion>(profile).intensity.Override(-0.35f);
+            EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssets();
+        }
+
+        static void SetShader(Component component, string path)
+        {
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(path);
+            if (shader == null) { Debug.LogError($"Repo City: no shader at {path}"); return; }
+            var so = new SerializedObject(component);
+            so.FindProperty("_shader").objectReferenceValue = shader;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // The renderer feature classes are internal to KinoGlitch, so they're found by name. A feature lives inside the
+        // renderer asset, listed in m_RendererFeatures with its local file id in m_RendererFeatureMap.
+        static void EnsureRendererFeature(UniversalRendererData data, string typeName, string label)
+        {
+            var type = System.Type.GetType($"{typeName}, KinoGlitch.Runtime");
+            if (type == null) { Debug.LogError($"Repo City: {typeName} isn't loaded; is jp.keijiro.kino-glitch.universal installed?"); return; }
+            if (data.rendererFeatures.Exists(f => f != null && f.GetType() == type)) return;
+            var feature = (ScriptableRendererFeature)ScriptableObject.CreateInstance(type);
+            feature.name = label;
+            AssetDatabase.AddObjectToAsset(feature, data);
+            EditorUtility.SetDirty(data);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feature, out string _, out long localId);
+            var so = new SerializedObject(data);
+            var features = so.FindProperty("m_RendererFeatures");
+            var map = so.FindProperty("m_RendererFeatureMap");
+            features.arraySize++;
+            features.GetArrayElementAtIndex(features.arraySize - 1).objectReferenceValue = feature;
+            map.arraySize++;
+            map.GetArrayElementAtIndex(map.arraySize - 1).longValue = localId;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(data);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"Repo City: added {label} to {AssetDatabase.GetAssetPath(data)}");
+        }
+
+        /// <summary>
+        /// Screenshots/glitch-editor-{none,analog,digital,fallback}.png: the main camera with each effect at the web test's
+        /// strengths, to compare with the web build (index.html?glitch).
+        /// </summary>
+        public static void SaveGlitchShots()
+        {
+            var cam = Camera.main;
+            var analog = cam != null ? cam.GetComponent<KinoGlitch.AnalogGlitchController>() : null;
+            var digital = cam != null ? cam.GetComponent<KinoGlitch.DigitalGlitchController>() : null;
+            var fallback = Resources.Load<VolumeProfile>("GlitchFallbackProfile");
+            if (analog == null || digital == null || fallback == null) { Debug.LogError("Repo City: the glitch isn't set up; run Set Up City Scene."); return; }
+            string dir = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Screenshots");
+            Directory.CreateDirectory(dir);
+            Capture(cam, Path.Combine(dir, "glitch-editor-none.png"), 1280, 720);
+            PerfProbe.SetTestAnalog(analog, true);
+            Capture(cam, Path.Combine(dir, "glitch-editor-analog.png"), 1280, 720);
+            PerfProbe.SetTestAnalog(analog, false);
+            digital.Intensity = PerfProbe.TestDigital;
+            Capture(cam, Path.Combine(dir, "glitch-editor-digital.png"), 1280, 720);
+            digital.Intensity = 0f;
+            var go = new GameObject("Glitch test volume (temporary)");
+            var volume = go.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.priority = 100f;
+            volume.sharedProfile = fallback;
+            VolumeManager.instance.Update(cam.transform, ~0);
+            Capture(cam, Path.Combine(dir, "glitch-editor-fallback.png"), 1280, 720);
+            Object.DestroyImmediate(go);
+            Debug.Log($"Repo City: glitch shots saved to {dir}");
         }
 
         [MenuItem("Repo City/Rebuild City", priority = 1)]

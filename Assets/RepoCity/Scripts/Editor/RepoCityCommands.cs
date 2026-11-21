@@ -79,6 +79,7 @@ namespace RepoCity.EditorTools
                         case "smoketest": RepoCitySmokeTest.Run(); break; // results in smoketest.txt; leaves Play mode when done
                         case "webgl": RepoCityBuild.BuildWebGL(); break;   // Builds/WebGL; takes several minutes
                         case "where": Where(); break;                     // where.txt: how to walk to the repos with a real city
+                        case "glitch-shots": RepoCityMenu.SaveGlitchShots(); break; // Screenshots/glitch-editor-*.png
                         case "aerial": RepoCityMenu.SaveAerialMap(); break; // Screenshots/aerial-map.png
                         case "reimport-characters":
                             AssetDatabase.ImportAsset("Assets/RepoCity/Characters", ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate);

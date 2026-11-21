@@ -24,7 +24,7 @@ Installed through Unity's Package Manager at pinned versions.
 | The run's state machine | [Inspiaaa/UnityHFSM](https://github.com/Inspiaaa/UnityHFSM) v2.3.0 | MIT |
 | Game events, such as rewards paid exactly once | [PeturDarri/GenericEventBus](https://github.com/PeturDarri/GenericEventBus), commit 8246d96 | MIT |
 | UI tweens and text effects | [annulusgames/LitMotion](https://github.com/annulusgames/LitMotion) v2.0.2 | MIT |
-| Screen glitch effect (being tested in a web build) | [keijiro/KinoGlitchURP](https://github.com/keijiro/KinoGlitchURP) 1.0.0 | Unlicense |
+| Screen glitch effect (analog and digital) | [keijiro/KinoGlitchURP](https://github.com/keijiro/KinoGlitchURP) 1.0.0 | Unlicense |
 | Noise for the glitch effect | [keijiro/NoiseShader](https://github.com/keijiro/NoiseShader) 3.0.1 | MIT |
 
 ## Fonts
