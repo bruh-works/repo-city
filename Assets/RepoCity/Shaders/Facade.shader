@@ -42,8 +42,12 @@ Shader "RepoCity/Facade"
             SAMPLER(sampler_ActivityTex);
             TEXTURE2D(_BugTex);
             SAMPLER(sampler_BugTex);
+            // Set by MapFilter: one texel per repo, red 1 where the repo matches the map's search filter.
+            TEXTURE2D(_RepoFilterTex);
+            SAMPLER(sampler_RepoFilterTex);
             float _BuildingCount;
             float _RepoMapMode; // 1 while the map (M) is open
+            float _RepoFilterOn; // 1 while the map's search filter has something in it
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _WallColor;
@@ -75,6 +79,7 @@ Shader "RepoCity/Facade"
                 half4 color : COLOR;
                 float fogFactor : TEXCOORD2;
                 nointerpolation float4 bug : TEXCOORD3; // this building's _BugTex texel
+                nointerpolation half keep : TEXCOORD4;  // 1 if it matches the map's filter
             };
 
             Varyings vert(Attributes v)
@@ -87,6 +92,7 @@ Shader "RepoCity/Facade"
                 o.color = v.color;
                 o.fogFactor = ComputeFogFactor(p.positionCS.z);
                 o.bug = SAMPLE_TEXTURE2D_LOD(_BugTex, sampler_BugTex, float2((v.ids.x + 0.5) / max(_BuildingCount, 1.0), 0.5), 0);
+                o.keep = _RepoFilterOn > 0.5 ? SAMPLE_TEXTURE2D_LOD(_RepoFilterTex, sampler_RepoFilterTex, float2((v.ids.x + 0.5) / max(_BuildingCount, 1.0), 0.5), 0).r : 1.0;
                 return o;
             }
 
@@ -186,6 +192,12 @@ Shader "RepoCity/Facade"
                     float pulseAt = lerp((bugRow + 0.5) / 7.0, 1.05, saturate(since / 1.2));
                     col += _Level4.rgb * exp(-abs(i.uv.y - pulseAt) * 28.0) * 3.0 * pulseOn;
                 }
+
+                // The map's search filter: buildings that don't match fade to a dim outline, and the roofs of the ones
+                // that do fill brighter, so a language, a city or a repo stands out from straight above.
+                half filtering = _RepoFilterOn * _RepoMapMode;
+                col = lerp(col, col * 0.1, filtering * (1.0 - i.keep));
+                col = lerp(col, max(col, district * 0.7 * _EdgeGlow), filtering * i.keep * step(3.5, face));
 
                 col = MixFog(col, i.fogFactor);
                 return half4(col, 1.0);

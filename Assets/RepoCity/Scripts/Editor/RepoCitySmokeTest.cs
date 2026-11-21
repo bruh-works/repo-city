@@ -157,11 +157,15 @@ namespace RepoCity.EditorTools
             bool creditsList = false;
             foreach (var t in Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None))
                 if (t.isActiveAndEnabled && t.text.Contains("UnityHFSM") && t.text.Contains("KinoGlitchURP")) creditsList = true;
-            bool creditsShield = false;
+            bool creditsShield = false, creditsSearch = false;
             foreach (var t in Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None))
+            {
                 if (t.isActiveAndEnabled && t.text.Contains("shaders-stylised-shield") && t.text.Contains("dissolve-urp")) creditsShield = true;
-            Check(creditsList && creditsShield,
-                  "the Credits screen lists the run packages (UnityHFSM, GenericEventBus, LitMotion, KinoGlitchURP) and the hazards' shaders (daniel-ilett)");
+                if (t.isActiveAndEnabled && t.text.Contains("lib_fts") && t.text.Contains("Fastenshtein")) creditsSearch = true;
+            }
+            Check(creditsList && creditsShield && creditsSearch,
+                  "the Credits screen lists the run packages (UnityHFSM, GenericEventBus, LitMotion, KinoGlitchURP), the hazards' shaders (daniel-ilett) " +
+                  "and the map search (lib_fts, Fastenshtein)");
             GameViewShot("play-credits.png");
             yield return 0.6f;
             mainMenu.ShowTitle();
@@ -237,6 +241,81 @@ namespace RepoCity.EditorTools
                     Check(set != null && set.repoIndex == target, $"clicking it sets a waypoint: {set?.label}");
                     map.PointAt(null);
                 }
+
+                // The search filter: districts, languages, places, real cities and repos, picked or typed.
+                var mf = map.Filter;
+                var filterPanel = map.Panel;
+                var repos = city.City.repos;
+                Check(mf.Built && !mf.Active && mf.Count == repos.Length && Shader.GetGlobalFloat("_RepoFilterOn") == 0f,
+                      $"the map's filter starts empty: all {mf.Total:N0} repos");
+                string Top(List<MapFilter.Suggestion> list) =>
+                    list.Count == 0 ? "nothing" : string.Join(", ", list.GetRange(0, Math.Min(3, list.Count)).ConvertAll(s => s.chip.Label + (s.typo ? " (typo)" : "")));
+                var fuzzy = new List<MapFilter.Suggestion>(mf.Suggest("jenkns", 8));
+                Check(fuzzy.Count > 0 && fuzzy[0].chip.key == "jenkinsci/jenkins" && !fuzzy[0].typo,
+                      $"typing \"jenkns\" suggests {Top(fuzzy)}: the letters in order (fts_fuzzy_match)");
+                var typo = new List<MapFilter.Suggestion>(mf.Suggest("jankins", 8));
+                Check(typo.Exists(s => s.chip.key == "jenkinsci/jenkins" && s.typo), $"a typo, \"jankins\", still finds jenkinsci/jenkins (Fastenshtein): {Top(typo)}");
+                var place = new List<MapFilter.Suggestion>(mf.Suggest("berlin", 8));
+                Check(place.Count > 0 && place[0].chip.kind == MapFilter.Kind.City && place[0].chip.key.StartsWith("Berlin"),
+                      $"\"berlin\" suggests the city first: {Top(place)} ({(place.Count > 0 ? place[0].detail : "")})");
+                var langs = new List<MapFilter.Suggestion>(mf.Suggest("language:type", 8));
+                Check(langs.Count > 0 && langs.TrueForAll(s => s.chip.kind == MapFilter.Kind.Language) && langs.Exists(s => s.chip.key == "TypeScript"),
+                      $"a qualifier, as in GitHub search, narrows it: \"language:type\" gives {Top(langs)}");
+
+                var rust = mf.Quick(MapFilter.Kind.District).Find(c => c.key == "rs");
+                int rustRepos = Array.FindAll(repos, r => r.group == "rs").Length;
+                mf.Add(rust);
+                yield return 0.4f;
+                Check(mf.Count == rustRepos && Shader.GetGlobalFloat("_RepoFilterOn") == 1f && filterPanel.ChipLabels.Contains($"district:{rust.name}") &&
+                      map.FilterMarks > 0,
+                      $"the Rust district's toggle narrows the map to its {mf.Count} repos (the rest dim; {map.FilterMarks} marked, chip \"{rust.Label}\")");
+                GameViewShot("map-filter-rust.png");
+                yield return 0.6f;
+                bool InGermany(RepoInfo r) => r.HasPlace && r.place.Substring(r.place.LastIndexOf(',') + 1).Trim() == "Germany";
+                int rustGermany = Array.FindAll(repos, r => r.group == "rs" && InGermany(r)).Length;
+                mf.Add(new MapFilter.Chip(MapFilter.Kind.Country, "Germany", "Germany"));
+                yield return 0.3f;
+                Check(mf.Count == rustGermany && mf.Count < rustRepos, $"adding country:Germany narrows it again: {mf.Count} Rust repos from Germany");
+                mf.Clear();
+                yield return 0.2f;
+                Check(!mf.Active && mf.Count == repos.Length && Shader.GetGlobalFloat("_RepoFilterOn") == 0f, "clearing the filter shows every repo again");
+
+                var torontoChip = mf.Quick(MapFilter.Kind.RealCity).Find(c => c.key == "toronto");
+                var torontoEntry = Array.Find(game.Real.Index.cities, c => c.slug == "toronto");
+                int torontoRepos = torontoEntry == null ? -1 : Array.FindAll(torontoEntry.repoIds, id => Array.Exists(repos, r => r.id == id)).Length;
+                mf.Add(torontoChip);
+                yield return 0.3f;
+                Check(torontoChip.key == "toronto" && mf.Count == torontoRepos, $"the Toronto toggle (real cities) shows the {mf.Count} repos whose tables shift into Toronto");
+                mf.Clear();
+
+                // Typing in the search box: suggestions as you type, the map narrowing with them; Enter takes one.
+                filterPanel.Focus();
+                yield return 0.3f;
+                filterPanel.SetText("jenkns");
+                yield return 0.3f;
+                Check(map.TakesKeys && filterPanel.SuggestionsOpen && filterPanel.Shown.Count > 0 && filterPanel.Shown[0].chip.key == "jenkinsci/jenkins" && mf.Active,
+                      $"typing \"jenkns\" in the search box (it has the keys, so M, Tab and Esc are text) lists {filterPanel.Shown.Count} suggestions, jenkinsci/jenkins first");
+                GameViewShot("map-filter-typing.png");
+                yield return 0.6f;
+                filterPanel.AcceptSelected();
+                yield return 0.4f;
+                int jenkins = mf.RepoIndex("jenkinsci/jenkins");
+                var jenkinsLot = city.Layout.lots.Find(l => l.repoIndex == jenkins);
+                var offCenter = map.Center - new Vector3(jenkinsLot.position.x, 0f, jenkinsLot.position.z);
+                Check(mf.Count == 1 && mf.Chips.Count == 1 && filterPanel.Text.Length == 0 && offCenter.magnitude < 1f,
+                      $"Enter takes it: chip \"{(mf.Chips.Count > 0 ? mf.Chips[0].Label : "none")}\", 1 repo shown, the map flies to it");
+                GameViewShot("map-filter-repo.png");
+                yield return 0.6f;
+                filterPanel.SetText("python");
+                yield return 0.2f;
+                int live = mf.Count;
+                filterPanel.SetText("");
+                yield return 0.2f;
+                Check(live == 0 && mf.Count == 1, $"text typed but not taken narrows further as you type (\"python\" with the jenkins chip: {live} repos); clearing it goes back to {mf.Count}");
+                mf.RemoveLast();
+                filterPanel.Blur();
+                yield return 0.2f;
+                Check(!mf.Active && !map.TakesKeys, "dropping the last filter and leaving the box hands the keys back to the map");
                 game.CloseMap();
                 yield return 0.5f;
                 Check(!map.IsOpen && !player.Frozen && (compass == null || (compass.Shown && compass.WaypointMarkers == (game.ActiveWaypoint != null ? 1 : 0))),
@@ -518,6 +597,22 @@ namespace RepoCity.EditorTools
                   $"in {entry.name} the map shows the real streets around Repo Man ({map?.Zoom * 2f:N0} m top to bottom, {map?.ShownMarkers} marks, {map?.ShownStreetNames} street names)");
             GameViewShot("real-map.png");
             yield return 0.6f;
+            // The filter in a real city: only the matching towers stay marked (and lit, on the map).
+            if (map != null && map.IsOpen && game.Real.Doors.Count > 0)
+            {
+                int towers = map.RepoMarks;
+                var firstTower = city.City.repos[game.Real.Doors[0].repoIndex];
+                var towerDistrict = map.Filter.Quick(MapFilter.Kind.District).Find(c => c.key == firstTower.group);
+                int sameDistrict = 0;
+                foreach (var d in game.Real.Doors) if (city.City.repos[d.repoIndex].group == firstTower.group) sameDistrict++;
+                map.Filter.Add(towerDistrict);
+                yield return 0.3f;
+                Check(towers == game.Real.Doors.Count && map.RepoMarks == sameDistrict && sameDistrict < towers,
+                      $"in {entry.name} the filter keeps only the matching towers marked: {towerDistrict.Label} leaves {map.RepoMarks} of {towers}");
+                GameViewShot("real-map-filter.png");
+                yield return 0.6f;
+                map.Filter.Clear();
+            }
             game.CloseMap();
             yield return 0.3f;
 

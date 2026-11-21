@@ -185,6 +185,48 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+### fts_fuzzy_match, from forrestthewoods/lib_fts (public domain)
+
+Ranks the map search's suggestions and highlights the matched letters. Version 0.2.0 by Forrest Smith (with Jørgen
+Tjernø and Anurag Awasthi), ported to C# from `code/fts_fuzzy_match.js` at commit
+350529579db315c3d0c579f70d871ef13400d418 of https://github.com/forrestthewoods/lib_fts, in
+`Assets/RepoCity/ThirdParty/FtsFuzzyMatch`. Its license, kept at the top of the port:
+
+```text
+This software is dual-licensed to the public domain and under the following
+license: you are granted a perpetual, irrevocable license to copy, modify,
+publish, and distribute this file as you see fit.
+```
+
+### DanHarltey/Fastenshtein (MIT)
+
+Forgives typos in the map search. Three files copied unchanged into `Assets/RepoCity/ThirdParty/Fastenshtein`, from
+https://github.com/DanHarltey/Fastenshtein at commit 4083e7423c058e28ab1a517729524761807e1e44.
+
+```text
+The MIT License (MIT)
+
+Copyright (c) 2017 DanHartley
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## Patterns we followed
 
 No code was copied from these; Repo City's own code follows their designs and names them where it does.
@@ -199,6 +241,8 @@ No code was copied from these; Repo City's own code follows their designs and na
   https://github.com/ashblue/unity-quest-journal
 - Repo Man decompiling as Integrity falls, the body cut away below a noisy line with a glowing edge (written in our own
   CodeSkin shader): daniel-ilett/dissolve-urp, its dissolve Shader Graph (MIT), https://github.com/daniel-ilett/dissolve-urp
+- The map filter's chips written as search qualifiers (`language:Rust`, `city:Berlin, Germany`), and typing one to
+  narrow the suggestions: GitHub's own search syntax, https://docs.github.com/en/search-github/getting-started-with-searching-on-github/understanding-the-search-syntax
 
 ## Packages
 

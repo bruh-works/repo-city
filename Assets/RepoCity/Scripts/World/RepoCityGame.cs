@@ -796,6 +796,7 @@ namespace RepoCity
             // Esc / B inside Controls or Credits goes back.
             var kb = Keyboard.current;
             var pad = Gamepad.current;
+            if (map != null && map.TakesKeys) kb = null; // the map's search box is being typed in: M, Tab and Esc are text
             bool esc = kb != null && kb.escapeKey.wasPressedThisFrame;
             bool mapKey = (kb != null && (kb.mKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame)) || (pad != null && pad.selectButton.wasPressedThisFrame);
             bool mapOpen = map != null && map.IsOpen;

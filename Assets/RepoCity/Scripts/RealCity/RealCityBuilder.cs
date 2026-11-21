@@ -343,7 +343,9 @@ namespace RepoCity
             var m = new Buffers();
             foreach (var b in buildings)
             {
-                float seed = Mathf.Repeat(Mathf.Sin(b.center.x * 12.9898f + b.center.y * 78.233f) * 43758.5453f, 1f);
+                // A repo's tower carries its repo index (plus a half) as its seed, so the map's search filter can find it
+                // (RealFacade); any other building, a random seed below 1.
+                float seed = b.repo >= 0 ? b.repo + 0.5f : Mathf.Repeat(Mathf.Sin(b.center.x * 12.9898f + b.center.y * 78.233f) * 43758.5453f, 1f);
                 var color = new Color(b.tint.r, b.tint.g, b.tint.b, b.repo >= 0 ? 1f : 0f);
                 for (int r = 0; r < b.rings.Count; r++)
                 {

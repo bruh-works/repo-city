@@ -16,6 +16,8 @@ something that does. The full license texts are in [THIRD_PARTY_NOTICES.md](THIR
 | The compass strip | [CommanderFoo/Unity-Horizontal-Compass](https://github.com/CommanderFoo/Unity-Horizontal-Compass) | MIT |
 | Saves banked progress in the browser | `BrowserStorage` from [Ambiguous-Interactive/unity-helpers](https://github.com/Ambiguous-Interactive/unity-helpers) | MIT |
 | The corruption hazards' red domes | The energy shield Shader Graph and its stripes texture from [daniel-ilett/shaders-stylised-shield](https://github.com/daniel-ilett/shaders-stylised-shield) | MIT |
+| Ranks the map search's suggestions and highlights the matched letters | `fts_fuzzy_match` 0.2.0 from [forrestthewoods/lib_fts](https://github.com/forrestthewoods/lib_fts), by Forrest Smith, ported to C# | Public domain (or a perpetual license to copy, modify, publish and distribute) |
+| Forgives typos in the map search | [DanHarltey/Fastenshtein](https://github.com/DanHarltey/Fastenshtein) (three files, unchanged) | MIT |
 
 ## Packages
 
@@ -40,6 +42,7 @@ No code copied; our code follows these designs and says so where it does.
 | The save as a JsonUtility object, with a ledger of finished ids so a run settles once | [UnityTechnologies/open-project-1](https://github.com/UnityTechnologies/open-project-1) `SaveSystem` | Apache-2.0 |
 | Contracts as data plus an instance that completes exactly once | [ashblue/unity-quest-journal](https://github.com/ashblue/unity-quest-journal) `QuestInstance` | MIT |
 | Repo Man decompiling as Integrity falls: the body cut away below a noisy line, with a glowing edge (in our own CodeSkin shader) | [daniel-ilett/dissolve-urp](https://github.com/daniel-ilett/dissolve-urp), its dissolve Shader Graph | MIT |
+| The map filter's chips written as search qualifiers (`language:Rust`), and typing one to narrow the suggestions | GitHub's own [search syntax](https://docs.github.com/en/search-github/getting-started-with-searching-on-github/understanding-the-search-syntax) | (a design, no text copied) |
 
 ## Fonts
 

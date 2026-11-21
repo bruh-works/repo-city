@@ -50,6 +50,12 @@ Shader "RepoCity/RealFacade"
 
             // 1 while the map (M) is open: roofs light up so the city reads from straight above.
             float _RepoMapMode;
+            // The map's search filter (MapFilter): one texel per repo, red 1 where it matches. A repo's tower carries its
+            // repo index in ids.x (RealCityBuilder); other buildings carry a random seed below 1 there.
+            TEXTURE2D(_RepoFilterTex);
+            SAMPLER(sampler_RepoFilterTex);
+            float _BuildingCount;
+            float _RepoFilterOn;
 
             struct Attributes
             {
@@ -113,7 +119,14 @@ Shader "RepoCity/RealFacade"
                     float2 g = frac(i.uv);
                     half grid = saturate(step(g.x, 0.03) + step(g.y, 0.03));
                     col = _WallColor.rgb * 0.6 + _RainColor.rgb * grid * 0.05 + tint * repo * 0.45;
-                    col = lerp(col, _Level2.rgb * 0.75 + tint * repo * 1.2, _RepoMapMode);
+                    // On the map, with the search filter on, a tower that doesn't match loses its glow and the plain
+                    // buildings dim, so the matching towers stand out.
+                    half filtering = _RepoFilterOn * _RepoMapMode;
+                    half keep = filtering > 0.5 && repo > 0.5
+                        ? SAMPLE_TEXTURE2D_LOD(_RepoFilterTex, sampler_RepoFilterTex, float2((floor(i.ids.x) + 0.5) / max(_BuildingCount, 1.0), 0.5), 0).r
+                        : 1.0;
+                    half3 mapRoof = (_Level2.rgb * 0.75 + tint * repo * 1.2 * keep) * lerp(1.0, 0.45, filtering * (1.0 - repo * keep));
+                    col = lerp(col, mapRoof, _RepoMapMode);
                 }
                 else
                 {

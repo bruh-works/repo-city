@@ -37,6 +37,12 @@ namespace RepoCity
             (Application.absoluteURL ?? "").Contains("runtest") ||
             Array.Exists(Environment.GetCommandLineArgs(), a => a == "-runtest");
 
+        // index.html?mapfilter: the map's search filter in the browser (the facade shaders dim what doesn't match; the
+        // search box takes typing and suggests), logging REPO_CITY_MAP lines.
+        static bool MapFilterRequested =>
+            (Application.absoluteURL ?? "").Contains("mapfilter") ||
+            Array.Exists(Environment.GetCommandLineArgs(), a => a == "-mapfilter");
+
         readonly Queue<float> recent = new Queue<float>();
         float firstFrameAt = -1f;
         bool showOverlay, benchRunning;
@@ -54,8 +60,8 @@ namespace RepoCity
 
         IEnumerator Start()
         {
-            bool bench = BenchRequested, cities = CitiesRequested, glitch = GlitchRequested, runTest = RunTestRequested;
-            if (!bench && !cities && !glitch && !runTest) yield break;
+            bool bench = BenchRequested, cities = CitiesRequested, glitch = GlitchRequested, runTest = RunTestRequested, mapFilter = MapFilterRequested;
+            if (!bench && !cities && !glitch && !runTest && !mapFilter) yield break;
             PlayerController player;
             while ((player = FindAnyObjectByType<PlayerController>()) == null) yield return null;
             yield return null;
@@ -65,6 +71,7 @@ namespace RepoCity
             yield return new WaitForSecondsRealtime(2f);
             if (glitch) yield return GlitchTest();
             if (runTest && game != null) yield return RunTest(game);
+            if (mapFilter && game != null) yield return MapFilterTest(game);
             if (cities && game != null) yield return CityTour(game, player, readyAt);
             if (bench) yield return Bench(player, readyAt);
         }
@@ -172,6 +179,45 @@ namespace RepoCity
         }
 
         static void RunLog(string kind, string json) => Debug.Log($"REPO_CITY_RUN {kind} {json}");
+
+        // The map's filter, as a player would use it: a district toggle, then typing a repo with a typo and taking it.
+        IEnumerator MapFilterTest(RepoCityGame game)
+        {
+            benchRunning = true;
+            var real = game.Real;
+            for (float w = 0f; real.Index == null && w < 20f; w += 0.25f) yield return new WaitForSecondsRealtime(0.25f);
+            game.OpenMap();
+            yield return new WaitForSecondsRealtime(1f);
+            var map = game.Map;
+            var filter = map.Filter;
+            MapLog("OPEN", $"{{\"open\":{Bool(map.IsOpen)},\"repos\":{filter.Total},\"marks\":{map.ShownMarkers}}}");
+            yield return new WaitForSecondsRealtime(1.5f);
+            var rust = filter.Quick(MapFilter.Kind.District).Find(c => c.key == "rs");
+            filter.Add(rust);
+            yield return new WaitForSecondsRealtime(0.5f);
+            MapLog("DISTRICT", $"{{\"chip\":\"{Esc(rust.Label)}\",\"count\":{filter.Count},\"filterMarks\":{map.FilterMarks}}}");
+            yield return new WaitForSecondsRealtime(1.5f);
+            filter.Clear();
+            map.Panel.Focus();
+            yield return new WaitForSecondsRealtime(0.4f);
+            map.Panel.SetText("jenkns");
+            yield return new WaitForSecondsRealtime(0.5f);
+            var top = map.Panel.Shown.Count > 0 ? map.Panel.Shown[0] : null;
+            MapLog("TYPED", $"{{\"keys\":{Bool(map.TakesKeys)},\"suggestions\":{map.Panel.Shown.Count},\"top\":\"{Esc(top?.chip.Label)}\",\"live\":{filter.Count}}}");
+            yield return new WaitForSecondsRealtime(1.5f);
+            map.Panel.AcceptSelected();
+            yield return new WaitForSecondsRealtime(0.6f);
+            MapLog("PICKED", $"{{\"chips\":{filter.Chips.Count},\"count\":{filter.Count},\"zoom\":{F(map.Zoom)}}}");
+            yield return new WaitForSecondsRealtime(1.5f);
+            filter.Clear();
+            map.Panel.Blur();
+            game.CloseMap();
+            MapLog("DONE", "{}");
+            benchRunning = false;
+        }
+
+        static void MapLog(string kind, string json) => Debug.Log($"REPO_CITY_MAP {kind} {json}");
+        static string Bool(bool b) => b ? "true" : "false";
         const string WebTestSave = "repo-city-webtest";
 
         // Each effect in turn for a few seconds (&hold=N to change it), with a frame rate for each:

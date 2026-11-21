@@ -483,7 +483,8 @@ namespace RepoCity.Run
             bool inRing = !game.Inside && Mathf.Abs(to.y) < 4f && new Vector2(to.x, to.z).sqrMagnitude <= Radius * Radius;
             var kb = Keyboard.current;
             var pad = Gamepad.current;
-            bool held = TestHold || (kb != null && kb.eKey.isPressed) || (pad != null && pad.buttonWest.isPressed);
+            bool mapOpen = game.Map != null && game.Map.IsOpen; // E typed in the map's search box isn't a hold
+            bool held = TestHold || (!mapOpen && ((kb != null && kb.eKey.isPressed) || (pad != null && pad.buttonWest.isPressed)));
 
             if (Session.State == RunState.Active)
             {

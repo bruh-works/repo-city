@@ -34,6 +34,21 @@ namespace RepoCity
         public int HoverRepo => hoverRepo;
         public string HoverText => tooltipBack != null && tooltipBack.gameObject.activeSelf ? tooltip.text : "";
         public Camera MapCamera => mapCam;
+        /// <summary>The search filter: which repos the map shows (MapFilter), and its panel.</summary>
+        public MapFilter Filter { get; } = new MapFilter();
+        public MapFilterPanel Panel => panel;
+        /// <summary>The map's search box has the keyboard: M, Tab and Esc are typing, not closing the map.</summary>
+        public bool TakesKeys => IsOpen && panel != null && panel.TakesKeys;
+        /// <summary>Marks drawn for repos that match the filter (besides the usual ones), last frame.</summary>
+        public int FilterMarks { get; private set; }
+        /// <summary>Repos marked last frame as shifting into a real city (in a real city, its towers) that the filter kept.</summary>
+        public int RepoMarks { get; private set; }
+
+        MapFilterPanel panel;
+        int filterBuiltFor = -1;
+        readonly List<int> visible = new List<int>();
+        readonly List<int> matchesOnScreen = new List<int>();
+        readonly HashSet<int> portalRepos = new HashSet<int>();
 
         RepoCityGame game;
         Camera main, mapCam;
@@ -106,7 +121,23 @@ namespace RepoCity
             map.mapCam = cam;
 
             map.BuildUI(go.transform);
+            map.Filter.RepoPicked += map.FlyTo;
             return map;
+        }
+
+        /// <summary>Centers the map on a repo's building (in a real city, its tower) and zooms in if far out.</summary>
+        public void FlyTo(int repo)
+        {
+            if (repo < 0) return;
+            Vector3? at = null;
+            if (game.InRealCity) { if (game.Real.TryDoor(repo, out var door)) at = door.position; }
+            else
+                foreach (var lot in game.city.Layout.lots)
+                    if (lot.repoIndex == repo) { at = lot.position; break; }
+            if (!at.HasValue) return;
+            center = Flat(at.Value);
+            zoom = Mathf.Clamp(Mathf.Min(zoom, 260f), minZoom, maxZoom);
+            ClampCenter();
         }
 
         // ---------- open and close ----------
@@ -125,6 +156,13 @@ namespace RepoCity
             zoom = Mathf.Clamp(zoom, minZoom, maxZoom);
             ClampCenter();
             FindPortals();
+            // The filter reads the city's repos once, and again once the real cities' index has loaded (web builds load it).
+            int cities = game.Real.Index?.cities?.Length ?? 0;
+            if (!Filter.Built || filterBuiltFor != cities)
+            {
+                Filter.Build(game.city.City, game.city.Layout.wedges, game.Real.Index);
+                filterBuiltFor = cities;
+            }
 
             if (main != null) { mainMask = main.cullingMask; main.cullingMask = 0; } // the main view rests (and stays Camera.main)
             fogWas = RenderSettings.fog;
@@ -153,6 +191,7 @@ namespace RepoCity
         {
             if (!IsOpen) return;
             IsOpen = false;
+            panel.Blur();
             views[game.WorldKey] = new Vector3(center.x, center.z, zoom);
             mapCam.enabled = false;
             canvas.gameObject.SetActive(false);
@@ -209,6 +248,7 @@ namespace RepoCity
         void LateUpdate()
         {
             if (!IsOpen || game.Player == null) return;
+            panel.Tick();
             HandleInput();
             ApplyCamera();
             UpdateHover();
@@ -337,12 +377,15 @@ namespace RepoCity
             float dt = Time.unscaledDeltaTime;
             var middle = new Vector2(Screen.width, Screen.height) * 0.5f;
             var cursor = CursorPosition();
+            // The filter panel takes the clicks and the wheel over it, and the keys while its search box is in use.
+            bool overPanel = !testCursor.HasValue && panel.Covers(cursor);
+            if (panel.TakesKeys) kb = null;
             cursorOnMap = testCursor.HasValue ||
-                          (mouse != null && cursor.x >= 0f && cursor.y >= 0f && cursor.x <= Screen.width && cursor.y <= Screen.height);
+                          (mouse != null && !overPanel && cursor.x >= 0f && cursor.y >= 0f && cursor.x <= Screen.width && cursor.y <= Screen.height);
 
             // Zoom: the wheel and + - keep the spot under the cursor in place; the triggers zoom on the middle.
             float steps = 0f;
-            if (mouse != null)
+            if (mouse != null && !overPanel)
             {
                 float scroll = mouse.scroll.ReadValue().y;
                 if (Mathf.Abs(scroll) > 0.01f) steps += Mathf.Sign(scroll);
@@ -373,7 +416,7 @@ namespace RepoCity
 
             if (mouse != null && !testCursor.HasValue)
             {
-                if (mouse.leftButton.wasPressedThisFrame) { dragging = true; dragFrom = cursor; dragCenter = center; dragMoved = 0f; }
+                if (mouse.leftButton.wasPressedThisFrame && !overPanel) { dragging = true; dragFrom = cursor; dragCenter = center; dragMoved = 0f; }
                 if (dragging)
                 {
                     dragMoved = Mathf.Max(dragMoved, (cursor - dragFrom).magnitude);
@@ -385,7 +428,7 @@ namespace RepoCity
                         if (dragMoved <= 5f) { UpdateHover(); Click(); }
                     }
                 }
-                if (mouse.rightButton.wasPressedThisFrame) game.ClearWaypoint();
+                if (mouse.rightButton.wasPressedThisFrame && !overPanel) game.ClearWaypoint();
             }
             if ((kb != null && kb.cKey.wasPressedThisFrame) || (pad != null && pad.buttonNorth.wasPressedThisFrame))
                 center = Flat(game.Player.transform.position);
@@ -479,18 +522,30 @@ namespace RepoCity
                     specs.Add(new Spec { world = new Vector3(Mathf.Cos(m), 0f, Mathf.Sin(m)) * rim, centered = true, priority = 1,
                                          label = $"<color=#{Hex(Light(w.color))}>{w.name.ToUpperInvariant()}</color>" });
                 }
-                positions.Clear();
-                foreach (var p in portals) positions.Add(city.Doors[p.door].position);
-                NearestLabeled(positions);
+                // The repos whose table shifts into a real city (those the filter keeps).
+                panel.SetLocal(null);
+                visible.Clear();
+                portalRepos.Clear();
                 for (int i = 0; i < portals.Count; i++)
                 {
+                    int ri = city.Doors[portals[i].door].repoIndex;
+                    portalRepos.Add(ri);
+                    if (Filter.Matches(ri)) visible.Add(i);
+                }
+                positions.Clear();
+                foreach (int i in visible) positions.Add(city.Doors[portals[i].door].position);
+                NearestLabeled(positions);
+                for (int k = 0; k < visible.Count; k++)
+                {
+                    int i = visible[k];
                     var d = city.Doors[portals[i].door];
                     var repo = city.City.repos[d.repoIndex];
                     var c = game.DistrictColor(repo);
-                    bool named = labeled.Contains(i);
+                    bool named = labeled.Contains(k);
                     specs.Add(new Spec { world = d.position, sprite = diamond, color = c, size = named ? 18f : 11f, priority = named ? 5 : 3,
                                          label = named ? $"<color=#{Hex(Light(c))}>{repo.id}</color>  <size=14>to {portals[i].city}</size>\n<size=15>{FromRepoMan(d.position)}</size>" : null });
                 }
+                AddFilterMarks();
                 foreach (var d in city.Doors)
                     if (city.Bugs.IsFlagged(d.repoIndex))
                         specs.Add(new Spec { world = d.position, sprite = circle, color = RepoCompass.BugColor, size = 16f, priority = 6,
@@ -502,19 +557,25 @@ namespace RepoCity
             }
             else
             {
+                // The towers of the repos placed in this city (those the filter keeps).
+                visible.Clear();
+                for (int i = 0; i < game.Real.Doors.Count; i++) if (Filter.Matches(game.Real.Doors[i].repoIndex)) visible.Add(i);
+                panel.SetLocal(Filter.Active ? $"{visible.Count} of the {game.Real.Doors.Count} towers in {game.Real.Manifest.name}" : null);
                 positions.Clear();
-                foreach (var d in game.Real.Doors) positions.Add(d.position);
+                foreach (int i in visible) positions.Add(game.Real.Doors[i].position);
                 NearestLabeled(positions);
-                for (int i = 0; i < game.Real.Doors.Count; i++)
+                FilterMarks = 0;
+                for (int k = 0; k < visible.Count; k++)
                 {
-                    var d = game.Real.Doors[i];
+                    var d = game.Real.Doors[visible[k]];
                     var repo = city.City.repos[d.repoIndex];
                     var c = game.DistrictColor(repo);
-                    bool named = labeled.Contains(i);
+                    bool named = labeled.Contains(k);
                     specs.Add(new Spec { world = d.position, sprite = diamond, color = c, size = named ? 18f : 12f, priority = named ? 5 : 3,
                                          label = named ? $"<color=#{Hex(Light(c))}>{repo.id}</color>\n<size=15>{FromRepoMan(d.position)}</size>" : null });
                 }
             }
+            RepoMarks = visible.Count;
             var wp = game.ActiveWaypoint;
             if (wp != null)
                 specs.Add(new Spec { world = wp.position, sprite = ring, color = WaypointColor, size = 30f, priority = 9, keepOnScreen = true,
@@ -594,6 +655,39 @@ namespace RepoCity
             ShownLabels = labels;
         }
 
+        // With the filter on, besides the usual marks: a small diamond on each matching building on screen (when there
+        // aren't too many to read) and the names of the biggest dozen.
+        const int FilterDots = 300, FilterNames = 12;
+        void AddFilterMarks()
+        {
+            FilterMarks = 0;
+            if (!Filter.Active) return;
+            var city = game.city;
+            var lots = city.Layout.lots;
+            matchesOnScreen.Clear();
+            for (int i = 0; i < lots.Count; i++)
+            {
+                int ri = lots[i].repoIndex;
+                if (portalRepos.Contains(ri) || !Filter.Matches(ri)) continue;
+                var s = ScreenOf(lots[i].position);
+                if (s.x < 0f || s.y < 0f || s.x > Screen.width || s.y > Screen.height) continue;
+                matchesOnScreen.Add(i);
+            }
+            matchesOnScreen.Sort((a, b) => city.City.repos[lots[b].repoIndex].stars.CompareTo(city.City.repos[lots[a].repoIndex].stars));
+            bool dots = matchesOnScreen.Count <= FilterDots;
+            for (int k = 0; k < matchesOnScreen.Count; k++)
+            {
+                bool named = k < FilterNames;
+                if (!dots && !named) break;
+                var lot = lots[matchesOnScreen[k]];
+                var repo = city.City.repos[lot.repoIndex];
+                var c = game.DistrictColor(repo);
+                specs.Add(new Spec { world = lot.position, sprite = diamond, color = c, size = named ? 13f : 8f, priority = named ? 4 : 2,
+                                     label = named ? $"<color=#{Hex(Light(c))}>{repo.id}</color>" : null });
+                FilterMarks++;
+            }
+        }
+
         bool Free(Rect r)
         {
             foreach (var t in taken) if (t.Overlaps(r)) return false;
@@ -661,6 +755,7 @@ namespace RepoCity
             canvas = go.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 60; // under the HUD's fades and toasts, and under the menus
+            go.AddComponent<GraphicRaycaster>(); // for the filter panel's search box and buttons
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
@@ -682,7 +777,7 @@ namespace RepoCity
             header = NewText(root, 36, TextAnchor.UpperLeft, new Vector2(0f, 1f), new Vector2(40f, -24f), Color.white);
             subheader = NewText(root, 19, TextAnchor.UpperLeft, new Vector2(0f, 1f), new Vector2(42f, -72f), new Color(0.6f, 0.95f, 0.68f));
             help = NewText(root, 18, TextAnchor.LowerLeft, new Vector2(0f, 0f), new Vector2(40f, 18f), new Color(0.58f, 0.74f, 0.64f));
-            help.text = "M / Tab / Esc  close      Wheel or + -  zoom      Drag or WASD  pan      C  find Repo Man      Click  set waypoint      Right-click  clear it";
+            help.text = "M / Tab / Esc  close      Wheel or + -  zoom      Drag or WASD  pan      C  find Repo Man      Click  set waypoint      Right-click  clear it      /  search";
             readout = NewText(root, 20, TextAnchor.LowerLeft, new Vector2(0f, 0f), new Vector2(40f, 52f), Ink);
             credit = NewText(root, 15, TextAnchor.LowerRight, new Vector2(1f, 0f), new Vector2(-40f, 18f), new Color(0.55f, 0.65f, 0.7f));
             scaleText = NewText(root, 18, TextAnchor.LowerRight, new Vector2(1f, 0f), new Vector2(-40f, 58f), Ink);
@@ -699,6 +794,7 @@ namespace RepoCity
             tooltip = NewText(tooltipBack.rectTransform, 18, TextAnchor.UpperLeft, new Vector2(0f, 1f), new Vector2(14f, -10f), Ink);
             tooltip.lineSpacing = 1.1f;
             tooltipBack.gameObject.SetActive(false);
+            panel = new MapFilterPanel(Filter, root, font, circle);
             go.SetActive(false);
         }
 

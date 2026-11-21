@@ -76,6 +76,24 @@ https://github.com/daniel-ilett/shaders-stylised-shield at commit 1c12f30c44f579
 
 ${block(await local('Assets/RepoCity/ThirdParty/StylisedShield/LICENSE.txt'))}
 
+### fts_fuzzy_match, from forrestthewoods/lib_fts (public domain)
+
+Ranks the map search's suggestions and highlights the matched letters. Version 0.2.0 by Forrest Smith (with Jørgen
+Tjernø and Anurag Awasthi), ported to C# from \`code/fts_fuzzy_match.js\` at commit
+350529579db315c3d0c579f70d871ef13400d418 of https://github.com/forrestthewoods/lib_fts, in
+\`Assets/RepoCity/ThirdParty/FtsFuzzyMatch\`. Its license, kept at the top of the port:
+
+${block(`This software is dual-licensed to the public domain and under the following
+license: you are granted a perpetual, irrevocable license to copy, modify,
+publish, and distribute this file as you see fit.`)}
+
+### DanHarltey/Fastenshtein (MIT)
+
+Forgives typos in the map search. Three files copied unchanged into \`Assets/RepoCity/ThirdParty/Fastenshtein\`, from
+https://github.com/DanHarltey/Fastenshtein at commit 4083e7423c058e28ab1a517729524761807e1e44.
+
+${block(await local('Assets/RepoCity/ThirdParty/Fastenshtein/LICENSE.txt'))}
+
 ## Patterns we followed
 
 No code was copied from these; Repo City's own code follows their designs and names them where it does.
@@ -90,6 +108,8 @@ No code was copied from these; Repo City's own code follows their designs and na
   https://github.com/ashblue/unity-quest-journal
 - Repo Man decompiling as Integrity falls, the body cut away below a noisy line with a glowing edge (written in our own
   CodeSkin shader): daniel-ilett/dissolve-urp, its dissolve Shader Graph (MIT), https://github.com/daniel-ilett/dissolve-urp
+- The map filter's chips written as search qualifiers (\`language:Rust\`, \`city:Berlin, Germany\`), and typing one to
+  narrow the suggestions: GitHub's own search syntax, https://docs.github.com/en/search-github/getting-started-with-searching-on-github/understanding-the-search-syntax
 
 ## Packages
 

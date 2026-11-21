@@ -84,7 +84,9 @@ along the streets on the map (M). `Tools/bake/mvt.mjs` is the small vector tile 
 2. Menu **Repo City > Set Up City Scene**. It creates `Assets/RepoCity/Scenes/City.unity`,
    the materials and the night post-processing, then builds the city.
 3. Press Play, then New Game. WASD moves Repo Man, the mouse looks, E goes into buildings, H calls the
-   hoverboard and M (or Tab) opens the map: click a building on it to set a waypoint for the compass.
+   hoverboard and M (or Tab) opens the map: click a building on it to set a waypoint for the compass. On the map,
+   / searches: pick districts and real cities, or type a language, a city, a country or a repo (typos forgiven) to
+   narrow the map to them; Backspace drops the last filter.
    Esc pauses; the title screen's Controls page lists everything.
 4. **Repo City > Save Screenshots** writes an overview and a top-down map to `Screenshots/`.
    **Repo City > Save Aerial Map** writes `Screenshots/aerial-map.png`: north up, with the repos that shift into a
@@ -123,6 +125,9 @@ and run `node Tools/notices/make-notices.mjs`.
   [daniel-ilett/shaders-stylised-shield](https://github.com/daniel-ilett/shaders-stylised-shield) (MIT), in
   `Assets/RepoCity/ThirdParty/StylisedShield`. Repo Man's decompiling follows
   [daniel-ilett/dissolve-urp](https://github.com/daniel-ilett/dissolve-urp) (MIT) in our own shader.
+- Map search: `fts_fuzzy_match` from [forrestthewoods/lib_fts](https://github.com/forrestthewoods/lib_fts) (public
+  domain), ported to C# in `Assets/RepoCity/ThirdParty/FtsFuzzyMatch`, and
+  [DanHarltey/Fastenshtein](https://github.com/DanHarltey/Fastenshtein) (MIT), in `Assets/RepoCity/ThirdParty/Fastenshtein`
 - Chinese, Japanese and Korean text: Noto Sans SC from [notofonts/noto-cjk](https://github.com/notofonts/noto-cjk)
   (SIL Open Font License 1.1), cut down by `Tools/bake/cjkfont.mjs` to the characters the game shows and renamed
   Repo City Han, in `Assets/RepoCity/Resources/Fonts` with its license
