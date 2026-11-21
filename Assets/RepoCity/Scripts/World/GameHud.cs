@@ -6,7 +6,15 @@ namespace RepoCity
     /// <summary>On-screen text and the black fade used when going in and out of buildings. Built in code.</summary>
     public class GameHud : MonoBehaviour
     {
-        Text prompt, title, toast, help, menu, footnote, location;
+        Text prompt, title, toast, help, menu, footnote, location, run;
+
+        /// <summary>The run panel at the top left (clock, stage, Integrity, objective). Empty text hides it.</summary>
+        public void SetRun(string text, Color color)
+        {
+            if (run.text != text) GameFonts.Set(run, text);
+            run.color = color;
+        }
+        public string RunText => run.text;
 
         /// <summary>Small text at the bottom right: the map credit while Repo Man is in a real city.</summary>
         public void SetFootnote(string text) => GameFonts.Set(footnote, text);
@@ -43,6 +51,8 @@ namespace RepoCity
             hud.menu = MakeText(go.transform, font, 30, TextAnchor.MiddleLeft, new Vector2(0.5f, 0.5f), new Vector2(-180, 0), new Color(0.75f, 1f, 0.8f));
             hud.footnote = MakeText(go.transform, font, 18, TextAnchor.LowerRight, new Vector2(1f, 0f), new Vector2(-30, 24), new Color(0.55f, 0.65f, 0.7f));
             hud.location = MakeText(go.transform, font, 32, TextAnchor.LowerRight, new Vector2(1f, 0f), new Vector2(-30, 54), new Color(0.75f, 1f, 0.8f));
+            hud.run = MakeText(go.transform, font, 28, TextAnchor.UpperLeft, new Vector2(0f, 1f), new Vector2(30, -24), new Color(0.62f, 1f, 0.7f));
+            hud.run.verticalOverflow = VerticalWrapMode.Overflow;
             hud.menu.horizontalOverflow = HorizontalWrapMode.Overflow;
             hud.menu.verticalOverflow = VerticalWrapMode.Overflow;
 
@@ -79,7 +89,7 @@ namespace RepoCity
         /// <summary>Shows or hides the in-game text (prompt, title, toast, control hints); the fade stays.</summary>
         public void ShowInfo(bool visible)
         {
-            foreach (var t in new[] { prompt, title, toast, help, menu, footnote, location }) t.enabled = visible;
+            foreach (var t in new[] { prompt, title, toast, help, menu, footnote, location, run }) t.enabled = visible;
         }
 
         public void SetPrompt(string text) => GameFonts.Set(prompt, text);

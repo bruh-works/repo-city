@@ -61,6 +61,19 @@ namespace RepoCity
         public bool Paused => paused;
         public bool Started => gameStarted;
 
+        Run.RunDirector runs;
+        /// <summary>The Extraction Protocol: the run that starts when Repo Man shifts into a real city.</summary>
+        public Run.RunDirector Runs => runs;
+        /// <summary>Repo Man is in the middle of something (a door, a shift, a fix, the elevator panel).</summary>
+        public bool Busy => busy;
+        public bool Inside => interior != null;
+        /// <summary>Where Repo Man is in the city: his own position outdoors, or the door he went in by.</summary>
+        public Vector3 OutdoorPosition => interior != null ? lastDoorInfo.position : player.transform.position;
+        /// <summary>Where a new game starts and every run ends: the middle of the plaza.</summary>
+        public Vector3 PlazaSpawn => PlayerStart;
+        /// <summary>What the run panel at the top left says (empty outside a run).</summary>
+        public string RunHudText => hud != null ? hud.RunText : "";
+
         CityMap map;
         bool frozenBeforeMap;
         float nextLocation;
@@ -72,7 +85,8 @@ namespace RepoCity
         public Transform ContributionMan => contributionMan != null && contributionMan.gameObject.activeInHierarchy ? contributionMan.transform : null;
 
         /// <summary>A spot Repo Man is heading for, set on the map; the map and the compass show it in its own world.</summary>
-        public class Waypoint { public string world; public Vector3 position; public string label; public int repoIndex = -1; }
+        /// <summary>A sticky waypoint (the extraction point) stays when Repo Man reaches it; others clear.</summary>
+        public class Waypoint { public string world; public Vector3 position; public string label; public int repoIndex = -1; public bool sticky; }
         Waypoint waypoint;
         /// <summary>Goes up whenever the waypoint changes (the compass watches it).</summary>
         public int WaypointVersion { get; private set; }
@@ -80,9 +94,9 @@ namespace RepoCity
         public string WorldKey => inRealCity && realCity != null && realCity.Manifest != null ? realCity.Manifest.slug : "repo-city";
         public Waypoint ActiveWaypoint => waypoint != null && waypoint.world == WorldKey ? waypoint : null;
 
-        public void SetWaypoint(Vector3 position, string label, int repoIndex)
+        public void SetWaypoint(Vector3 position, string label, int repoIndex, bool sticky = false)
         {
-            waypoint = new Waypoint { world = WorldKey, position = position, label = label, repoIndex = repoIndex };
+            waypoint = new Waypoint { world = WorldKey, position = position, label = label, repoIndex = repoIndex, sticky = sticky };
             WaypointVersion++;
         }
 
@@ -136,6 +150,8 @@ namespace RepoCity
             if (GetComponent<PerfProbe>() == null) gameObject.AddComponent<PerfProbe>(); // F3 readout, ?bench tour
             realCity = gameObject.AddComponent<RealCity>();
             StartCoroutine(realCity.LoadIndex());
+            runs = gameObject.AddComponent<Run.RunDirector>();
+            runs.Init(this, hud);
 
             menu = MainMenu.Create(BakedLine());
             menu.onNewGame = () => StartGame();
@@ -225,6 +241,7 @@ namespace RepoCity
             ClearWaypoint();
             SetPaused(false);
             StopAllCoroutines();
+            runs.ResetRun();
             if (interior != null) { Destroy(interior.root); interior = null; }
             insideRepo = -1;
             busy = false;
@@ -369,7 +386,11 @@ namespace RepoCity
                 if (interior.origin != null && Near(position, interior.origin))
                 {
                     if (inRealCity)
-                        return new Interaction { prompt = "E  Shift back to Repo City", run = () => StartCoroutine(Shift(null)) };
+                        return new Interaction
+                        {
+                            prompt = runs.Session.ClockRunning ? "E  Shift back to Repo City without extracting (the run fails)" : "E  Shift back to Repo City",
+                            run = () => StartCoroutine(Shift(null))
+                        };
                     var real = realCity.CityOf(repoId);
                     if (real != null)
                         return new Interaction { prompt = $"E  Shift to {real.name}: walk its real streets", run = () => StartCoroutine(Shift(real)) };
@@ -414,10 +435,20 @@ namespace RepoCity
         /// </summary>
         IEnumerator Shift(RealCityEntry to)
         {
+            // During a run, shifting back without extracting abandons it: the run fails, and the run director brings
+            // Repo Man home to the plaza.
+            if (to == null && runs.Session.InRun)
+            {
+                if (runs.Session.ClockRunning) runs.Session.Abandon();
+                while (runs.Session.InRun) yield return null;
+                yield break;
+            }
             busy = true;
             player.Frozen = true;
             int repo = insideRepo;
             yield return FadeTo(1f, 0.45f);
+            // Shifting into a real city deploys Repo Man there: a run starts (the clock waits until he's standing in it).
+            bool deploying = to != null && runs.Session.Deploy(to.name);
             if (to != null)
             {
                 hud.SetTitle($"Shifting to {to.name}...");
@@ -432,6 +463,7 @@ namespace RepoCity
             if (!found && toReal && realCity.Doors.Count > 0) { door = realCity.Doors[0]; found = borrowed = true; }
             if (!found) toReal = false;
             if (!toReal && !TryCodeDoor(repo, out door)) door = lastDoorInfo;
+            if (deploying && !toReal) { runs.Session.Cancel(); deploying = false; } // the city didn't load: no run
 
             if (interior != null) { Destroy(interior.root); interior = null; }
             inRealCity = toReal;
@@ -447,10 +479,53 @@ namespace RepoCity
             yield return FadeTo(0f, 0.6f);
             player.Frozen = false;
             busy = false;
+            string cameOut = borrowed ? $"\n({city.City.repos[repo].id} has no tower here; you came out at {city.City.repos[door.repoIndex].id}'s.)" : "";
+            if (deploying)
+            {
+                // The clock starts now. A city with no open bug to fix opens its extraction point right away.
+                bool nothingToRepair = !realCity.Doors.Exists(d => city.Bugs.Remaining(d.repoIndex) > 0);
+                runs.Session.Arrived(nothingToRepair);
+                var s = runs.Session;
+                hud.Toast($"{(s.Drill ? "DRILL" : "RUN")} STARTED: {Run.RunDirector.Clock(s.Length)} on the clock in {realCity.Manifest.name}.\n" +
+                          (nothingToRepair ? "Nothing to repair here, so the extraction point is open: follow the gold marker."
+                                           : $"Fix a bug in one of its {realCity.Doors.Count} repos to open the extraction point.") +
+                          "\nRepairs are uncommitted until you extract." + cameOut, 8f);
+                yield break;
+            }
             hud.Toast(toReal
-                ? $"{realCity.Manifest.name}, its real streets rebuilt in code.\n{realCity.Doors.Count} repos live here: follow the lights. Their map tables shift you back." +
-                  (borrowed ? $"\n({city.City.repos[repo].id} has no tower here; you came out at {city.City.repos[door.repoIndex].id}'s.)" : "")
+                ? $"{realCity.Manifest.name}, its real streets rebuilt in code.\n{realCity.Doors.Count} repos live here: follow the lights. Their map tables shift you back." + cameOut
                 : (to != null ? $"{to.name} isn't ready yet. Back in Repo City." : "Back in Repo City."), 6f);
+        }
+
+        /// <summary>
+        /// The end of a run (the run director calls it): fade out, back to Repo City in the middle of the plaza (always a
+        /// safe spot), then the run's report. An action in progress (a fix, a door) finishes first.
+        /// </summary>
+        public IEnumerator ReturnToHub(string report, float seconds)
+        {
+            while (busy) yield return null;
+            busy = true;
+            player.Frozen = true;
+            CloseMap();
+            yield return FadeTo(1f, 0.6f);
+            player.SetRiding(false);
+            if (interior != null) { Destroy(interior.root); interior = null; }
+            insideRepo = -1;
+            fixedThisVisit = 0;
+            inRealCity = false;
+            realCity.SetVisible(false);
+            city.SetVisible(true);
+            contributionMan.gameObject.SetActive(true);
+            player.boardAllowed = true;
+            player.Teleport(PlayerStart, Quaternion.identity);
+            if (player.cameraRig != null) player.cameraRig.SnapBehind();
+            hud.SetTitle("");
+            hud.SetFootnote("");
+            hud.SetMenu("");
+            yield return FadeTo(0f, 0.6f);
+            player.Frozen = false;
+            busy = false;
+            hud.Toast(report, seconds);
         }
 
         /// <summary>
@@ -655,7 +730,17 @@ namespace RepoCity
             bug.Fix();
             string issue = city.Bugs.Fix(insideRepo);
             fixedThisVisit++;
-            hud.Toast($"Fixed {issue}\n+1 contribution{(city.Bugs.AllClear(insideRepo) ? "   (that's every bug here)" : "")}", 3.5f);
+            // In a run, the repair goes on the run's bus: the first one opens the extraction point.
+            var run = runs.Session;
+            if (run.ClockRunning)
+            {
+                bool wasOpen = run.ExtractionOpen;
+                run.Bus.Raise(new Run.BugFixed { runId = run.RunId, repoId = city.City.repos[insideRepo].id, issue = issue });
+                hud.Toast($"Fixed {issue}\n" + (!wasOpen && run.ExtractionOpen
+                    ? "The extraction point is open: follow the gold marker. Extract to commit this repair."
+                    : "Uncommitted until you extract."), 5f);
+            }
+            else hud.Toast($"Fixed {issue}\n+1 contribution{(city.Bugs.AllClear(insideRepo) ? "   (that's every bug here)" : "")}", 3.5f);
             yield return new WaitForSeconds(2.6f); // let the kneeling animation finish before walking off
             player.Frozen = false;
             busy = false;
@@ -697,6 +782,7 @@ namespace RepoCity
             else if (mapKey)
                 OpenMap();
             string prompt = player.Current?.prompt;
+            if (prompt == null && !busy && runs.Prompt != null) prompt = runs.Prompt; // the extraction ring
             if (prompt == null && interior == null && !busy) prompt = player.Riding ? "H  Step off the board" : null;
             hud.SetPrompt(prompt);
 
@@ -715,7 +801,7 @@ namespace RepoCity
 
             // Reaching the waypoint clears it.
             var wp = ActiveWaypoint;
-            if (wp != null && gameStarted && interior == null && !busy && !(map != null && map.IsOpen))
+            if (wp != null && !wp.sticky && gameStarted && interior == null && !busy && !(map != null && map.IsOpen))
             {
                 var to = wp.position - player.transform.position;
                 to.y = 0f;

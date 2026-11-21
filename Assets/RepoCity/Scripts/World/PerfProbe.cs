@@ -30,6 +30,12 @@ namespace RepoCity
             (Application.absoluteURL ?? "").Contains("glitch") ||
             Array.Exists(Environment.GetCommandLineArgs(), a => a == "-glitch");
 
+        // index.html?runtest: in Toronto, one run that ends in an extraction and one that runs out of time, logging
+        // REPO_CITY_RUN lines. Checks that the run code (UnityHFSM, GenericEventBus) works in the web build.
+        static bool RunTestRequested =>
+            (Application.absoluteURL ?? "").Contains("runtest") ||
+            Array.Exists(Environment.GetCommandLineArgs(), a => a == "-runtest");
+
         readonly Queue<float> recent = new Queue<float>();
         float firstFrameAt = -1f;
         bool showOverlay, benchRunning;
@@ -47,8 +53,8 @@ namespace RepoCity
 
         IEnumerator Start()
         {
-            bool bench = BenchRequested, cities = CitiesRequested, glitch = GlitchRequested;
-            if (!bench && !cities && !glitch) yield break;
+            bool bench = BenchRequested, cities = CitiesRequested, glitch = GlitchRequested, runTest = RunTestRequested;
+            if (!bench && !cities && !glitch && !runTest) yield break;
             PlayerController player;
             while ((player = FindAnyObjectByType<PlayerController>()) == null) yield return null;
             yield return null;
@@ -57,9 +63,61 @@ namespace RepoCity
             float readyAt = Time.realtimeSinceStartup;
             yield return new WaitForSecondsRealtime(2f);
             if (glitch) yield return GlitchTest();
+            if (runTest && game != null) yield return RunTest(game);
             if (cities && game != null) yield return CityTour(game, player, readyAt);
             if (bench) yield return Bench(player, readyAt);
         }
+
+        // The run, end to end, as the smoke test does it in the editor (the repair is raised on the run's bus directly).
+        IEnumerator RunTest(RepoCityGame game)
+        {
+            benchRunning = true;
+            var runs = game.Runs;
+            var s = runs.Session;
+            var real = game.Real;
+            for (float w = 0f; real.Index == null && w < 20f; w += 0.25f) yield return new WaitForSecondsRealtime(0.25f);
+            var toronto = real.Index?.cities == null ? null : Array.Find(real.Index.cities, c => c.slug == "toronto");
+            int repo = -1;
+            if (toronto != null)
+                foreach (var id in toronto.repoIds)
+                {
+                    int ri = Array.FindIndex(game.city.City.repos, r => r.id == id);
+                    if (ri >= 0 && game.city.Doors.Exists(d => d.repoIndex == ri)) { repo = ri; break; }
+                }
+            if (repo < 0) { RunLog("DONE", "{\"error\":\"no Toronto repo with a door\"}"); benchRunning = false; yield break; }
+
+            // 1. The drill: deploy, the first repair opens the exit, 20 s in the ring (at 4x), home.
+            yield return game.ShiftFromRepo(toronto, repo);
+            float r0 = s.Remaining;
+            yield return new WaitForSecondsRealtime(1f);
+            RunLog("DEPLOYED", $"{{\"run\":{s.RunId},\"state\":\"{s.State}\",\"length\":{F(s.Length)},\"clockMoved\":{(s.Remaining < r0 ? "true" : "false")},\"panel\":\"{Esc(game.RunHudText.Replace("\n", " / "))}\"}}");
+            s.Bus.Raise(new RepoCity.Run.BugFixed { runId = s.RunId, repoId = "web-test", issue = "#0 web test" });
+            yield return null;
+            RunLog("OPENED", $"{{\"open\":{(s.ExtractionOpen ? "true" : "false")},\"marker\":{(runs.MarkerShown ? "true" : "false")},\"waypoint\":\"{Esc(game.ActiveWaypoint?.label)}\"}}");
+            game.Player.Teleport(runs.ExtractionPoint + Vector3.up * 0.1f, Quaternion.identity);
+            yield return new WaitForSecondsRealtime(0.5f);
+            string prompt = runs.Prompt;
+            runs.TestHold = true;
+            Time.timeScale = 4f;
+            float t0 = Time.realtimeSinceStartup;
+            while (s.State != RepoCity.Run.RunState.Success && s.State != RepoCity.Run.RunState.Hub && Time.realtimeSinceStartup - t0 < 15f) yield return null;
+            Time.timeScale = 1f;
+            runs.TestHold = false;
+            while ((s.State != RepoCity.Run.RunState.Hub || game.Busy) && Time.realtimeSinceStartup - t0 < 30f) yield return null;
+            RunLog("EXTRACTED", $"{{\"prompt\":\"{Esc(prompt)}\",\"end\":\"{s.End}\",\"inRealCity\":{(game.InRealCity ? "true" : "false")},\"report\":\"{Esc(runs.LastReport.Split('\n')[0])}\"}}");
+
+            // 2. The next run: the full 12 minutes, and this one runs out of time.
+            yield return game.ShiftFromRepo(toronto, repo);
+            RunLog("DEPLOYED", $"{{\"run\":{s.RunId},\"state\":\"{s.State}\",\"length\":{F(s.Length)}}}");
+            s.SetRemaining(1.5f);
+            t0 = Time.realtimeSinceStartup;
+            while ((s.State != RepoCity.Run.RunState.Hub || game.Busy) && Time.realtimeSinceStartup - t0 < 20f) yield return null;
+            RunLog("FAILED", $"{{\"end\":\"{s.End}\",\"inRealCity\":{(game.InRealCity ? "true" : "false")},\"report\":\"{Esc(runs.LastReport.Split('\n')[0])}\"}}");
+            RunLog("DONE", "{}");
+            benchRunning = false;
+        }
+
+        static void RunLog(string kind, string json) => Debug.Log($"REPO_CITY_RUN {kind} {json}");
 
         // Each effect in turn for a few seconds (&hold=N to change it), with a frame rate for each:
         // none, KinoGlitch analog, KinoGlitch digital, URP's built-in effects (Resources/GlitchFallbackProfile), none again.

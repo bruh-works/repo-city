@@ -7,6 +7,7 @@ using System.Text;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using RepoCity.Run;
 using Object = UnityEngine.Object;
 
 namespace RepoCity.EditorTools
@@ -136,6 +137,17 @@ namespace RepoCity.EditorTools
             yield return 1.0f;
             GameViewShot("play-title.png");
             yield return 0.6f;
+            // The Credits screen names everything third-party that ships, the run packages included.
+            typeof(MainMenu).GetMethod("ShowCredits", BindingFlags.NonPublic | BindingFlags.Instance)?.Invoke(mainMenu, null);
+            yield return 0.5f;
+            bool creditsList = false;
+            foreach (var t in Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None))
+                if (t.isActiveAndEnabled && t.text.Contains("UnityHFSM") && t.text.Contains("KinoGlitchURP")) creditsList = true;
+            Check(creditsList, "the Credits screen lists the run packages (UnityHFSM, GenericEventBus, LitMotion, KinoGlitchURP)");
+            GameViewShot("play-credits.png");
+            yield return 0.6f;
+            mainMenu.ShowTitle();
+            yield return 0.3f;
             game.StartGame();
             for (int i = 0; i < 20 && (!game.Started || player.Frozen); i++) yield return 0.25f;
             Check(game.Started && !player.Frozen && mainMenu != null && !mainMenu.IsOpen, "New Game closes the menu and Repo Man can move");
@@ -517,10 +529,15 @@ namespace RepoCity.EditorTools
             if (interior == null) yield break;
             player.Teleport(interior.origin.position + Vector3.up * 0.1f, Quaternion.identity);
             yield return 0.5f;
-            Check(Prompt(player) == "E  Shift back to Repo City", $"its origin table offers the way back: \"{Prompt(player)}\"");
+            // Shifting into a real city deploys Repo Man on a run, so the way back warns that leaving without extracting fails it.
+            Check(Prompt(player) == "E  Shift back to Repo City without extracting (the run fails)",
+                  $"its origin table offers the way back, warning that the run fails without an extraction: \"{Prompt(player)}\"");
             player.Current?.run?.Invoke();
             for (int i = 0; i < 80 && (game.InRealCity || player.Frozen); i++) yield return 0.25f;
-            Check(!game.InRealCity && player.transform.position.z < 5000f && !player.Frozen, "shifted back to Repo City, out of that repo's door");
+            var plaza = player.transform.position - game.PlazaSpawn;
+            plaza.y = 0f;
+            Check(!game.InRealCity && !player.Frozen && plaza.magnitude < 3f && game.Runs.Session.End == RunEnd.Abandoned,
+                  "shifted back to Repo City: the run is abandoned, and Repo Man is back on the plaza");
 
             // Every other baked city: in through one of its repos, its real streets and street names, and back.
             foreach (var other in real.Index.cities)
@@ -603,7 +620,126 @@ namespace RepoCity.EditorTools
                     player.Current?.run?.Invoke();
                     for (int i = 0; i < 80 && (game.InRealCity || player.Frozen); i++) yield return 0.25f;
                 }
-                Check(!game.InRealCity && !player.Frozen, $"and back from {other.name} to Repo City through one of its towers");
+                Check(!game.InRealCity && !player.Frozen && game.Runs.Session.End == RunEnd.Abandoned,
+                      $"and back from {other.name} to Repo City through one of its towers' tables: its run is abandoned, working tree discarded");
+            }
+
+            // The Extraction Protocol (the team's brief): one run that ends in success, one that ends in failure.
+            var runs = game.Runs;
+            var session = runs.Session;
+            Check(!session.InRun && !session.ClockRunning && runs.Prompt == null && game.RunHudText.Length == 0, "in Repo City there's no run and no clock");
+            var drillCity = game.Real.Index?.cities == null ? null : Array.Find(game.Real.Index.cities, c => c.slug == "toronto");
+            int drillRepo = -1;
+            if (drillCity != null)
+                foreach (var id in drillCity.repoIds)
+                {
+                    int ri = Array.FindIndex(city.City.repos, r => r.id == id);
+                    if (ri >= 0 && city.Doors.Exists(d => d.repoIndex == ri)) { drillRepo = ri; break; }
+                }
+            if (drillCity == null || drillRepo < 0) Check(false, "Toronto is baked, with a repo in Repo City to deploy from");
+            else
+            {
+                int lastRun = session.RunId; // the city visits above started (and abandoned) runs of their own
+                game.StartCoroutine(game.ShiftFromRepo(drillCity, drillRepo));
+                for (int i = 0; i < 200 && (session.State != RunState.Active || player.Frozen); i++) yield return 0.25f;
+                Check(session.State == RunState.Active && session.City == "Toronto" && session.Drill && session.RunId == lastRun + 1 && session.Integrity == 100,
+                      $"deploying into Toronto starts run #{session.RunId}: the {RunDirector.Clock(session.Length)} drill, Integrity {session.Integrity}; " +
+                      $"the run panel reads \"{game.RunHudText.Replace('\n', ' ')}\"");
+                float before = session.Remaining;
+                yield return 1.2f;
+                Check(session.Remaining < before - 0.5f, $"its clock counts down: {RunDirector.Clock(before)} to {RunDirector.Clock(session.Remaining)}");
+                game.SetPaused(true);
+                yield return 0.1f;
+                float frozenAt = session.Remaining;
+                yield return 1.0f;
+                Check(session.Remaining == frozenAt, "pausing freezes the run clock");
+                game.SetPaused(false);
+                yield return 0.3f;
+                Check(!session.ExtractionOpen && !runs.MarkerShown, "the extraction point stays shut until a repair");
+                GameViewShot("run-started.png");
+                yield return 0.6f;
+
+                // The first repair: into a Toronto tower with an open bug, fix it, come back out.
+                var toronto = game.Real;
+                int runBugDoor = toronto.Doors.FindIndex(d => city.Bugs.Remaining(d.repoIndex) > 0);
+                if (runBugDoor < 0) Check(false, "a Toronto repo has an open bug to fix");
+                else
+                {
+                    var runDoor = toronto.Doors[runBugDoor];
+                    string bugRepo = city.City.repos[runDoor.repoIndex].id;
+                    player.Teleport(runDoor.position + runDoor.outward * 1.4f + Vector3.up * 0.1f, Quaternion.LookRotation(-runDoor.outward));
+                    yield return 0.5f;
+                    player.Current?.run?.Invoke();
+                    Interior runInside = null;
+                    for (int i = 0; i < 60 && (runInside == null || player.Frozen); i++) { yield return 0.25f; runInside = interiorField.GetValue(game) as Interior; }
+                    var runBug = runInside?.spots.Find(sp => sp.bug != null && !sp.bug.Fixed);
+                    if (runBug == null) Check(false, $"inside {bugRepo}, a bug to fix");
+                    else
+                    {
+                        player.Teleport(runBug.position + Vector3.up * 0.1f, player.transform.rotation);
+                        yield return 0.6f;
+                        player.Current?.run?.Invoke();
+                        for (int i = 0; i < 60 && (!runBug.bug.Fixed || player.Frozen); i++) yield return 0.25f;
+                        var away = runs.ExtractionPoint - runDoor.position;
+                        away.y = 0f;
+                        Check(session.ExtractionOpen && session.Repairs == 1 && runs.MarkerShown && game.ActiveWaypoint?.label == "Extraction point",
+                              $"fixing a bug in {bugRepo} opens the extraction point: a gold ring and waypoint {away.magnitude:N0} m from its door");
+                        player.Teleport(runInside.exit.position + Vector3.up * 0.1f, runInside.spawnRotation);
+                        yield return 0.5f;
+                        player.Current?.run?.Invoke();
+                        for (int i = 0; i < 40 && (interiorField.GetValue(game) != null || player.Frozen); i++) yield return 0.25f;
+                    }
+                }
+
+                // The extraction: 20 seconds holding E in the ring (time runs 4x for this part of the test).
+                if (runs.MarkerShown)
+                {
+                    var ring = runs.ExtractionPoint;
+                    player.Teleport(ring + Vector3.up * 0.1f, Quaternion.identity);
+                    yield return 0.5f;
+                    Check(runs.Prompt != null && runs.Prompt.StartsWith("Hold E") && game.ActiveWaypoint?.label == "Extraction point",
+                          $"in the ring the prompt reads \"{runs.Prompt}\", and the extraction waypoint stays put");
+                    GameViewShot("run-ring.png");
+                    yield return 0.6f;
+                    runs.TestHold = true;
+                    Time.timeScale = 4f;
+                    yield return 0.6f;
+                    Check(session.State == RunState.Extracting && session.Hold > 0.5f, $"holding E starts the extraction ({session.Hold:0.0} s of 20)");
+                    player.Teleport(ring + new Vector3(RunDirector.Radius + 6f, 0.1f, 0f), Quaternion.identity);
+                    yield return 0.4f;
+                    Check(session.State == RunState.Active && session.Hold == 0f, "stepping out of the ring cancels it");
+                    player.Teleport(ring + Vector3.up * 0.1f, Quaternion.identity);
+                    for (int i = 0; i < 120 && session.State != RunState.Success && session.State != RunState.Hub; i++) yield return 0.1f;
+                    Time.timeScale = 1f;
+                    runs.TestHold = false;
+                    for (int i = 0; i < 60 && (session.State != RunState.Hub || player.Frozen); i++) yield return 0.25f;
+                    var homeOffset = player.transform.position - game.PlazaSpawn;
+                    homeOffset.y = 0f;
+                    Check(session.State == RunState.Hub && session.End == RunEnd.Extracted && !game.InRealCity && homeOffset.magnitude < 3f &&
+                          runs.LastReport.StartsWith("EXTRACTED") && runs.LastReport.Contains("fix(toronto)"),
+                          $"after 20 s in the ring the extraction completes: back on Repo City's plaza with the report \"{runs.LastReport.Split('\n')[0]}\"");
+                    GameViewShot("run-extracted.png");
+                    yield return 0.6f;
+                }
+                Time.timeScale = 1f;
+                runs.TestHold = false;
+
+                // The next run gets the full 12 minutes. This one runs out of time.
+                int doneRun = session.RunId;
+                game.StartCoroutine(game.ShiftFromRepo(drillCity, drillRepo));
+                for (int i = 0; i < 200 && (session.State != RunState.Active || player.Frozen); i++) yield return 0.25f;
+                Check(session.State == RunState.Active && session.RunId == doneRun + 1 && session.Length == RunSession.RunSeconds && !session.ExtractionOpen && session.Repairs == 0,
+                      $"after a first extraction the next run (#{session.RunId}) gets the full {RunDirector.Clock(session.Length)}, with a fresh clock and the exit shut again");
+                Check(!session.Deploy("Elsewhere") && session.City == "Toronto" && session.State == RunState.Active, "a second deploy during a run does nothing");
+                session.SetRemaining(1.5f);
+                for (int i = 0; i < 80 && (session.State != RunState.Hub || player.Frozen); i++) yield return 0.25f;
+                var back = player.transform.position - game.PlazaSpawn;
+                back.y = 0f;
+                Check(session.State == RunState.Hub && session.End == RunEnd.OutOfTime && !game.InRealCity && back.magnitude < 3f && runs.LastReport.Contains("out of time"),
+                      $"when the clock runs out the run fails: \"{runs.LastReport.Split('\n')[0]}\", and Repo Man is back on the plaza");
+                Check(!session.ClockRunning && game.RunHudText.Length == 0 && !runs.MarkerShown, "in Repo City again, the run's clock and panel are gone");
+                GameViewShot("run-failed.png");
+                yield return 0.6f;
             }
 
             // Pause (Esc / Start) and back.

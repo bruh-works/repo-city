@@ -123,6 +123,7 @@ namespace RepoCity
                 { "Tiles, roofs", "mapbox/vector-tile-cs (BSD-3) with Clipper (Boost), oberbichler/Cutear (ISC)" },
                 { "Compass", "CommanderFoo/Unity-Horizontal-Compass (MIT), Roboto font (SIL OFL)" },
                 { "Chinese text", "Noto Sans SC, notofonts/noto-cjk (SIL OFL)" },
+                { "Runs, effects", "Inspiaaa/UnityHFSM, PeturDarri/GenericEventBus, annulusgames/LitMotion (MIT), keijiro/KinoGlitchURP (Unlicense)" },
             };
             for (int r = 0; r < credit.GetLength(0); r++)
             {
@@ -130,7 +131,7 @@ namespace RepoCity
                 Label(credits.transform, credit[r, 1], 24, Ink, new Vector2(400, 150 - r * 44));
             }
             Label(credits.transform, "Made with Unity 6 for GitHub Game Off 2026. Full license texts: THIRD_PARTY_NOTICES.txt, next to the game.",
-                  24, Dim, new Vector2(156, -310));
+                  24, Dim, new Vector2(156, -342));
             creditsBack = Button(credits.transform, "Back", new Vector2(156, -400), ShowTitle);
 
             // Pause.
