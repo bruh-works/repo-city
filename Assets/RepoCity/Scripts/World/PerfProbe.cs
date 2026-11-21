@@ -1,0 +1,243 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace RepoCity
+{
+    /// <summary>
+    /// Frame-rate tools. F3 shows an FPS readout. With "bench" in the page URL (web build: index.html?bench) or
+    /// -bench on the command line, it flies a fixed camera tour through the city at each quality level, logs frame
+    /// times to the console (lines starting with REPO_CITY_BENCH), then shows the results on screen.
+    /// </summary>
+    public class PerfProbe : MonoBehaviour
+    {
+        static bool BenchRequested =>
+            (Application.absoluteURL ?? "").Contains("bench") ||
+            Array.Exists(Environment.GetCommandLineArgs(), a => a == "-bench");
+
+        // index.html?cities: shift into every baked real city in turn and log what each one looks like (REPO_CITY_TOUR lines).
+        static bool CitiesRequested =>
+            (Application.absoluteURL ?? "").Contains("cities") ||
+            Array.Exists(Environment.GetCommandLineArgs(), a => a == "-cities");
+
+        readonly Queue<float> recent = new Queue<float>();
+        float firstFrameAt = -1f;
+        bool showOverlay, benchRunning;
+        string results;
+        int resultLines;
+
+        void Update()
+        {
+            if (firstFrameAt < 0f) firstFrameAt = Time.realtimeSinceStartup;
+            recent.Enqueue(Time.unscaledDeltaTime);
+            while (recent.Count > 120) recent.Dequeue();
+            var kb = Keyboard.current;
+            if (kb != null && kb.f3Key.wasPressedThisFrame) showOverlay = !showOverlay;
+        }
+
+        IEnumerator Start()
+        {
+            bool bench = BenchRequested, cities = CitiesRequested;
+            if (!bench && !cities) yield break;
+            PlayerController player;
+            while ((player = FindAnyObjectByType<PlayerController>()) == null) yield return null;
+            yield return null;
+            var game = FindAnyObjectByType<RepoCityGame>();
+            game?.StartGame(true); // skip the title screen
+            float readyAt = Time.realtimeSinceStartup;
+            yield return new WaitForSecondsRealtime(2f);
+            if (cities && game != null) yield return CityTour(game, player, readyAt);
+            if (bench) yield return Bench(player, readyAt);
+        }
+
+        // Every baked real city in turn: shift in (as from one of its repos), hold at street level and measure the frame
+        // rate, open the map, then shift back to Repo City. One REPO_CITY_TOUR CITY line per city, then DONE.
+        IEnumerator CityTour(RepoCityGame game, PlayerController player, float readyAt)
+        {
+            benchRunning = true;
+            var real = game.Real;
+            for (float waited = 0f; real.Index == null && waited < 20f; waited += 0.25f) yield return new WaitForSecondsRealtime(0.25f);
+            var sb = new StringBuilder();
+            sb.AppendLine($"Repo City: real city tour   {Screen.width}x{Screen.height}   {SystemInfo.graphicsDeviceName}");
+            Tour("ENV", $"{{\"width\":{Screen.width},\"height\":{Screen.height},\"gpu\":\"{Esc(SystemInfo.graphicsDeviceName)}\",\"ready\":{F(readyAt)}," +
+                        $"\"cities\":{real.Index?.cities?.Length ?? 0},\"repos\":{game.city.City.repos.Length}}}");
+            if (real.Index?.cities == null) { Tour("DONE", "{\"error\":\"no RealCities/index.json\"}"); benchRunning = false; yield break; }
+            var compass = game.compass;
+            // ?cities=hangzhou,toronto tours just those; &hold=20 stays that many seconds at street level (for a look).
+            var only = Query("cities");
+            float hold = float.TryParse(Query("hold"), NumberStyles.Float, CultureInfo.InvariantCulture, out var h) ? Mathf.Clamp(h, 2f, 120f) : 6f;
+            foreach (var c in real.Index.cities)
+            {
+                if (only.Length > 0 && Array.IndexOf(only.Split(','), c.slug) < 0) continue;
+                int repo = -1;
+                foreach (var id in c.repoIds)
+                {
+                    int ri = Array.FindIndex(game.city.City.repos, r => r.id == id);
+                    if (ri >= 0 && game.city.Doors.Exists(d => d.repoIndex == ri)) { repo = ri; break; }
+                }
+                if (repo < 0) { Tour("CITY", $"{{\"slug\":\"{c.slug}\",\"ok\":false,\"error\":\"no repo of it has a door\"}}"); continue; }
+                float t0 = Time.realtimeSinceStartup;
+                yield return game.ShiftFromRepo(c, repo);
+                float shiftSeconds = Time.realtimeSinceStartup - t0;
+                bool ok = game.InRealCity && real.Built && real.Manifest.slug == c.slug;
+                Tour("ARRIVED", $"{{\"slug\":\"{c.slug}\",\"ok\":{(ok ? "true" : "false")}}}");
+                yield return new WaitForSecondsRealtime(2f);
+                var street = new List<float>(1024);
+                for (float t = 0f; t < hold; t += Time.unscaledDeltaTime) { yield return null; street.Add(Time.unscaledDeltaTime); }
+                string hud = game.LocationText.Replace("\n", " / ").Replace("<size=20>", "").Replace("</size>", "");
+                bool compassShown = compass != null && compass.Shown;
+                int compassMarks = compass != null ? compass.MarkerCount : 0;
+                game.OpenMap();
+                Tour("MAP", $"{{\"slug\":\"{c.slug}\"}}");
+                var onMap = new List<float>(512);
+                for (float t = 0f; t < 4f; t += Time.unscaledDeltaTime) { yield return null; onMap.Add(Time.unscaledDeltaTime); }
+                int mapNames = game.Map != null ? game.Map.ShownStreetNames : 0, mapMarks = game.Map != null ? game.Map.ShownMarkers : 0;
+                game.CloseMap();
+                var names = real.Names;
+                Tour("CITY", $"{{\"slug\":\"{c.slug}\",\"ok\":{(ok ? "true" : "false")},\"shiftSeconds\":{F(shiftSeconds)},\"buildings\":{real.BuildingCount}," +
+                             $"\"streets\":{real.StreetCount},\"towers\":{real.Doors.Count},\"repos\":{c.repoIds.Length},\"streetNames\":{names?.NameCount ?? 0}," +
+                             $"\"corners\":{names?.Corners.Count ?? 0},\"signs\":{names?.SignsShown ?? 0},\"hud\":\"{Esc(hud)}\",\"compass\":{(compassShown ? "true" : "false")}," +
+                             $"\"compassMarks\":{compassMarks},\"mapNames\":{mapNames},\"mapMarks\":{mapMarks},\"streetFps\":{F(Fps(street))},\"mapFps\":{F(Fps(onMap))}}}");
+                sb.AppendLine($"{c.name,-16} {(ok ? "ok" : "FAILED"),-6} shift {F(shiftSeconds)} s   {real.BuildingCount,6} buildings   {real.Doors.Count,3} towers   " +
+                              $"{names?.NameCount ?? 0,4} street names   street {F(Fps(street))} fps   map {F(Fps(onMap))} fps");
+                yield return game.ShiftFromRepo(null, repo);
+                yield return new WaitForSecondsRealtime(1f);
+            }
+            results = sb.ToString();
+            resultLines = results.Split('\n').Length;
+            Tour("DONE", "{}");
+            benchRunning = false;
+        }
+
+        // A value from the page URL's query (?key=value&...), or "".
+        static string Query(string key)
+        {
+            var url = Application.absoluteURL ?? "";
+            int q = url.IndexOf('?');
+            if (q < 0) return "";
+            foreach (var part in url.Substring(q + 1).Split('&'))
+            {
+                int eq = part.IndexOf('=');
+                if (eq > 0 && part.Substring(0, eq) == key) return Uri.UnescapeDataString(part.Substring(eq + 1));
+            }
+            return "";
+        }
+
+        static float Fps(List<float> times)
+        {
+            float total = 0f;
+            foreach (var x in times) total += x;
+            return times.Count / Mathf.Max(total, 1e-6f);
+        }
+
+        static void Tour(string kind, string json) => Debug.Log($"REPO_CITY_TOUR {kind} {json}");
+
+        IEnumerator Bench(PlayerController player, float readyAt)
+        {
+            benchRunning = true;
+            var rig = Camera.main.GetComponent<ThirdPersonCamera>();
+            var layout = FindAnyObjectByType<CityBuilder>().Layout;
+            int original = QualitySettings.GetQualityLevel();
+            var levels = new List<int> { original };
+            for (int i = QualitySettings.names.Length - 1; i >= 0; i--) if (i != original) levels.Add(i);
+
+            var sb = new StringBuilder();
+            sb.AppendLine($"Repo City benchmark   {Screen.width}x{Screen.height}   {SystemInfo.graphicsDeviceName}");
+            sb.AppendLine($"first frame at {F(firstFrameAt)} s, city built in {F(CityBuilder.LastBuildSeconds)} s, playable at {F(readyAt)} s, {layout.lots.Count} buildings");
+            Log("ENV", $"{{\"width\":{Screen.width},\"height\":{Screen.height},\"gpu\":\"{Esc(SystemInfo.graphicsDeviceName)}\",\"api\":\"{Esc(SystemInfo.graphicsDeviceVersion)}\"," +
+                       $"\"firstFrame\":{F(firstFrameAt)},\"cityBuild\":{F(CityBuilder.LastBuildSeconds)},\"ready\":{F(readyAt)},\"buildings\":{layout.lots.Count}}}");
+
+            float a0 = layout.wedges.Count > 0 ? layout.wedges[0].startRad : 0f;
+            var avenue = new Vector3(Mathf.Cos(a0), 0f, Mathf.Sin(a0));
+            var ring = layout.rings[layout.rings.Count / 2];
+            float r = ring.RoadCenter, R = layout.outerRadius;
+
+            foreach (int q in levels)
+            {
+                QualitySettings.SetQualityLevel(q, true);
+                yield return new WaitForSecondsRealtime(1f);
+                string qn = QualitySettings.names[q];
+
+                // The game's own camera, behind Repo Man at the spawn.
+                yield return Segment(qn, "spawn", 6f, null, sb);
+
+                player.enabled = false;
+                if (rig != null) rig.enabled = false;
+                // Eye height, out along an avenue at hoverboard speed.
+                yield return Segment(qn, "street", 7f, t => (avenue * (layout.plazaRadius + 24f * t) + Vector3.up * 1.8f, Quaternion.LookRotation(avenue)), sb);
+                // Around a middle ring road at hoverboard speed.
+                yield return Segment(qn, "ring", 7f, t =>
+                {
+                    float a = a0 + 0.3f + t * 24f / r;
+                    return (new Vector3(Mathf.Cos(a) * r, 3f, Mathf.Sin(a) * r), Quaternion.LookRotation(new Vector3(-Mathf.Sin(a), 0f, Mathf.Cos(a))));
+                }, sb);
+                // High above the edge, looking across the whole city.
+                yield return Segment(qn, "overview", 6f, t =>
+                {
+                    float a = a0 + 0.04f * t;
+                    var p = new Vector3(Mathf.Cos(a) * R * 0.95f, R * 0.45f, Mathf.Sin(a) * R * 0.95f);
+                    return (p, Quaternion.LookRotation(-p));
+                }, sb);
+                player.enabled = true;
+                if (rig != null) { rig.enabled = true; rig.SnapBehind(); }
+            }
+
+            QualitySettings.SetQualityLevel(original, true);
+            results = sb.ToString();
+            resultLines = results.Split('\n').Length;
+            Log("DONE", "{}");
+            benchRunning = false;
+        }
+
+        IEnumerator Segment(string quality, string name, float seconds, Func<float, (Vector3, Quaternion)> path, StringBuilder sb)
+        {
+            var cam = Camera.main;
+            var times = new List<float>(2048);
+            const float warmUp = 0.5f; // the first frames after a jump aren't representative
+            float t = 0f;
+            while (t < seconds + warmUp)
+            {
+                if (path != null)
+                {
+                    var (p, rot) = path(Mathf.Max(0f, t - warmUp));
+                    cam.transform.SetPositionAndRotation(p, rot);
+                }
+                yield return null;
+                float dt = Time.unscaledDeltaTime;
+                t += dt;
+                if (t > warmUp) times.Add(dt);
+            }
+            if (times.Count == 0) yield break;
+            times.Sort();
+            float total = 0f;
+            foreach (var x in times) total += x;
+            float avgFps = times.Count / Mathf.Max(total, 1e-6f);
+            float p50 = times[times.Count / 2] * 1000f;
+            float p99 = times[Mathf.Min(times.Count - 1, (int)(times.Count * 0.99f))] * 1000f;
+            float worst = times[times.Count - 1] * 1000f;
+            sb.AppendLine($"{quality,-7} {name,-9} {F(avgFps),6} fps   median {F(p50),5} ms   1% low {F(1000f / p99),5} fps   worst {F(worst),6} ms");
+            Log("SEG", $"{{\"quality\":\"{quality}\",\"segment\":\"{name}\",\"frames\":{times.Count},\"avgFps\":{F(avgFps)},\"p50ms\":{F(p50)},\"p99ms\":{F(p99)},\"worstMs\":{F(worst)}}}");
+        }
+
+        void OnGUI()
+        {
+            if (showOverlay || benchRunning)
+            {
+                float avg = 0f;
+                foreach (var x in recent) avg += x;
+                avg /= Mathf.Max(1, recent.Count);
+                GUI.Label(new Rect(12, 8, 700, 24),
+                    $"{F(1f / Mathf.Max(avg, 1e-6f))} fps ({F(avg * 1000f)} ms)   quality {QualitySettings.names[QualitySettings.GetQualityLevel()]}   {Screen.width}x{Screen.height}");
+            }
+            if (results != null) GUI.Box(new Rect(12, 34, 780, 12 + 18 * resultLines), results);
+        }
+
+        static string F(float v) => v.ToString("0.0", CultureInfo.InvariantCulture);
+        static string Esc(string s) => (s ?? "").Replace("\\", "/").Replace("\"", "'");
+        static void Log(string kind, string json) => Debug.Log($"REPO_CITY_BENCH {kind} {json}");
+    }
+}

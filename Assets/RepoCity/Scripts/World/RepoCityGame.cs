@@ -1,0 +1,736 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace RepoCity
+{
+    /// <summary>
+    /// Starts a play session: spawns Repo Man (the player, green code) at the plaza and Contribution Man (cyan),
+    /// and handles going in and out of buildings, GTA style: walk up to a door, press E, fade, and you're inside
+    /// that repo. Interiors are built one at a time, far below the city; an elevator connects their floors.
+    /// H calls up the hoverboard outdoors.
+    /// </summary>
+    public class RepoCityGame : MonoBehaviour
+    {
+        [Header("Characters (Mesh2Motion human, CC0)")]
+        public GameObject characterModel;
+        public RuntimeAnimatorController characterController;
+        public Material codeSkin;
+        public Material codeParticles;
+        [Tooltip("Turns the body to face the way it moves (the Mesh2Motion model faces -Z).")]
+        public float modelYaw = 180f;
+        [ColorUsage(false, true)] public Color repoManColor = new Color(0.25f, 1.7f, 0.55f);
+        [ColorUsage(false, true)] public Color contributionManColor = new Color(0.3f, 1.2f, 1.9f);
+
+        [Header("World")]
+        public CityBuilder city;
+        public Material glowMaterial;
+        public Material groundMaterial;
+        public Material textMaterial;
+        [Tooltip("Data/world.json: the world outline for in-game maps (Natural Earth, public domain).")]
+        public TextAsset worldData;
+        [Tooltip("RepoCity/RealFacade: real OpenStreetMap buildings dressed in code.")]
+        public Material realFacadeMaterial;
+
+        [Header("HUD")]
+        [Tooltip("The compass strip at the top of the screen (the Compass object; Set Up City Scene makes it).")]
+        public RepoCompass compass;
+
+        PlayerController player;
+        CodeCharacter contributionMan;
+        GameHud hud;
+        Interior interior;
+        int insideRepo = -1;
+        CityDoors.Door lastDoorInfo;   // the door Repo Man last went through, in whichever world
+        RealCity realCity;
+        bool inRealCity;
+
+        public bool InRealCity => inRealCity;
+        public RealCity Real => realCity;
+        int currentFloor;
+        bool busy;
+        Material interiorFloor;
+
+        int fixedThisVisit;
+        MainMenu menu;
+        bool gameStarted, paused, frozenBeforePause;
+        float startedAt;
+
+        public bool Paused => paused;
+        public bool Started => gameStarted;
+
+        CityMap map;
+        bool frozenBeforeMap;
+        float nextLocation;
+        public CityMap Map => map;
+        /// <summary>What the HUD's location line says (the street Repo Man is on, in a real city).</summary>
+        public string LocationText => hud != null ? hud.LocationText : "";
+        public Font LocationFont => hud != null ? hud.LocationFont : null;
+        public PlayerController Player => player;
+        public Transform ContributionMan => contributionMan != null && contributionMan.gameObject.activeInHierarchy ? contributionMan.transform : null;
+
+        /// <summary>A spot Repo Man is heading for, set on the map; the map and the compass show it in its own world.</summary>
+        public class Waypoint { public string world; public Vector3 position; public string label; public int repoIndex = -1; }
+        Waypoint waypoint;
+        /// <summary>Goes up whenever the waypoint changes (the compass watches it).</summary>
+        public int WaypointVersion { get; private set; }
+        /// <summary>"repo-city", or the slug of the real city Repo Man is in.</summary>
+        public string WorldKey => inRealCity && realCity != null && realCity.Manifest != null ? realCity.Manifest.slug : "repo-city";
+        public Waypoint ActiveWaypoint => waypoint != null && waypoint.world == WorldKey ? waypoint : null;
+
+        public void SetWaypoint(Vector3 position, string label, int repoIndex)
+        {
+            waypoint = new Waypoint { world = WorldKey, position = position, label = label, repoIndex = repoIndex };
+            WaypointVersion++;
+        }
+
+        public void ClearWaypoint()
+        {
+            if (waypoint == null) return;
+            waypoint = null;
+            WaypointVersion++;
+        }
+
+        /// <summary>M or Tab during play, outdoors: the map. Repo Man waits while it's open.</summary>
+        public void OpenMap()
+        {
+            if (map == null || map.IsOpen || !gameStarted || paused || busy || interior != null) return;
+            frozenBeforeMap = player.Frozen;
+            player.Frozen = true;
+            if (player.cameraRig != null) player.cameraRig.enabled = false;
+            Cursor.lockState = CursorLockMode.None;
+            hud.ShowInfo(false);
+            map.Open();
+        }
+
+        public void CloseMap()
+        {
+            if (map == null || !map.IsOpen) return;
+            map.Close();
+            player.Frozen = frozenBeforeMap;
+            if (player.cameraRig != null) player.cameraRig.enabled = gameStarted && !paused;
+            hud.ShowInfo(gameStarted && !paused);
+        }
+
+        // At most this many buildings wait with a flagged bug; Contribution Man rests until Repo Man catches up.
+        const int MaxFlagged = 3;
+
+        void Start()
+        {
+            if (city == null) city = GetComponent<CityBuilder>();
+            if (city.Layout == null) city.Build();
+            hud = GameHud.Create();
+            city.Bugs.ShowBeacons(city.GeneratedRoot, glowMaterial);
+            InteriorBuilder.TextMaterial = textMaterial;
+            WorldMap.Load(worldData);
+            interiorFloor = new Material(groundMaterial);
+            interiorFloor.SetFloat("_PlazaRadius", 0f);
+            interiorFloor.SetFloat("_GridSize", 2f);
+
+            SpawnPlayer();
+            SpawnContributionMan();
+            if (compass != null) compass.Begin(this, player.transform);
+            map = CityMap.Create(this);
+            if (GetComponent<PerfProbe>() == null) gameObject.AddComponent<PerfProbe>(); // F3 readout, ?bench tour
+            realCity = gameObject.AddComponent<RealCity>();
+            StartCoroutine(realCity.LoadIndex());
+
+            menu = MainMenu.Create(BakedLine());
+            menu.onNewGame = () => StartGame();
+            menu.onResume = () => SetPaused(false);
+            menu.onBackToTitle = BackToTitle;
+            menu.onQuit = Quit;
+            EnterTitle();
+        }
+
+        Vector3 PlayerStart => new Vector3(0f, 0.1f, -city.settings.plazaRadius * 0.45f);
+        Vector3 ContributionManStart => new Vector3(3f, 0f, -city.settings.plazaRadius * 0.3f);
+
+        string BakedLine()
+        {
+            var when = System.DateTime.TryParse(city.City.bakedAt, out var t) ? t.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture) : "";
+            return $"Live data: {city.City.repos.Length:N0} public repos from GitHub{(when.Length > 0 ? $", baked {when}" : "")}";
+        }
+
+        // ---------- title screen, new game, pause ----------
+
+        void EnterTitle()
+        {
+            gameStarted = false;
+            player.SetRiding(false);
+            player.Frozen = true;
+            if (player.cameraRig != null) player.cameraRig.enabled = false;
+            hud.ShowInfo(false);
+            Cursor.lockState = CursorLockMode.None;
+            menu.ShowTitle();
+        }
+
+        /// <summary>New Game: from the title screen into the city. Tests and the benchmark pass instant = true.</summary>
+        public void StartGame(bool instant = false)
+        {
+            if (gameStarted || busy) return;
+            if (instant) BeginPlay(); else StartCoroutine(NewGame());
+        }
+
+        IEnumerator NewGame()
+        {
+            busy = true;
+            menu.Hide();
+            yield return FadeTo(1f, 0.4f);
+            BeginPlay();
+            yield return FadeTo(0f, 0.5f);
+            busy = false;
+            hud.Toast("Contribution Man is out finding bugs.\nRed beacons mark them. Go in, find the bug, press E.", 5f);
+        }
+
+        void BeginPlay()
+        {
+            menu.Hide();
+            gameStarted = true;
+            startedAt = Time.time;
+            hud.ShowInfo(true);
+            if (player.cameraRig != null) { player.cameraRig.enabled = true; player.cameraRig.SnapBehind(); }
+            player.Frozen = false;
+        }
+
+        /// <summary>Esc or Start: stops time and opens the pause menu (Resume, Controls, Back to Title).</summary>
+        public void SetPaused(bool on)
+        {
+            if (on == paused || !gameStarted) return;
+            paused = on;
+            Time.timeScale = on ? 0f : 1f;
+            if (player.cameraRig != null) player.cameraRig.enabled = !on;
+            if (on)
+            {
+                frozenBeforePause = player.Frozen;
+                player.Frozen = true;
+                Cursor.lockState = CursorLockMode.None;
+                hud.ShowInfo(false);
+                menu.ShowPause();
+            }
+            else
+            {
+                player.Frozen = frozenBeforePause;
+                hud.ShowInfo(true);
+                menu.Hide();
+            }
+        }
+
+        /// <summary>Back to Title: a fresh city (every bug open again), Repo Man back on the plaza.</summary>
+        void BackToTitle()
+        {
+            CloseMap();
+            ClearWaypoint();
+            SetPaused(false);
+            StopAllCoroutines();
+            if (interior != null) { Destroy(interior.root); interior = null; }
+            insideRepo = -1;
+            busy = false;
+            fixedThisVisit = 0;
+            hud.Fade = 0f;
+            hud.SetTitle("");
+            hud.SetMenu("");
+            hud.SetFootnote("");
+            inRealCity = false;
+            realCity.SetVisible(false);
+            city.Build();
+            city.Bugs.ShowBeacons(city.GeneratedRoot, glowMaterial);
+            city.SetVisible(true);
+            contributionMan.gameObject.SetActive(true);
+            contributionMan.transform.SetPositionAndRotation(ContributionManStart, Quaternion.Euler(0f, 200f, 0f));
+            contributionMan.transform.localScale = Vector3.one;
+            player.boardAllowed = true;
+            player.Teleport(PlayerStart, Quaternion.identity);
+            StartCoroutine(ContributionManRounds());
+            EnterTitle();
+        }
+
+        void Quit()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+
+        // The title screen's camera: from the plaza's edge, across its rings to the skyline, turning slowly.
+        void LateUpdate()
+        {
+            if (gameStarted || player == null) return;
+            var cam = Camera.main;
+            if (cam == null) return;
+            float a = Time.unscaledTime * 0.03f, r = city.settings.plazaRadius * 0.8f;
+            var at = new Vector3(Mathf.Cos(a) * r, 18f, Mathf.Sin(a) * r);
+            var across = new Vector3(-Mathf.Cos(a + 0.35f), 0f, -Mathf.Sin(a + 0.35f));
+            cam.transform.position = at;
+            cam.transform.LookAt(at + across * 300f + Vector3.up * 30f);
+        }
+
+        void SpawnPlayer()
+        {
+            var go = new GameObject("Repo Man (player)");
+            go.transform.position = PlayerStart;
+            go.AddComponent<CharacterController>();
+            player = go.AddComponent<PlayerController>();
+            player.character = CodeCharacter.Create(go.transform, characterModel, characterController, codeSkin, codeParticles, repoManColor, modelYaw);
+            player.board = Hoverboard.Create(go, go.transform.Find("Code Body"), glowMaterial, codeParticles, repoManColor);
+            player.findInteraction = FindInteraction;
+
+            var cam = Camera.main;
+            var fly = cam.GetComponent<FlyCamera>();
+            if (fly != null) fly.enabled = false;
+            var rig = cam.GetComponent<ThirdPersonCamera>();
+            if (rig == null) rig = cam.gameObject.AddComponent<ThirdPersonCamera>();
+            rig.target = go.transform;
+            player.cameraRig = rig;
+            rig.SnapBehind();
+        }
+
+        void SpawnContributionMan()
+        {
+            var go = new GameObject("Contribution Man");
+            go.transform.SetPositionAndRotation(ContributionManStart, Quaternion.Euler(0f, 200f, 0f));
+            contributionMan = CodeCharacter.Create(go.transform, characterModel, characterController, codeSkin, codeParticles, contributionManColor, modelYaw);
+            StartCoroutine(ContributionManRounds());
+        }
+
+        /// <summary>
+        /// Contribution Man's rounds: every so often he glitches over to a building near Repo Man whose repo has open
+        /// good first issues, points at it, and flags one. That window flares red and its floor slides out of line.
+        /// He rests while three buildings are waiting, and while Repo Man is inside.
+        /// </summary>
+        IEnumerator ContributionManRounds()
+        {
+            yield return new WaitForSeconds(4f);
+            while (true)
+            {
+                if (!gameStarted || paused || inRealCity || Time.time - startedAt < 4f || interior != null || busy || city.Bugs.FlaggedCount >= MaxFlagged)
+                {
+                    yield return new WaitForSeconds(2f);
+                    continue;
+                }
+                int door = PickBugDoor(player.transform.position);
+                if (door < 0) { yield return new WaitForSeconds(5f); continue; }
+
+                var d = city.Doors[door];
+                yield return PhaseTo(contributionMan.transform, d.position + d.outward * 2.4f, Quaternion.LookRotation(-d.outward));
+                contributionMan.Play(CodeCharacter.Action.Interact);
+                yield return new WaitForSeconds(1.1f);
+                if (interior == null && !inRealCity && city.Bugs.Highlight(d.repoIndex)) // not if Repo Man shifted away meanwhile
+                    hud.Toast($"Contribution Man found a bug in {city.City.repos[d.repoIndex].id}\n{city.Bugs.NextLabel(d.repoIndex)}", 4.5f);
+                yield return new WaitForSeconds(Random.Range(12f, 20f));
+            }
+        }
+
+        // A building with open bugs that isn't flagged yet: one of the six nearest to Repo Man, not right next to him.
+        int PickBugDoor(Vector3 from)
+        {
+            var near = new List<(float dist, int door)>();
+            for (int i = 0; i < city.Doors.Count; i++)
+            {
+                int r = city.Doors[i].repoIndex;
+                if (city.Bugs.Remaining(r) <= 0 || city.Bugs.IsFlagged(r)) continue;
+                float dist = Vector3.Distance(from, city.Doors[i].position);
+                if (dist > 25f) near.Add((dist, i));
+            }
+            if (near.Count == 0) return -1;
+            near.Sort((a, b) => a.dist.CompareTo(b.dist));
+            return near[Random.Range(0, Mathf.Min(6, near.Count))].door;
+        }
+
+        // A digital jump: he thins out in flickers, is gone, and resolves at the other end.
+        static IEnumerator PhaseTo(Transform who, Vector3 position, Quaternion rotation)
+        {
+            for (float t = 0f; t < 0.35f; t += Time.deltaTime) { Glitch(who, 1f - t / 0.35f); yield return null; }
+            who.SetPositionAndRotation(position, rotation);
+            for (float t = 0f; t < 0.35f; t += Time.deltaTime) { Glitch(who, t / 0.35f); yield return null; }
+            who.localScale = Vector3.one;
+        }
+
+        static void Glitch(Transform who, float amount)
+        {
+            float jitter = Random.value < 0.35f ? Random.Range(0.4f, 1.6f) : 1f;
+            float thin = Mathf.Lerp(0.05f, 1f, amount) * jitter;
+            who.localScale = new Vector3(thin, Mathf.Max(0.02f, amount), thin);
+        }
+
+        Interaction FindInteraction(Vector3 position)
+        {
+            if (busy) return null;
+            if (interior != null)
+            {
+                var repoId = city.City.repos[insideRepo].id;
+                if (Near(position, interior.exit))
+                    return new Interaction { prompt = $"E  Leave {repoId}", run = () => StartCoroutine(Leave()) };
+                // The origin table: shift between Repo City and this repo's real city.
+                if (interior.origin != null && Near(position, interior.origin))
+                {
+                    if (inRealCity)
+                        return new Interaction { prompt = "E  Shift back to Repo City", run = () => StartCoroutine(Shift(null)) };
+                    var real = realCity.CityOf(repoId);
+                    if (real != null)
+                        return new Interaction { prompt = $"E  Shift to {real.name}: walk its real streets", run = () => StartCoroutine(Shift(real)) };
+                }
+                foreach (var floor in interior.floors)
+                    if (floor.elevator != null && Near(position, floor.elevator))
+                    {
+                        int from = floor.elevator.elevatorFloor;
+                        return new Interaction { prompt = "E  Elevator", run = () => StartCoroutine(Elevator(from)) };
+                    }
+                foreach (var spot in interior.spots)
+                    if (spot.bug != null && !spot.bug.Fixed && Near(position, spot))
+                    {
+                        var bug = spot.bug;
+                        return new Interaction { prompt = "E  Fix this bug", run = () => StartCoroutine(FixBug(bug)) };
+                    }
+                return null;
+            }
+
+            if (player.Riding) return null; // step off the board (H) to go in
+            var doors = inRealCity ? realCity.Doors : city.Doors;
+            int door = CityDoors.Nearest(doors, position, 2.6f);
+            if (door < 0) return null;
+            var d = doors[door];
+            int ri = d.repoIndex;
+            var repo = city.City.repos[ri];
+            int open = city.Bugs.Remaining(ri);
+            string bugs = open > 0 ? $"   {open} bug{(open == 1 ? "" : "s")}{(city.Bugs.IsFlagged(ri) ? ", flagged" : "")}"
+                        : city.Bugs.AllClear(ri) ? "   all clear" : "";
+            return new Interaction { prompt = $"E  Enter {repo.id}   ({repo.stars:N0} stars)   {repo.ShortPlace}{bugs}", run = () => StartCoroutine(Enter(d)) };
+        }
+
+        public Color DistrictColor(RepoInfo repo)
+        {
+            var wedge = city.Layout.wedges.Find(w => w.key == repo.group);
+            return wedge != null ? wedge.color : Color.green;
+        }
+
+        /// <summary>
+        /// The SHIFT between worlds, from a repo's origin table: into its real city (real OpenStreetMap streets rebuilt
+        /// in code, walked out of the same repo's tower there), or back to Repo City (out of its building's door).
+        /// </summary>
+        IEnumerator Shift(RealCityEntry to)
+        {
+            busy = true;
+            player.Frozen = true;
+            int repo = insideRepo;
+            yield return FadeTo(1f, 0.45f);
+            if (to != null)
+            {
+                hud.SetTitle($"Shifting to {to.name}...");
+                yield return realCity.Build(to.slug, city, realFacadeMaterial, city.roadMaterial, groundMaterial, glowMaterial);
+            }
+            bool toReal = to != null && realCity.Built;
+            CityDoors.Door door = default;
+            bool found = toReal ? realCity.TryDoor(repo, out door) : TryCodeDoor(repo, out door);
+            // No building near the city's center was big enough to be this repo's tower (the map can be thin there):
+            // come out of the most-starred repo's tower instead.
+            bool borrowed = false;
+            if (!found && toReal && realCity.Doors.Count > 0) { door = realCity.Doors[0]; found = borrowed = true; }
+            if (!found) toReal = false;
+            if (!toReal && !TryCodeDoor(repo, out door)) door = lastDoorInfo;
+
+            if (interior != null) { Destroy(interior.root); interior = null; }
+            inRealCity = toReal;
+            city.SetVisible(!toReal);
+            realCity.SetVisible(toReal);
+            contributionMan.gameObject.SetActive(!toReal);
+            lastDoorInfo = door;
+            player.Teleport(door.position + door.outward * 3f + Vector3.up * 0.1f, Quaternion.LookRotation(door.outward));
+            player.boardAllowed = true;
+            insideRepo = -1;
+            hud.SetTitle(toReal ? $"{realCity.Manifest.name}: real streets" : "");
+            hud.SetFootnote(toReal ? $"Map data {realCity.Manifest.attribution}" : "");
+            yield return FadeTo(0f, 0.6f);
+            player.Frozen = false;
+            busy = false;
+            hud.Toast(toReal
+                ? $"{realCity.Manifest.name}, its real streets rebuilt in code.\n{realCity.Doors.Count} repos live here: follow the lights. Their map tables shift you back." +
+                  (borrowed ? $"\n({city.City.repos[repo].id} has no tower here; you came out at {city.City.repos[door.repoIndex].id}'s.)" : "")
+                : (to != null ? $"{to.name} isn't ready yet. Back in Repo City." : "Back in Repo City."), 6f);
+        }
+
+        /// <summary>
+        /// For the web build's city tour (?cities): shift straight into a real city (or back to Repo City with null),
+        /// as if from that repo's origin table, without walking in first.
+        /// </summary>
+        public IEnumerator ShiftFromRepo(RealCityEntry to, int repoIndex)
+        {
+            if (busy || !gameStarted) yield break;
+            CloseMap();
+            insideRepo = repoIndex;
+            yield return Shift(to);
+        }
+
+        bool TryCodeDoor(int repo, out CityDoors.Door door)
+        {
+            foreach (var d in city.Doors) if (d.repoIndex == repo) { door = d; return true; }
+            door = default;
+            return false;
+        }
+
+        static bool Near(Vector3 p, InteriorSpot spot)
+        {
+            var d = spot.position - p;
+            if (Mathf.Abs(d.y) > 2.5f) return false; // different floor
+            d.y = 0f;
+            return d.sqrMagnitude < spot.radius * spot.radius;
+        }
+
+        IEnumerator Enter(CityDoors.Door door)
+        {
+            busy = true;
+            player.Frozen = true;
+            player.SetRiding(false);
+            player.boardAllowed = false;
+            lastDoorInfo = door;
+            insideRepo = door.repoIndex;
+            player.transform.rotation = Quaternion.LookRotation(-door.outward);
+            player.character.Play(CodeCharacter.Action.OpenDoor);
+            yield return new WaitForSeconds(0.9f);
+            yield return FadeTo(1f, 0.35f);
+
+            var repo = city.City.repos[insideRepo];
+            interior = InteriorBuilder.Build(repo, DistrictColor(repo), glowMaterial, interiorFloor, city.Bugs.OpenBugs(insideRepo));
+            fixedThisVisit = 0;
+            currentFloor = 0;
+            city.SetVisible(false);
+            realCity.SetVisible(false);
+            contributionMan.gameObject.SetActive(false);
+            player.Teleport(interior.spawn, interior.spawnRotation);
+            hud.SetTitle(repo.id);
+
+            yield return FadeTo(0f, 0.35f);
+            player.Frozen = false;
+            busy = false;
+        }
+
+        IEnumerator Leave()
+        {
+            busy = true;
+            player.Frozen = true;
+            yield return FadeTo(1f, 0.35f);
+            Destroy(interior.root);
+            interior = null;
+            city.SetVisible(!inRealCity);
+            realCity.SetVisible(inRealCity);
+            contributionMan.gameObject.SetActive(!inRealCity);
+            var door = lastDoorInfo;
+            int left = insideRepo;
+            bool fixedSome = fixedThisVisit > 0;
+            bool fixCam = fixedSome && !inRealCity; // the fix animation plays on Repo City's facades
+            if (fixCam)
+            {
+                // Come out across the street, facing the building and looking up, to watch the fix land.
+                player.Teleport(door.position + door.outward * 11f + Vector3.up * 0.1f, Quaternion.LookRotation(-door.outward));
+                player.cameraRig.SetPitch(-22f);
+                player.cameraRig.distance = 9f;
+            }
+            else player.Teleport(door.position + door.outward * 2.2f + Vector3.up * 0.1f, Quaternion.LookRotation(door.outward));
+            player.boardAllowed = true;
+            hud.SetTitle(inRealCity ? $"{realCity.Manifest.name}: real streets" : "");
+            insideRepo = -1;
+            yield return FadeTo(0f, 0.35f);
+            if (fixedSome)
+            {
+                var id = city.City.repos[left].id;
+                hud.Toast(city.Bugs.AllClear(left) ? $"All clear: {id}" : $"Fixed {fixedThisVisit} bug{(fixedThisVisit == 1 ? "" : "s")} in {id}", 3.5f);
+            }
+            if (fixCam)
+            {
+                yield return FixCam(left, door);
+                player.cameraRig.distance = 5.5f;
+            }
+            player.Frozen = false;
+            busy = false;
+        }
+
+        /// <summary>
+        /// A short look at the building as the fix lands: the camera glides back to frame it from the fixed window
+        /// to the roof, then the window turns green, the floor slides back, the pulse runs up and the roof lights.
+        /// </summary>
+        IEnumerator FixCam(int repo, CityDoors.Door door)
+        {
+            var rig = player.cameraRig;
+            int li = city.Layout.lots.FindIndex(l => l.repoIndex == repo);
+            if (rig == null || li < 0) { city.Bugs.Replay(repo); yield break; }
+            var cam = rig.transform;
+            float roof = city.Layout.lots[li].height;
+            var window = city.Bugs.WindowPosition(repo);
+            float span = Mathf.Max(roof - window.y, 10f);
+            // Look at the middle of the building from a little above its roof, so the roof's light shows too.
+            var look = new Vector3(window.x, window.y + span * 0.45f, window.z);
+            var to = look + door.outward * Mathf.Clamp(span * 1.25f + 12f, 24f, 90f);
+            to.y = roof + Mathf.Max(6f, span * 0.35f);
+            var toRot = Quaternion.LookRotation(look - to);
+            var from = cam.position;
+            var fromRot = cam.rotation;
+            rig.enabled = false;
+            for (float t = 0f; t < 0.7f; t += Time.deltaTime)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, t / 0.7f);
+                cam.SetPositionAndRotation(Vector3.Lerp(from, to, k), Quaternion.Slerp(fromRot, toRot, k));
+                yield return null;
+            }
+            cam.SetPositionAndRotation(to, toRot);
+            city.Bugs.Replay(repo); // now, in view
+            yield return new WaitForSeconds(2.4f);
+            rig.enabled = true;
+            rig.SnapBehind();
+        }
+
+        /// <summary>The elevator panel: W/S or number keys to pick a floor, E to ride, Esc to cancel.</summary>
+        IEnumerator Elevator(int fromFloor)
+        {
+            busy = true;
+            player.Frozen = true;
+            int count = interior.floors.Count;
+            int selected = fromFloor;
+            bool go = false;
+            yield return null; // don't let the E that opened the panel also confirm it
+
+            while (true)
+            {
+                var sb = new StringBuilder("ELEVATOR\n");
+                sb.Append("W/S or 0-9 to choose, E to go, Esc to cancel\n\n");
+                for (int i = count - 1; i >= 0; i--)
+                {
+                    sb.Append(i == selected ? ">  " : "    ");
+                    sb.Append(i == 0 ? "L   Lobby" : $"{i}   {interior.floors[i].name}");
+                    if (i == fromFloor) sb.Append("   (here)");
+                    sb.Append('\n');
+                }
+                hud.SetMenu(sb.ToString());
+
+                var kb = Keyboard.current;
+                var pad = Gamepad.current;
+                if (kb != null)
+                {
+                    if (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame) selected = Mathf.Min(count - 1, selected + 1);
+                    if (kb.sKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame) selected = Mathf.Max(0, selected - 1);
+                    if (kb[Key.Digit0].wasPressedThisFrame) selected = 0;
+                    for (int d = 1; d <= 9 && d < count; d++)
+                        if (kb[(Key)((int)Key.Digit1 + d - 1)].wasPressedThisFrame) selected = d;
+                    if (kb.escapeKey.wasPressedThisFrame || kb.qKey.wasPressedThisFrame) break;
+                    if (kb.eKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame) { go = true; break; }
+                }
+                if (pad != null)
+                {
+                    if (pad.dpad.up.wasPressedThisFrame) selected = Mathf.Min(count - 1, selected + 1);
+                    if (pad.dpad.down.wasPressedThisFrame) selected = Mathf.Max(0, selected - 1);
+                    if (pad.buttonEast.wasPressedThisFrame) break;
+                    if (pad.buttonSouth.wasPressedThisFrame || pad.buttonWest.wasPressedThisFrame) { go = true; break; }
+                }
+                yield return null;
+            }
+            hud.SetMenu("");
+
+            if (go && selected != fromFloor)
+            {
+                yield return FadeTo(1f, 0.3f);
+                var floor = interior.floors[selected];
+                player.Teleport(floor.arrival, floor.arrivalRotation);
+                currentFloor = selected;
+                var repoId = city.City.repos[insideRepo].id;
+                hud.SetTitle(selected == 0 ? repoId : $"{repoId}   floor {selected}: {floor.name}");
+                yield return new WaitForSeconds(0.25f);
+                yield return FadeTo(0f, 0.3f);
+            }
+            player.Frozen = false;
+            busy = false;
+        }
+
+        IEnumerator FixBug(BugMarker bug)
+        {
+            busy = true;
+            player.Frozen = true;
+            var look = bug.transform.position - player.transform.position;
+            look.y = 0f;
+            if (look.sqrMagnitude > 0.01f) player.transform.rotation = Quaternion.LookRotation(look);
+            player.character.Play(CodeCharacter.Action.FixBug);
+            yield return new WaitForSeconds(3.5f);
+            bug.Fix();
+            string issue = city.Bugs.Fix(insideRepo);
+            fixedThisVisit++;
+            hud.Toast($"Fixed {issue}\n+1 contribution{(city.Bugs.AllClear(insideRepo) ? "   (that's every bug here)" : "")}", 3.5f);
+            yield return new WaitForSeconds(2.6f); // let the kneeling animation finish before walking off
+            player.Frozen = false;
+            busy = false;
+        }
+
+        IEnumerator FadeTo(float target, float seconds)
+        {
+            float start = hud.Fade;
+            for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
+            {
+                hud.Fade = Mathf.Lerp(start, target, t / seconds);
+                yield return null;
+            }
+            hud.Fade = target;
+        }
+
+        void Update()
+        {
+            city.Bugs?.Flush();
+            if (hud == null || player == null) return;
+
+            // Esc / Start pauses during play (not mid-action: Esc also closes the elevator panel).
+            // Esc / B inside Controls or Credits goes back.
+            var kb = Keyboard.current;
+            var pad = Gamepad.current;
+            bool esc = kb != null && kb.escapeKey.wasPressedThisFrame;
+            bool mapKey = (kb != null && (kb.mKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame)) || (pad != null && pad.selectButton.wasPressedThisFrame);
+            bool mapOpen = map != null && map.IsOpen;
+            if (mapOpen)
+            {
+                // The map takes Esc, Start and B for itself: they close it.
+                if (esc || mapKey || (pad != null && (pad.buttonEast.wasPressedThisFrame || pad.startButton.wasPressedThisFrame)) || !gameStarted || busy || interior != null)
+                    CloseMap();
+            }
+            else if (menu != null && menu.IsOpen && menu.InSubPanel && (esc || (pad != null && pad.buttonEast.wasPressedThisFrame)))
+                menu.Back();
+            else if (gameStarted && (paused || !busy) && (esc || (pad != null && pad.startButton.wasPressedThisFrame)))
+                SetPaused(!paused);
+            else if (mapKey)
+                OpenMap();
+            string prompt = player.Current?.prompt;
+            if (prompt == null && interior == null && !busy) prompt = player.Riding ? "H  Step off the board" : null;
+            hud.SetPrompt(prompt);
+
+            // Where Repo Man is: in a real city, the street he's on (its real OpenStreetMap name) and the city.
+            if (Time.unscaledTime >= nextLocation)
+            {
+                nextLocation = Time.unscaledTime + 0.25f;
+                string where = "";
+                if (inRealCity && interior == null && realCity.Built && realCity.Names != null)
+                {
+                    string street = realCity.Names.NameAt(player.transform.position, 30f, out _);
+                    where = street != null ? $"{street}\n<size=20>{realCity.Manifest.name}</size>" : realCity.Manifest.name;
+                }
+                hud.SetLocation(where);
+            }
+
+            // Reaching the waypoint clears it.
+            var wp = ActiveWaypoint;
+            if (wp != null && gameStarted && interior == null && !busy && !(map != null && map.IsOpen))
+            {
+                var to = wp.position - player.transform.position;
+                to.y = 0f;
+                if (to.sqrMagnitude < 8f * 8f)
+                {
+                    hud.Toast($"Waypoint reached: {wp.label}", 3f);
+                    ClearWaypoint();
+                }
+            }
+
+            // The compass shows outdoors during play (not in menus, on the map, inside buildings or through a fade);
+            // the title moves down out of its way.
+            bool compassOn = compass != null && gameStarted && !paused && interior == null && hud.Fade < 0.05f && !(map != null && map.IsOpen);
+            if (compass != null) compass.SetShown(compassOn);
+            hud.SetTitleTop(compassOn ? -150f : -40f);
+        }
+    }
+}

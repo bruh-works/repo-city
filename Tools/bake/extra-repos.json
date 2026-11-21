@@ -1,0 +1,1125 @@
+{
+ "note": "Repos added to Repo City on top of the EvanLi/Github-Ranking picks: popular repos whose owners are in a real city. Written by cityrepos.mjs.",
+ "repos": [
+  {
+   "id": "alex/what-happens-when",
+   "city": "Washington D.C., DC, United States",
+   "stars": 43490
+  },
+  {
+   "id": "donnemartin/interactive-coding-challenges",
+   "city": "Washington D.C., DC, United States",
+   "stars": 31969
+  },
+  {
+   "id": "donnemartin/data-science-ipython-notebooks",
+   "city": "Washington D.C., DC, United States",
+   "stars": 29394
+  },
+  {
+   "id": "mytechnotalent/Reverse-Engineering",
+   "city": "Washington D.C., DC, United States",
+   "stars": 15213
+  },
+  {
+   "id": "donnemartin/awesome-aws",
+   "city": "Washington D.C., DC, United States",
+   "stars": 14203
+  },
+  {
+   "id": "mapbox/mapbox-gl-js",
+   "city": "Washington D.C., DC, United States",
+   "stars": 12497
+  },
+  {
+   "id": "johnkerl/miller",
+   "city": "Washington D.C., DC, United States",
+   "stars": 10066
+  },
+  {
+   "id": "dunovank/jupyter-themes",
+   "city": "Washington D.C., DC, United States",
+   "stars": 9817
+  },
+  {
+   "id": "donnemartin/gitsome",
+   "city": "Washington D.C., DC, United States",
+   "stars": 7695
+  },
+  {
+   "id": "mapbox/pixelmatch",
+   "city": "Washington D.C., DC, United States",
+   "stars": 7025
+  },
+  {
+   "id": "donnemartin/dev-setup",
+   "city": "Washington D.C., DC, United States",
+   "stars": 6280
+  },
+  {
+   "id": "SamuelSchmidgall/AgentLaboratory",
+   "city": "Washington D.C., DC, United States",
+   "stars": 5933
+  },
+  {
+   "id": "danielbohannon/Invoke-Obfuscation",
+   "city": "Washington D.C., DC, United States",
+   "stars": 4346
+  },
+  {
+   "id": "ksuther/KSImageNamed-Xcode",
+   "city": "Washington D.C., DC, United States",
+   "stars": 4120
+  },
+  {
+   "id": "mapbox/tippecanoe",
+   "city": "Washington D.C., DC, United States",
+   "stars": 3146
+  },
+  {
+   "id": "noahgorstein/jqp",
+   "city": "Washington D.C., DC, United States",
+   "stars": 2852
+  },
+  {
+   "id": "Artikash/Textractor",
+   "city": "Washington D.C., DC, United States",
+   "stars": 2725
+  },
+  {
+   "id": "freedmand/semantra-python",
+   "city": "Washington D.C., DC, United States",
+   "stars": 2709
+  },
+  {
+   "id": "mapbox/delaunator",
+   "city": "Washington D.C., DC, United States",
+   "stars": 2640
+  },
+  {
+   "id": "mapbox/awesome-vector-tiles",
+   "city": "Washington D.C., DC, United States",
+   "stars": 2635
+  },
+  {
+   "id": "Shmoopi/iOS-System-Services",
+   "city": "Washington D.C., DC, United States",
+   "stars": 1995
+  },
+  {
+   "id": "tantaman/strut",
+   "city": "Washington D.C., DC, United States",
+   "stars": 1894
+  },
+  {
+   "id": "alex/nyt-2020-election-scraper",
+   "city": "Washington D.C., DC, United States",
+   "stars": 1757
+  },
+  {
+   "id": "scniro/react-codemirror2",
+   "city": "Washington D.C., DC, United States",
+   "stars": 1701
+  },
+  {
+   "id": "mytechnotalent/Hacking-Windows",
+   "city": "Washington D.C., DC, United States",
+   "stars": 1645
+  },
+  {
+   "id": "mlabonne/llm-course",
+   "city": "San Francisco, CA, United States",
+   "stars": 85163
+  },
+  {
+   "id": "fffaraz/awesome-cpp",
+   "city": "San Francisco, CA, United States",
+   "stars": 74518
+  },
+  {
+   "id": "prakhar1989/awesome-courses",
+   "city": "San Francisco, CA, United States",
+   "stars": 73023
+  },
+  {
+   "id": "lydiahallie/javascript-questions",
+   "city": "San Francisco, CA, United States",
+   "stars": 65265
+  },
+  {
+   "id": "minimaxir/big-list-of-naughty-strings",
+   "city": "San Francisco, CA, United States",
+   "stars": 47722
+  },
+  {
+   "id": "karanpratapsingh/system-design",
+   "city": "San Francisco, CA, United States",
+   "stars": 46975
+  },
+  {
+   "id": "PostHog/posthog",
+   "city": "San Francisco, CA, United States",
+   "stars": 40975
+  },
+  {
+   "id": "Kong/insomnia",
+   "city": "San Francisco, CA, United States",
+   "stars": 40172
+  },
+  {
+   "id": "zenorocha/clipboard.js",
+   "city": "San Francisco, CA, United States",
+   "stars": 34077
+  },
+  {
+   "id": "garrytan/gbrain",
+   "city": "San Francisco, CA, United States",
+   "stars": 33320
+  },
+  {
+   "id": "airbnb/lottie-web",
+   "city": "San Francisco, CA, United States",
+   "stars": 32528
+  },
+  {
+   "id": "ianstormtaylor/slate",
+   "city": "San Francisco, CA, United States",
+   "stars": 31749
+  },
+  {
+   "id": "airbnb/lottie-ios",
+   "city": "San Francisco, CA, United States",
+   "stars": 26945
+  },
+  {
+   "id": "lucidrains/vit-pytorch",
+   "city": "San Francisco, CA, United States",
+   "stars": 25583
+  },
+  {
+   "id": "trekhleb/homemade-machine-learning",
+   "city": "San Francisco, CA, United States",
+   "stars": 24862
+  },
+  {
+   "id": "felixrieseberg/windows95",
+   "city": "San Francisco, CA, United States",
+   "stars": 24315
+  },
+  {
+   "id": "brave/brave-browser",
+   "city": "San Francisco, CA, United States",
+   "stars": 24259
+  },
+  {
+   "id": "jaredhanson/passport",
+   "city": "San Francisco, CA, United States",
+   "stars": 23518
+  },
+  {
+   "id": "necolas/react-native-web",
+   "city": "San Francisco, CA, United States",
+   "stars": 22162
+  },
+  {
+   "id": "airbnb/visx",
+   "city": "San Francisco, CA, United States",
+   "stars": 21115
+  },
+  {
+   "id": "rakyll/hey",
+   "city": "San Francisco, CA, United States",
+   "stars": 20800
+  },
+  {
+   "id": "danielmiessler/LifeOS",
+   "city": "San Francisco, CA, United States",
+   "stars": 19943
+  },
+  {
+   "id": "williamfiset/algorithms",
+   "city": "San Francisco, CA, United States",
+   "stars": 18911
+  },
+  {
+   "id": "trekhleb/learn-python",
+   "city": "San Francisco, CA, United States",
+   "stars": 18568
+  },
+  {
+   "id": "ujjwalkarn/Machine-Learning-Tutorials",
+   "city": "San Francisco, CA, United States",
+   "stars": 18375
+  },
+  {
+   "id": "ant-design/ant-design-pro",
+   "city": "Hangzhou, China",
+   "stars": 38975
+  },
+  {
+   "id": "musistudio/claude-code-router",
+   "city": "Hangzhou, China",
+   "stars": 38246
+  },
+  {
+   "id": "AobingJava/JavaFamily",
+   "city": "Hangzhou, China",
+   "stars": 36966
+  },
+  {
+   "id": "sorrycc/awesome-javascript",
+   "city": "Hangzhou, China",
+   "stars": 35038
+  },
+  {
+   "id": "Trinea/android-open-project",
+   "city": "Hangzhou, China",
+   "stars": 31814
+  },
+  {
+   "id": "ascoders/weekly",
+   "city": "Hangzhou, China",
+   "stars": 31720
+  },
+  {
+   "id": "jackwener/OpenCLI",
+   "city": "Hangzhou, China",
+   "stars": 31187
+  },
+  {
+   "id": "the1812/Bilibili-Evolved",
+   "city": "Hangzhou, China",
+   "stars": 31158
+  },
+  {
+   "id": "mqyqingfeng/Blog",
+   "city": "Hangzhou, China",
+   "stars": 31053
+  },
+  {
+   "id": "subframe7536/maple-font",
+   "city": "Hangzhou, China",
+   "stars": 29818
+  },
+  {
+   "id": "youzan/vant",
+   "city": "Hangzhou, China",
+   "stars": 24429
+  },
+  {
+   "id": "nuysoft/Mock",
+   "city": "Hangzhou, China",
+   "stars": 19548
+  },
+  {
+   "id": "MathFoundationRL/Book-Mathematical-Foundation-of-Reinforcement-Learning",
+   "city": "Hangzhou, China",
+   "stars": 18553
+  },
+  {
+   "id": "youzan/vant-weapp",
+   "city": "Hangzhou, China",
+   "stars": 18480
+  },
+  {
+   "id": "JacksonTian/fks",
+   "city": "Hangzhou, China",
+   "stars": 17902
+  },
+  {
+   "id": "nondanee/UnblockNeteaseMusic",
+   "city": "Hangzhou, China",
+   "stars": 17320
+  },
+  {
+   "id": "umijs/qiankun",
+   "city": "Hangzhou, China",
+   "stars": 16708
+  },
+  {
+   "id": "JeffLi1993/springboot-learning-example",
+   "city": "Hangzhou, China",
+   "stars": 16552
+  },
+  {
+   "id": "umijs/umi",
+   "city": "Hangzhou, China",
+   "stars": 16055
+  },
+  {
+   "id": "zhisheng17/flink-learning",
+   "city": "Hangzhou, China",
+   "stars": 15109
+  },
+  {
+   "id": "crimx/ext-saladict",
+   "city": "Hangzhou, China",
+   "stars": 13437
+  },
+  {
+   "id": "pxb1988/dex2jar",
+   "city": "Hangzhou, China",
+   "stars": 13151
+  },
+  {
+   "id": "antvis/G2",
+   "city": "Hangzhou, China",
+   "stars": 12670
+  },
+  {
+   "id": "answershuto/learnVue",
+   "city": "Hangzhou, China",
+   "stars": 12633
+  },
+  {
+   "id": "antvis/G6",
+   "city": "Hangzhou, China",
+   "stars": 12397
+  },
+  {
+   "id": "jaredpalmer/formik",
+   "city": "New York City, NY, United States",
+   "stars": 34297
+  },
+  {
+   "id": "virattt/dexter",
+   "city": "New York City, NY, United States",
+   "stars": 27936
+  },
+  {
+   "id": "bvaughn/react-virtualized",
+   "city": "New York City, NY, United States",
+   "stars": 27071
+  },
+  {
+   "id": "keon/algorithms",
+   "city": "New York City, NY, United States",
+   "stars": 25604
+  },
+  {
+   "id": "vectordotdev/vector",
+   "city": "New York City, NY, United States",
+   "stars": 22915
+  },
+  {
+   "id": "AI4Finance-Foundation/FinGPT",
+   "city": "New York City, NY, United States",
+   "stars": 21594
+  },
+  {
+   "id": "keon/awesome-nlp",
+   "city": "New York City, NY, United States",
+   "stars": 19174
+  },
+  {
+   "id": "jmoiron/sqlx",
+   "city": "New York City, NY, United States",
+   "stars": 17746
+  },
+  {
+   "id": "bvaughn/react-window",
+   "city": "New York City, NY, United States",
+   "stars": 17213
+  },
+  {
+   "id": "AI4Finance-Foundation/FinRL",
+   "city": "New York City, NY, United States",
+   "stars": 17148
+  },
+  {
+   "id": "alshedivat/al-folio",
+   "city": "New York City, NY, United States",
+   "stars": 16364
+  },
+  {
+   "id": "spf13/spf13-vim",
+   "city": "New York City, NY, United States",
+   "stars": 15459
+  },
+  {
+   "id": "mwaskom/seaborn",
+   "city": "New York City, NY, United States",
+   "stars": 14118
+  },
+  {
+   "id": "backnotprop/plannotator",
+   "city": "New York City, NY, United States",
+   "stars": 13721
+  },
+  {
+   "id": "DrkSephy/es6-cheatsheet",
+   "city": "New York City, NY, United States",
+   "stars": 13286
+  },
+  {
+   "id": "catdad/canvas-confetti",
+   "city": "New York City, NY, United States",
+   "stars": 12869
+  },
+  {
+   "id": "gristlabs/grist-core",
+   "city": "New York City, NY, United States",
+   "stars": 12117
+  },
+  {
+   "id": "ccampbell/mousetrap",
+   "city": "New York City, NY, United States",
+   "stars": 11771
+  },
+  {
+   "id": "ekzhang/bore",
+   "city": "New York City, NY, United States",
+   "stars": 11617
+  },
+  {
+   "id": "soumith/ganhacks",
+   "city": "New York City, NY, United States",
+   "stars": 11611
+  },
+  {
+   "id": "jxnblk/mdx-deck",
+   "city": "New York City, NY, United States",
+   "stars": 11494
+  },
+  {
+   "id": "jaredpalmer/tsdx",
+   "city": "New York City, NY, United States",
+   "stars": 11465
+  },
+  {
+   "id": "slavingia/skills",
+   "city": "New York City, NY, United States",
+   "stars": 11191
+  },
+  {
+   "id": "bnb/awesome-hyper",
+   "city": "New York City, NY, United States",
+   "stars": 11028
+  },
+  {
+   "id": "jaredpalmer/razzle",
+   "city": "New York City, NY, United States",
+   "stars": 11020
+  },
+  {
+   "id": "thedaviddias/Front-End-Checklist",
+   "city": "Toronto, Canada",
+   "stars": 74783
+  },
+  {
+   "id": "adam-p/markdown-here",
+   "city": "Toronto, Canada",
+   "stars": 60244
+  },
+  {
+   "id": "ziishaned/learn-regex",
+   "city": "Toronto, Canada",
+   "stars": 46036
+  },
+  {
+   "id": "k88hudson/git-flight-rules",
+   "city": "Toronto, Canada",
+   "stars": 42576
+  },
+  {
+   "id": "ibraheemdev/modern-unix",
+   "city": "Toronto, Canada",
+   "stars": 33033
+  },
+  {
+   "id": "ImranR98/Obtainium",
+   "city": "Toronto, Canada",
+   "stars": 21702
+  },
+  {
+   "id": "ahmedkhaleel2004/gitdiagram",
+   "city": "Toronto, Canada",
+   "stars": 19014
+  },
+  {
+   "id": "muratcankoylan/Agent-Skills-for-Context-Engineering",
+   "city": "Toronto, Canada",
+   "stars": 18384
+  },
+  {
+   "id": "airyland/vux",
+   "city": "Toronto, Canada",
+   "stars": 17443
+  },
+  {
+   "id": "thedaviddias/Front-End-Performance-Checklist",
+   "city": "Toronto, Canada",
+   "stars": 17398
+  },
+  {
+   "id": "chenyuntc/pytorch-book",
+   "city": "Toronto, Canada",
+   "stars": 12849
+  },
+  {
+   "id": "spencermountain/compromise",
+   "city": "Toronto, Canada",
+   "stars": 12176
+  },
+  {
+   "id": "MagicStack/uvloop",
+   "city": "Toronto, Canada",
+   "stars": 11944
+  },
+  {
+   "id": "pycaret/pycaret",
+   "city": "Toronto, Canada",
+   "stars": 9863
+  },
+  {
+   "id": "ange-yaghi/engine-sim",
+   "city": "Toronto, Canada",
+   "stars": 9667
+  },
+  {
+   "id": "tristanhimmelman/ObjectMapper",
+   "city": "Toronto, Canada",
+   "stars": 9119
+  },
+  {
+   "id": "ethers-io/ethers.js",
+   "city": "Toronto, Canada",
+   "stars": 8735
+  },
+  {
+   "id": "MagicStack/asyncpg",
+   "city": "Toronto, Canada",
+   "stars": 8122
+  },
+  {
+   "id": "vladikoff/chromeos-apk",
+   "city": "Toronto, Canada",
+   "stars": 7836
+  },
+  {
+   "id": "chmln/sd",
+   "city": "Toronto, Canada",
+   "stars": 7436
+  },
+  {
+   "id": "nayuki/QR-Code-generator",
+   "city": "Toronto, Canada",
+   "stars": 6836
+  },
+  {
+   "id": "saghen/blink.cmp",
+   "city": "Toronto, Canada",
+   "stars": 6679
+  },
+  {
+   "id": "jacob-bd/gemini-notebook-mcp-cli",
+   "city": "Toronto, Canada",
+   "stars": 6544
+  },
+  {
+   "id": "dsherret/ts-morph",
+   "city": "Toronto, Canada",
+   "stars": 6230
+  },
+  {
+   "id": "shazow/ssh-chat",
+   "city": "Toronto, Canada",
+   "stars": 5920
+  },
+  {
+   "id": "mli/paper-reading",
+   "city": "Palo Alto, CA, United States",
+   "stars": 34132
+  },
+  {
+   "id": "norvig/pytudes",
+   "city": "Palo Alto, CA, United States",
+   "stars": 24429
+  },
+  {
+   "id": "kyegomez/OpenMythos",
+   "city": "Palo Alto, CA, United States",
+   "stars": 14932
+  },
+  {
+   "id": "blacksmithgu/obsidian-dataview",
+   "city": "Palo Alto, CA, United States",
+   "stars": 9446
+  },
+  {
+   "id": "mli/autocut",
+   "city": "Palo Alto, CA, United States",
+   "stars": 7846
+  },
+  {
+   "id": "norvig/paip-lisp",
+   "city": "Palo Alto, CA, United States",
+   "stars": 7528
+  },
+  {
+   "id": "blasten/turn.js",
+   "city": "Palo Alto, CA, United States",
+   "stars": 7500
+  },
+  {
+   "id": "kyegomez/swarms",
+   "city": "Palo Alto, CA, United States",
+   "stars": 7389
+  },
+  {
+   "id": "subzeroid/instagrapi",
+   "city": "Palo Alto, CA, United States",
+   "stars": 7171
+  },
+  {
+   "id": "robinhood/faust",
+   "city": "Palo Alto, CA, United States",
+   "stars": 6822
+  },
+  {
+   "id": "StackStorm/st2",
+   "city": "Palo Alto, CA, United States",
+   "stars": 6564
+  },
+  {
+   "id": "giltene/wrk2",
+   "city": "Palo Alto, CA, United States",
+   "stars": 4643
+  },
+  {
+   "id": "kyegomez/tree-of-thoughts",
+   "city": "Palo Alto, CA, United States",
+   "stars": 4592
+  },
+  {
+   "id": "MarkFzp/mobile-aloha",
+   "city": "Palo Alto, CA, United States",
+   "stars": 4483
+  },
+  {
+   "id": "rom1504/img2dataset",
+   "city": "Palo Alto, CA, United States",
+   "stars": 4462
+  },
+  {
+   "id": "robinhood/ticker",
+   "city": "Palo Alto, CA, United States",
+   "stars": 4378
+  },
+  {
+   "id": "ourownstory/neural_prophet",
+   "city": "Palo Alto, CA, United States",
+   "stars": 4312
+  },
+  {
+   "id": "agnoster/agnoster-zsh-theme",
+   "city": "Palo Alto, CA, United States",
+   "stars": 4238
+  },
+  {
+   "id": "jmiao24/Paper2Agent",
+   "city": "Palo Alto, CA, United States",
+   "stars": 4067
+  },
+  {
+   "id": "quark0/darts",
+   "city": "Palo Alto, CA, United States",
+   "stars": 3999
+  },
+  {
+   "id": "HazyResearch/ThunderKittens",
+   "city": "Palo Alto, CA, United States",
+   "stars": 3803
+  },
+  {
+   "id": "MarkFzp/act-plus-plus",
+   "city": "Palo Alto, CA, United States",
+   "stars": 3678
+  },
+  {
+   "id": "geekan/scrapy-examples",
+   "city": "Palo Alto, CA, United States",
+   "stars": 3256
+  },
+  {
+   "id": "vmware/photon",
+   "city": "Palo Alto, CA, United States",
+   "stars": 3183
+  },
+  {
+   "id": "yuchenlin/rebiber",
+   "city": "Palo Alto, CA, United States",
+   "stars": 3043
+  },
+  {
+   "id": "facebookresearch/segment-anything",
+   "city": "Menlo Park, CA, United States",
+   "stars": 55167
+  },
+  {
+   "id": "facebookresearch/detectron2",
+   "city": "Menlo Park, CA, United States",
+   "stars": 34995
+  },
+  {
+   "id": "meta/astryx",
+   "city": "Menlo Park, CA, United States",
+   "stars": 31079
+  },
+  {
+   "id": "meta/lexical",
+   "city": "Menlo Park, CA, United States",
+   "stars": 24037
+  },
+  {
+   "id": "graphql/graphql-js",
+   "city": "Menlo Park, CA, United States",
+   "stars": 20350
+  },
+  {
+   "id": "graphql/graphiql",
+   "city": "Menlo Park, CA, United States",
+   "stars": 16940
+  },
+  {
+   "id": "graphql/graphql-spec",
+   "city": "Menlo Park, CA, United States",
+   "stars": 14595
+  },
+  {
+   "id": "graphql/dataloader",
+   "city": "Menlo Park, CA, United States",
+   "stars": 13395
+  },
+  {
+   "id": "Cyan4973/xxHash",
+   "city": "Menlo Park, CA, United States",
+   "stars": 11450
+  },
+  {
+   "id": "vwxyzjn/cleanrl",
+   "city": "Menlo Park, CA, United States",
+   "stars": 10703
+  },
+  {
+   "id": "facebookincubator/SocketRocket",
+   "city": "Menlo Park, CA, United States",
+   "stars": 9596
+  },
+  {
+   "id": "facebookincubator/katran",
+   "city": "Menlo Park, CA, United States",
+   "stars": 5388
+  },
+  {
+   "id": "facebookincubator/AITemplate",
+   "city": "Menlo Park, CA, United States",
+   "stars": 4732
+  },
+  {
+   "id": "facebookincubator/velox",
+   "city": "Menlo Park, CA, United States",
+   "stars": 4271
+  },
+  {
+   "id": "pulsejet/memories",
+   "city": "Menlo Park, CA, United States",
+   "stars": 3885
+  },
+  {
+   "id": "facebookincubator/MetaPython",
+   "city": "Menlo Park, CA, United States",
+   "stars": 3791
+  },
+  {
+   "id": "scanny/python-pptx",
+   "city": "Menlo Park, CA, United States",
+   "stars": 3590
+  },
+  {
+   "id": "adnanaziz/EPIJudge",
+   "city": "Menlo Park, CA, United States",
+   "stars": 2924
+  },
+  {
+   "id": "facebookincubator/muse-gadget-sdk",
+   "city": "Menlo Park, CA, United States",
+   "stars": 2803
+  },
+  {
+   "id": "dennyzhang/cheatsheet-kubernetes-A4",
+   "city": "Menlo Park, CA, United States",
+   "stars": 2182
+  },
+  {
+   "id": "liyong03/YLGIFImage",
+   "city": "Menlo Park, CA, United States",
+   "stars": 1758
+  },
+  {
+   "id": "fbsamples/messenger-platform-samples",
+   "city": "Menlo Park, CA, United States",
+   "stars": 1750
+  },
+  {
+   "id": "facebookexperimental/libunifex",
+   "city": "Menlo Park, CA, United States",
+   "stars": 1727
+  },
+  {
+   "id": "facebookexperimental/Robyn",
+   "city": "Menlo Park, CA, United States",
+   "stars": 1537
+  },
+  {
+   "id": "Cyan4973/FiniteStateEntropy",
+   "city": "Menlo Park, CA, United States",
+   "stars": 1508
+  },
+  {
+   "id": "sampotts/plyr",
+   "city": "Sydney, Australia",
+   "stars": 29983
+  },
+  {
+   "id": "jarrodwatts/claude-hud",
+   "city": "Sydney, Australia",
+   "stars": 29278
+  },
+  {
+   "id": "JedWatson/react-select",
+   "city": "Sydney, Australia",
+   "stars": 28016
+  },
+  {
+   "id": "brendangregg/FlameGraph",
+   "city": "Sydney, Australia",
+   "stars": 19846
+  },
+  {
+   "id": "nicbarker/clay",
+   "city": "Sydney, Australia",
+   "stars": 18437
+  },
+  {
+   "id": "nosir/cleave.js",
+   "city": "Sydney, Australia",
+   "stars": 17833
+  },
+  {
+   "id": "JedWatson/classnames",
+   "city": "Sydney, Australia",
+   "stars": 17773
+  },
+  {
+   "id": "jpillora/chisel",
+   "city": "Sydney, Australia",
+   "stars": 16802
+  },
+  {
+   "id": "orhanobut/logger",
+   "city": "Sydney, Australia",
+   "stars": 13827
+  },
+  {
+   "id": "dragen1860/Deep-Learning-with-TensorFlow-book",
+   "city": "Sydney, Australia",
+   "stars": 13199
+  },
+  {
+   "id": "DmitryBaranovskiy/raphael",
+   "city": "Sydney, Australia",
+   "stars": 11256
+  },
+  {
+   "id": "brendangregg/perf-tools",
+   "city": "Sydney, Australia",
+   "stars": 10489
+  },
+  {
+   "id": "boyter/scc",
+   "city": "Sydney, Australia",
+   "stars": 8887
+  },
+  {
+   "id": "Ralim/IronOS",
+   "city": "Sydney, Australia",
+   "stars": 8435
+  },
+  {
+   "id": "Raathigesh/majestic",
+   "city": "Sydney, Australia",
+   "stars": 7436
+  },
+  {
+   "id": "davecheney/httpstat",
+   "city": "Sydney, Australia",
+   "stars": 7193
+  },
+  {
+   "id": "rizsotto/Bear",
+   "city": "Sydney, Australia",
+   "stars": 6539
+  },
+  {
+   "id": "lebinh/ngxtop",
+   "city": "Sydney, Australia",
+   "stars": 6522
+  },
+  {
+   "id": "redguardtoo/mastering-emacs-in-one-year-guide",
+   "city": "Sydney, Australia",
+   "stars": 6449
+  },
+  {
+   "id": "dragen1860/TensorFlow-2.x-Tutorials",
+   "city": "Sydney, Australia",
+   "stars": 6341
+  },
+  {
+   "id": "dformoso/machine-learning-mindmap",
+   "city": "Sydney, Australia",
+   "stars": 6268
+  },
+  {
+   "id": "jpillora/cloud-torrent",
+   "city": "Sydney, Australia",
+   "stars": 6249
+  },
+  {
+   "id": "alecthomas/chroma",
+   "city": "Sydney, Australia",
+   "stars": 5085
+  },
+  {
+   "id": "orhanobut/dialogplus",
+   "city": "Sydney, Australia",
+   "stars": 4955
+  },
+  {
+   "id": "stevemao/github-issue-templates",
+   "city": "Sydney, Australia",
+   "stars": 4482
+  },
+  {
+   "id": "anefzaoui/misterdownloadmanager",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 14340
+  },
+  {
+   "id": "arasatasaygin/is.js",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 9056
+  },
+  {
+   "id": "ombharatiya/FAANG-Coding-Interview-Questions",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 6164
+  },
+  {
+   "id": "knqyf263/pet",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 5391
+  },
+  {
+   "id": "Manavarya09/design-extract",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 5174
+  },
+  {
+   "id": "robinebers/openusage",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 4610
+  },
+  {
+   "id": "Gictorbit/photoshopCClinux",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 4526
+  },
+  {
+   "id": "ombharatiya/ai-system-design-guide",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 4424
+  },
+  {
+   "id": "anmol098/waka-readme-stats",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 4012
+  },
+  {
+   "id": "wa0x6e/cal-heatmap",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 3128
+  },
+  {
+   "id": "themsaid/wink",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 2925
+  },
+  {
+   "id": "morethanwords/tweb",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 2735
+  },
+  {
+   "id": "arasatasaygin/openlogos",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 2590
+  },
+  {
+   "id": "saleem-hadad/larecipe",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 2532
+  },
+  {
+   "id": "fityanos/awesome-quality-assurance-roadmap",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 2213
+  },
+  {
+   "id": "themsaid/ibis",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 2007
+  },
+  {
+   "id": "mpatacchiola/deepgaze",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 1889
+  },
+  {
+   "id": "kumailht/flakes",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 1805
+  },
+  {
+   "id": "namshi/jose",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 1801
+  },
+  {
+   "id": "rinvex/countries",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 1743
+  },
+  {
+   "id": "maddada/Ghostex",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 1715
+  },
+  {
+   "id": "onsails/lspkind.nvim",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 1692
+  },
+  {
+   "id": "codeaprendiz/learn-devops",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 1597
+  },
+  {
+   "id": "kelindar/column",
+   "city": "Dubai, United Arab Emirates",
+   "stars": 1515
+  }
+ ]
+}

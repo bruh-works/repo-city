@@ -1,0 +1,117 @@
+/* Repo City's look for the vendored compass (ThirdParty/HorizontalCompass): the contribution greens on near-black,
+   sized for a 1920 x 1080 reference screen (UI/RepoCityCompassPanel scales it with the screen like the HUD).
+   RepoCompass adds the "repo-city" class to the panel's root, so these rules outrank the compass's own. */
+
+.repo-city .compass-wrapper {
+	--compass-width: 660px;
+	--compass-top: 40px;
+}
+
+.repo-city .compass-container {
+	--compass-height: 40px;
+	--compass-bg: rgba(1, 9, 4, 0.8);
+
+	border-width: 1px;
+	border-color: rgba(57, 211, 83, 0.5);
+	border-radius: 3px;
+}
+
+.repo-city .compass-tick {
+	--tick-color: rgba(57, 211, 83, 0.55);
+}
+
+.repo-city .compass-tick-small {
+	--tick-small-height: 8px;
+}
+
+.repo-city .compass-tick-medium {
+	--tick-medium-height: 14px;
+	--tick-medium-color: rgba(57, 211, 83, 0.85);
+}
+
+.repo-city .compass-tick-large {
+	--tick-large-height: 18px;
+	--tick-large-color: rgb(126, 231, 135);
+}
+
+.repo-city .compass-label {
+	top: 3px;
+	color: rgb(190, 255, 198);
+	-unity-text-outline-color: rgb(0, 18, 7);
+}
+
+.repo-city .compass-label-cardinal {
+	font-size: 17px;
+}
+
+.repo-city .compass-degree {
+	top: 8px;
+	font-size: 14px;
+	color: rgba(126, 231, 135, 0.9);
+	-unity-text-outline-color: rgb(0, 18, 7);
+}
+
+.repo-city .compass-center-indicator {
+	--indicator-color: rgb(235, 255, 240);
+}
+
+.repo-city .compass-markers {
+	height: 40px;
+}
+
+.repo-city .compass-marker {
+	top: 23px;
+}
+
+.repo-city .compass-marker-icon {
+	width: 14px;
+	height: 14px;
+}
+
+.repo-city .compass-marker-distance {
+	top: 21px;
+	--marker-distance-font-size: 13px;
+	--marker-distance-color: rgb(215, 255, 222);
+	--marker-distance-bg: rgba(1, 12, 5, 0.85);
+}
+
+/* A repo with a real city to shift into (or, in a real city, a repo's tower): a diamond in its district color. */
+.repo-city .repo-city-portal {
+	width: 16px;
+	height: 16px;
+	border-width: 0;
+	border-radius: 0;
+}
+
+/* A building with a flagged bug: a red dot with a bright rim. */
+.repo-city .repo-city-bug {
+	border-color: rgb(255, 225, 225);
+}
+
+/* The waypoint set on the map (M): gold with a bright rim. */
+.repo-city .repo-city-waypoint {
+	width: 16px;
+	height: 16px;
+	border-width: 3px;
+	border-radius: 9px;
+	border-color: rgb(255, 246, 214);
+}
+
+/* The heading in degrees, above the needle. */
+.repo-city-heading {
+	position: absolute;
+	top: -28px;
+	left: 50%;
+	translate: -50% 0;
+	margin: 0;
+	padding: 1px 8px;
+	color: rgb(170, 255, 182);
+	font-size: 17px;
+	-unity-font-style: bold;
+	-unity-text-align: middle-center;
+	white-space: nowrap;
+	background-color: rgba(1, 9, 4, 0.8);
+	border-width: 1px;
+	border-color: rgba(57, 211, 83, 0.5);
+	border-radius: 2px;
+}

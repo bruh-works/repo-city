@@ -1,0 +1,113 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace RepoCity
+{
+    /// <summary>On-screen text and the black fade used when going in and out of buildings. Built in code.</summary>
+    public class GameHud : MonoBehaviour
+    {
+        Text prompt, title, toast, help, menu, footnote, location;
+
+        /// <summary>Small text at the bottom right: the map credit while Repo Man is in a real city.</summary>
+        public void SetFootnote(string text) => GameFonts.Set(footnote, text);
+
+        /// <summary>Where Repo Man is, above the footnote: the street he's on in a real city, and the city.</summary>
+        public void SetLocation(string text) => GameFonts.Set(location, text);
+        public string LocationText => location.text;
+        /// <summary>The font the location line is drawn in (Repo City Han for a Chinese street name).</summary>
+        public Font LocationFont => location.font;
+
+        /// <summary>A list shown in the middle of the screen (the elevator panel). Empty text hides it.</summary>
+        public void SetMenu(string text) => GameFonts.Set(menu, text);
+        Image fade;
+        float toastUntil;
+
+        public static GameHud Create()
+        {
+            var go = new GameObject("HUD");
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 100;
+            var scaler = go.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.matchWidthOrHeight = 0.5f;
+
+            var hud = go.AddComponent<GameHud>();
+            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            hud.title = MakeText(go.transform, font, 34, TextAnchor.UpperCenter, new Vector2(0.5f, 1f), new Vector2(0, -40), new Color(0.75f, 1f, 0.8f));
+            hud.prompt = MakeText(go.transform, font, 30, TextAnchor.LowerCenter, new Vector2(0.5f, 0f), new Vector2(0, 120), Color.white);
+            hud.toast = MakeText(go.transform, font, 30, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.62f), Vector2.zero, new Color(0.45f, 1f, 0.55f));
+            hud.help = MakeText(go.transform, font, 20, TextAnchor.LowerLeft, new Vector2(0f, 0f), new Vector2(30, 24), new Color(0.55f, 0.65f, 0.7f));
+            hud.help.text = "WASD move   Shift sprint/boost   Ctrl walk   Space jump   E interact   H hoverboard   M map   Mouse look (click to capture, Esc to release)";
+            hud.menu = MakeText(go.transform, font, 30, TextAnchor.MiddleLeft, new Vector2(0.5f, 0.5f), new Vector2(-180, 0), new Color(0.75f, 1f, 0.8f));
+            hud.footnote = MakeText(go.transform, font, 18, TextAnchor.LowerRight, new Vector2(1f, 0f), new Vector2(-30, 24), new Color(0.55f, 0.65f, 0.7f));
+            hud.location = MakeText(go.transform, font, 32, TextAnchor.LowerRight, new Vector2(1f, 0f), new Vector2(-30, 54), new Color(0.75f, 1f, 0.8f));
+            hud.menu.horizontalOverflow = HorizontalWrapMode.Overflow;
+            hud.menu.verticalOverflow = VerticalWrapMode.Overflow;
+
+            var fadeGo = new GameObject("Fade");
+            fadeGo.transform.SetParent(go.transform, false);
+            hud.fade = fadeGo.AddComponent<Image>();
+            hud.fade.color = new Color(0f, 0f, 0f, 0f);
+            hud.fade.raycastTarget = false;
+            var rt = hud.fade.rectTransform;
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+            return hud;
+        }
+
+        static Text MakeText(Transform parent, Font font, int size, TextAnchor anchor, Vector2 pivot, Vector2 offset, Color color)
+        {
+            var go = new GameObject("Text");
+            go.transform.SetParent(parent, false);
+            var text = go.AddComponent<Text>();
+            text.font = font;
+            text.fontSize = size;
+            text.alignment = anchor;
+            text.color = color;
+            text.raycastTarget = false;
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            var outline = go.AddComponent<Outline>();
+            outline.effectColor = new Color(0f, 0f, 0f, 0.8f);
+            var rt = text.rectTransform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = pivot;
+            rt.anchoredPosition = offset;
+            rt.sizeDelta = new Vector2(1600, 200);
+            return text;
+        }
+
+        /// <summary>Shows or hides the in-game text (prompt, title, toast, control hints); the fade stays.</summary>
+        public void ShowInfo(bool visible)
+        {
+            foreach (var t in new[] { prompt, title, toast, help, menu, footnote, location }) t.enabled = visible;
+        }
+
+        public void SetPrompt(string text) => GameFonts.Set(prompt, text);
+        public void SetTitle(string text) => GameFonts.Set(title, text);
+
+        /// <summary>How far below the top of the screen the title sits (it moves down while the compass shows).</summary>
+        public void SetTitleTop(float y)
+        {
+            var rt = title.rectTransform;
+            if (!Mathf.Approximately(rt.anchoredPosition.y, y)) rt.anchoredPosition = new Vector2(0f, y);
+        }
+
+        public void Toast(string text, float seconds = 2.5f)
+        {
+            GameFonts.Set(toast, text);
+            toastUntil = Time.unscaledTime + seconds;
+        }
+
+        /// <summary>0 = clear, 1 = black.</summary>
+        public float Fade
+        {
+            get => fade.color.a;
+            set => fade.color = new Color(0f, 0f, 0f, Mathf.Clamp01(value));
+        }
+
+        void Update()
+        {
+            if (toast.text.Length > 0 && Time.unscaledTime > toastUntil) toast.text = "";
+        }
+    }
+}

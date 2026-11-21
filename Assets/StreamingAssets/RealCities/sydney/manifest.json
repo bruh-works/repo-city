@@ -1,0 +1,219 @@
+{
+ "version": 1,
+ "name": "Sydney",
+ "slug": "sydney",
+ "place": "Sydney, Australia",
+ "lat": -33.869845,
+ "lon": 151.208267,
+ "zoom": 14,
+ "tileX": [
+  15072,
+  15073,
+  15074,
+  15072,
+  15073,
+  15074
+ ],
+ "tileY": [
+  9831,
+  9831,
+  9831,
+  9832,
+  9832,
+  9832
+ ],
+ "source": "OpenFreeMap tiles 20261115_080022_pt, OpenMapTiles schema",
+ "attribution": "© OpenStreetMap contributors · © OpenMapTiles · OpenFreeMap",
+ "bakedAt": "2026-11-21T02:44:13.921Z",
+ "repos": [
+  {
+   "id": "DmitryBaranovskiy/raphael",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "squizlabs/PHP_CodeSniffer",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "brendangregg/FlameGraph",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "rizsotto/Bear",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "redguardtoo/mastering-emacs-in-one-year-guide",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "invoiceninja/invoiceninja",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "contributors"
+  },
+  {
+   "id": "lebinh/ngxtop",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "brendangregg/perf-tools",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "JedWatson/react-select",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "JedWatson/classnames",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "orhanobut/dialogplus",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "sampotts/plyr",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "jpillora/chisel",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "orhanobut/logger",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "jpillora/cloud-torrent",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "stevemao/github-issue-templates",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "nosir/cleave.js",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "Ralim/IronOS",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "davecheney/httpstat",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "alecthomas/chroma",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "dformoso/machine-learning-mindmap",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "Raathigesh/majestic",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "boyter/scc",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "dragen1860/TensorFlow-2.x-Tutorials",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "dragen1860/Deep-Learning-with-TensorFlow-book",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "nicbarker/clay",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  },
+  {
+   "id": "jarrodwatts/claude-hud",
+   "place": "Sydney, Australia",
+   "lat": -33.869845,
+   "lon": 151.208267,
+   "from": "owner"
+  }
+ ]
+}

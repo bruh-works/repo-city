@@ -1,0 +1,47 @@
+# Credits
+
+Repo City is built from public GitHub repositories and open data. Everything below either ships in the game or made
+something that does. The full license texts are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Engine
+
+- Unity 6000.6.8f1 with the Universal Render Pipeline, the Input System and uGUI
+
+## Code in the game
+
+| What it does | From | License |
+| --- | --- | --- |
+| Reads the real cities' map tiles | [mapbox/vector-tile-cs](https://github.com/mapbox/vector-tile-cs), with Clipper 6.4.0 by Angus Johnson | BSD 3-Clause; Clipper: Boost Software License 1.0 |
+| Triangulates roofs, parks and water | [oberbichler/Cutear](https://github.com/oberbichler/Cutear), a C# port of Mapbox's earcut | ISC |
+| The compass strip | [CommanderFoo/Unity-Horizontal-Compass](https://github.com/CommanderFoo/Unity-Horizontal-Compass) | MIT |
+
+## Fonts
+
+| Font | From | License |
+| --- | --- | --- |
+| Repo City Han, for Chinese, Japanese and Korean text | Noto Sans SC from [notofonts/noto-cjk](https://github.com/notofonts/noto-cjk), cut down to the characters the game shows | SIL Open Font License 1.1 |
+| Roboto, on the compass | Comes with Unity-Horizontal-Compass | SIL Open Font License 1.1 |
+
+## Characters
+
+| What | From | License |
+| --- | --- | --- |
+| Repo Man's and Contribution Man's body and animations | [Mesh2Motion/mesh2motion-app](https://github.com/Mesh2Motion/mesh2motion-app) | CC0 1.0 |
+
+## Data
+
+| What | From | License |
+| --- | --- | --- |
+| The top repositories the city is built from | [EvanLi/Github-Ranking](https://github.com/EvanLi/Github-Ranking) | MIT |
+| Repo names, stars, descriptions, open issues and commit activity | The GitHub REST and GraphQL APIs | Public data |
+| District colors | [github-linguist/linguist](https://github.com/github-linguist/linguist) | MIT |
+| Where each repo is from | [dr5hn/countries-states-cities-database](https://github.com/dr5hn/countries-states-cities-database) | ODbL 1.0 |
+| The world outline | [Natural Earth](https://github.com/nvkelso/natural-earth-vector) | Public domain |
+| The real cities: streets, buildings, water and parks | Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, in the [OpenMapTiles](https://github.com/openmaptiles/openmaptiles) schema (© OpenMapTiles), from [OpenFreeMap](https://github.com/hyperknot/openfreemap) | ODbL 1.0 |
+
+## Tools (not shipped)
+
+- [Node.js](https://github.com/nodejs/node) runs the bake scripts in `Tools/`
+- [fonttools/fonttools](https://github.com/fonttools/fonttools) (MIT) cuts the Chinese font
+- [zeux/meshoptimizer](https://github.com/zeux/meshoptimizer) (MIT) unpacks the character animations once
+- [Blender](https://www.blender.org/) (GPL) converts the characters to FBX

@@ -1,0 +1,355 @@
+{
+ "version": 1,
+ "name": "New York City",
+ "slug": "new-york-city",
+ "place": "New York City, NY, United States",
+ "lat": 40.71272,
+ "lon": -74.006052,
+ "zoom": 14,
+ "tileX": [
+  4823,
+  4824,
+  4823,
+  4824
+ ],
+ "tileY": [
+  6159,
+  6159,
+  6160,
+  6160
+ ],
+ "source": "OpenFreeMap tiles 20261115_080022_pt, OpenMapTiles schema",
+ "attribution": "© OpenStreetMap contributors · © OpenMapTiles · OpenFreeMap",
+ "bakedAt": "2026-11-20T05:53:40.105Z",
+ "repos": [
+  {
+   "id": "spf13/spf13-vim",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "ruby-grape/grape",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "contributors"
+  },
+  {
+   "id": "tmuxinator/tmuxinator",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "contributors"
+  },
+  {
+   "id": "mwaskom/seaborn",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "ccampbell/mousetrap",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "jmoiron/sqlx",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "react/react",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "contributors"
+  },
+  {
+   "id": "spf13/cobra",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "papers-we-love/papers-we-love",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "cockroachdb/cockroach",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "contributors"
+  },
+  {
+   "id": "spf13/viper",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "ossu/computer-science",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "contributors"
+  },
+  {
+   "id": "kilimchoi/engineering-blogs",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "contributors"
+  },
+  {
+   "id": "bvaughn/react-virtualized",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "keon/awesome-nlp",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "DrkSephy/es6-cheatsheet",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "jaredpalmer/razzle",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "alshedivat/al-folio",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "bnb/awesome-hyper",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "pytorch/pytorch",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "contributors"
+  },
+  {
+   "id": "forem/forem",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "contributors"
+  },
+  {
+   "id": "keon/algorithms",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "sveltejs/svelte",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "contributors"
+  },
+  {
+   "id": "soumith/ganhacks",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "kdn251/interviews",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "jaredpalmer/formik",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "catdad/canvas-confetti",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "bvaughn/react-window",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "jxnblk/mdx-deck",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "vectordotdev/vector",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "jaredpalmer/tsdx",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "gristlabs/grist-core",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "AI4Finance-Foundation/FinRL",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "anoma/anoma",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "contributors"
+  },
+  {
+   "id": "warpdotdev/warp",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "contributors"
+  },
+  {
+   "id": "vercel/turborepo",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "contributors"
+  },
+  {
+   "id": "immich-app/immich",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "contributors"
+  },
+  {
+   "id": "ekzhang/bore",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "AI4Finance-Foundation/FinGPT",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "virattt/ai-hedge-fund",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "cjpais/Handy",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "contributors"
+  },
+  {
+   "id": "anomalyco/opencode",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "contributors"
+  },
+  {
+   "id": "virattt/dexter",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "backnotprop/plannotator",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "affaan-m/ECC",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "slavingia/skills",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  },
+  {
+   "id": "Nutlope/hallmark",
+   "place": "New York City, NY, United States",
+   "lat": 40.71272,
+   "lon": -74.006052,
+   "from": "owner"
+  }
+ ]
+}

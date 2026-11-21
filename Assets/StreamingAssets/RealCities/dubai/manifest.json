@@ -1,0 +1,206 @@
+{
+ "version": 1,
+ "name": "Dubai",
+ "slug": "dubai",
+ "place": "Dubai, United Arab Emirates",
+ "lat": 25.1918,
+ "lon": 55.2723,
+ "center": "centered on Burj Khalifa (OpenStreetMap place)",
+ "zoom": 14,
+ "tileX": [
+  10706,
+  10707,
+  10708,
+  10706,
+  10707,
+  10708
+ ],
+ "tileY": [
+  7006,
+  7006,
+  7006,
+  7007,
+  7007,
+  7007
+ ],
+ "source": "OpenFreeMap tiles 20261115_080022_pt, OpenMapTiles schema",
+ "attribution": "© OpenStreetMap contributors · © OpenMapTiles · OpenFreeMap",
+ "bakedAt": "2026-11-21T03:00:53.453Z",
+ "repos": [
+  {
+   "id": "wa0x6e/cal-heatmap",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  },
+  {
+   "id": "namshi/jose",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  },
+  {
+   "id": "kumailht/flakes",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  },
+  {
+   "id": "arasatasaygin/is.js",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  },
+  {
+   "id": "mpatacchiola/deepgaze",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  },
+  {
+   "id": "rinvex/countries",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  },
+  {
+   "id": "knqyf263/pet",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  },
+  {
+   "id": "fityanos/awesome-quality-assurance-roadmap",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  },
+  {
+   "id": "arasatasaygin/openlogos",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  },
+  {
+   "id": "saleem-hadad/larecipe",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  },
+  {
+   "id": "themsaid/wink",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  },
+  {
+   "id": "aquasecurity/trivy",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "contributors"
+  },
+  {
+   "id": "morethanwords/tweb",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  },
+  {
+   "id": "Gictorbit/photoshopCClinux",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  },
+  {
+   "id": "themsaid/ibis",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  },
+  {
+   "id": "anmol098/waka-readme-stats",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  },
+  {
+   "id": "ombharatiya/FAANG-Coding-Interview-Questions",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  },
+  {
+   "id": "codeaprendiz/learn-devops",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  },
+  {
+   "id": "onsails/lspkind.nvim",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  },
+  {
+   "id": "kelindar/column",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  },
+  {
+   "id": "ombharatiya/ai-system-design-guide",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  },
+  {
+   "id": "robinebers/openusage",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  },
+  {
+   "id": "Manavarya09/design-extract",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  },
+  {
+   "id": "maddada/Ghostex",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  },
+  {
+   "id": "anefzaoui/misterdownloadmanager",
+   "place": "Dubai, United Arab Emirates",
+   "lat": 25.1918,
+   "lon": 55.2723,
+   "from": "owner"
+  }
+ ]
+}

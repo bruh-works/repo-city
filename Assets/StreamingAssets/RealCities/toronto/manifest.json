@@ -1,0 +1,233 @@
+{
+ "version": 1,
+ "name": "Toronto",
+ "slug": "toronto",
+ "place": "Toronto, Canada",
+ "lat": 43.653466,
+ "lon": -79.383945,
+ "zoom": 14,
+ "tileX": [
+  4578,
+  4579,
+  4578,
+  4579,
+  4578,
+  4579
+ ],
+ "tileY": [
+  5978,
+  5978,
+  5979,
+  5979,
+  5980,
+  5980
+ ],
+ "source": "OpenFreeMap tiles 20261115_080022_pt, OpenMapTiles schema",
+ "attribution": "© OpenStreetMap contributors · © OpenMapTiles · OpenFreeMap",
+ "bakedAt": "2026-11-20T05:53:27.639Z",
+ "repos": [
+  {
+   "id": "roots/sage",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "contributors"
+  },
+  {
+   "id": "spencermountain/compromise",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "adam-p/markdown-here",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "discourse/discourse",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "contributors"
+  },
+  {
+   "id": "chartjs/Chart.js",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "contributors"
+  },
+  {
+   "id": "k88hudson/git-flight-rules",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "vladikoff/chromeos-apk",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "tristanhimmelman/ObjectMapper",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "shazow/ssh-chat",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "MagicStack/uvloop",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "airyland/vux",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "nayuki/QR-Code-generator",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "ethers-io/ethers.js",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "MagicStack/asyncpg",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "dsherret/ts-morph",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "chenyuntc/pytorch-book",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "ziishaned/learn-regex",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "thedaviddias/Front-End-Checklist",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "thedaviddias/Front-End-Performance-Checklist",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "chmln/sd",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "pycaret/pycaret",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "ibraheemdev/modern-unix",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "FuelLabs/sway",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "contributors"
+  },
+  {
+   "id": "ange-yaghi/engine-sim",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "ImranR98/Obtainium",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "saghen/blink.cmp",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "ahmedkhaleel2004/gitdiagram",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "muratcankoylan/Agent-Skills-for-Context-Engineering",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  },
+  {
+   "id": "jacob-bd/gemini-notebook-mcp-cli",
+   "place": "Toronto, Canada",
+   "lat": 43.653466,
+   "lon": -79.383945,
+   "from": "owner"
+  }
+ ]
+}

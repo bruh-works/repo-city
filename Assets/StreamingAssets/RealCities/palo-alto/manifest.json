@@ -1,0 +1,460 @@
+{
+ "version": 1,
+ "name": "Palo Alto",
+ "slug": "palo-alto",
+ "place": "Palo Alto, CA, United States",
+ "lat": 37.444335,
+ "lon": -122.159815,
+ "zoom": 14,
+ "tileX": [
+  2630,
+  2631,
+  2632,
+  2630,
+  2631,
+  2632,
+  2633,
+  2630,
+  2631,
+  2632,
+  2633
+ ],
+ "tileY": [
+  6350,
+  6350,
+  6350,
+  6351,
+  6351,
+  6351,
+  6351,
+  6352,
+  6352,
+  6352,
+  6352
+ ],
+ "source": "OpenFreeMap tiles 20261115_080022_pt, OpenMapTiles schema",
+ "attribution": "© OpenStreetMap contributors · © OpenMapTiles · OpenFreeMap",
+ "bakedAt": "2026-11-20T05:53:24.502Z",
+ "repos": [
+  {
+   "id": "phacility/phabricator",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "contributors"
+  },
+  {
+   "id": "facebookincubator/SocketRocket",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "blasten/turn.js",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "meta/folly",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "scanny/python-pptx",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "meta/rocksdb",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "Cyan4973/FiniteStateEntropy",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "geekan/scrapy-examples",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "liyong03/YLGIFImage",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "StackStorm/st2",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "Cyan4973/xxHash",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "giltene/wrk2",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "meta/zstd",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "vmware/photon",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "graphql/graphql-js",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "graphql/graphql-spec",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "agnoster/agnoster-zsh-theme",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "graphql/graphiql",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "graphql/dataloader",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "fbsamples/messenger-platform-samples",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "robinhood/ticker",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "facebookresearch/faiss",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "norvig/pytudes",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "robinhood/faust",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "meta/docusaurus",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "d2l-ai/d2l-zh",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "contributors"
+  },
+  {
+   "id": "dennyzhang/cheatsheet-kubernetes-A4",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "adnanaziz/EPIJudge",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "norvig/paip-lisp",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "facebookincubator/katran",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "OpenAPITools/openapi-generator",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "contributors"
+  },
+  {
+   "id": "quark0/darts",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "vwxyzjn/cleanrl",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "facebookresearch/detectron2",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "facebookexperimental/libunifex",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "facebookexperimental/Robyn",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "ourownstory/neural_prophet",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "subzeroid/instagrapi",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "meta/lexical",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "blacksmithgu/obsidian-dataview",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "yuchenlin/rebiber",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "facebookincubator/MetaPython",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "facebookincubator/velox",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "rom1504/img2dataset",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "mli/paper-reading",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "geekan/HowToLiveLonger",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "facebookincubator/AITemplate",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "pulsejet/memories",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "mli/autocut",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "facebookresearch/segment-anything",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "kyegomez/swarms",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "kyegomez/tree-of-thoughts",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "FoundationAgents/MetaGPT",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "contributors"
+  },
+  {
+   "id": "MarkFzp/mobile-aloha",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "MarkFzp/act-plus-plus",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "HazyResearch/ThunderKittens",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "jmiao24/Paper2Agent",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "meta/astryx",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  },
+  {
+   "id": "kyegomez/OpenMythos",
+   "place": "Palo Alto, CA, United States",
+   "lat": 37.444335,
+   "lon": -122.159815,
+   "from": "owner"
+  },
+  {
+   "id": "facebookincubator/muse-gadget-sdk",
+   "place": "Menlo Park, CA, United States",
+   "lat": 37.451967,
+   "lon": -122.178011,
+   "from": "owner"
+  }
+ ]
+}

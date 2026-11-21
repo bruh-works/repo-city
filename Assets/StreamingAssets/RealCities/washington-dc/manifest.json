@@ -1,0 +1,215 @@
+{
+ "version": 1,
+ "name": "Washington D.C.",
+ "slug": "washington-dc",
+ "place": "Washington D.C., DC, United States",
+ "lat": 38.895108,
+ "lon": -77.03639,
+ "zoom": 14,
+ "tileX": [
+  4685,
+  4686,
+  4685,
+  4686
+ ],
+ "tileY": [
+  6267,
+  6267,
+  6268,
+  6268
+ ],
+ "source": "OpenFreeMap tiles 20261115_080022_pt, OpenMapTiles schema",
+ "attribution": "© OpenStreetMap contributors · © OpenMapTiles · OpenFreeMap",
+ "bakedAt": "2026-11-20T05:54:41.155Z",
+ "repos": [
+  {
+   "id": "WordPress/WordPress",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "contributors"
+  },
+  {
+   "id": "tantaman/strut",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "Shmoopi/iOS-System-Services",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "ksuther/KSImageNamed-Xcode",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "mapbox/mapbox-gl-js",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "alex/what-happens-when",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "mapbox/tippecanoe",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "dunovank/jupyter-themes",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "donnemartin/data-science-ipython-notebooks",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "donnemartin/interactive-coding-challenges",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "johnkerl/miller",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "donnemartin/dev-setup",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "mapbox/awesome-vector-tiles",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "donnemartin/awesome-aws",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "mapbox/pixelmatch",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "donnemartin/gitsome",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "danielbohannon/Invoke-Obfuscation",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "donnemartin/system-design-primer",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "mapbox/delaunator",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "scniro/react-codemirror2",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "Artikash/Textractor",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "mytechnotalent/Reverse-Engineering",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "alex/nyt-2020-election-scraper",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "mytechnotalent/Hacking-Windows",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "noahgorstein/jqp",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "freedmand/semantra-python",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  },
+  {
+   "id": "SamuelSchmidgall/AgentLaboratory",
+   "place": "Washington D.C., DC, United States",
+   "lat": 38.895108,
+   "lon": -77.03639,
+   "from": "owner"
+  }
+ ]
+}

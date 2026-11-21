@@ -1,0 +1,726 @@
+{
+ "version": 1,
+ "name": "San Francisco",
+ "slug": "san-francisco",
+ "place": "San Francisco, CA, United States",
+ "lat": 37.787946,
+ "lon": -122.407522,
+ "zoom": 14,
+ "tileX": [
+  2620,
+  2621,
+  2620,
+  2621
+ ],
+ "tileY": [
+  6331,
+  6331,
+  6332,
+  6332
+ ],
+ "source": "OpenFreeMap tiles 20261115_080022_pt, OpenMapTiles schema",
+ "attribution": "© OpenStreetMap contributors · © OpenMapTiles · OpenFreeMap",
+ "bakedAt": "2026-11-20T05:53:33.586Z",
+ "repos": [
+  {
+   "id": "hashicorp/vagrant",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "gollum/gollum",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "omniauth/omniauth",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "d3/d3",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "ariya/phantomjs",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "emscripten-core/emscripten",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "necolas/normalize.css",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "github-linguist/linguist",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "twbs/bootstrap",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "gitlabhq/gitlabhq",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "jaredhanson/passport",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "danielmiessler/SecLists",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "airbnb/javascript",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "ankane/chartkick",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "etcd-io/etcd",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "ankane/searchkick",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "hashicorp/consul",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "apache/spark",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "hashicorp/terraform",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "seaweedfs/seaweedfs",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "fffaraz/awesome-cpp",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "ankane/pghero",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "golang/go",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "prakhar1989/awesome-courses",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "Kong/kong",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "nodejs/node",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "airbnb/lottie-web",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "hashicorp/vault",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "labstack/echo",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "flutter/flutter",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "keras-team/keras",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "square/leakcanary",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "jlevy/the-art-of-command-line",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "necolas/react-native-web",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "apache/superset",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "minimaxir/big-list-of-naughty-strings",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "ujjwalkarn/Machine-Learning-Tutorials",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "zenorocha/clipboard.js",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "swiftlang/swift",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "tensorflow/tensorflow",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "acmesh-official/acme.sh",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "alacritty/alacritty",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "realworld-apps/realworld",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "kubernetes/minikube",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "docker-archive-public/docker.labs",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "Kong/insomnia",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "evanw/esbuild",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "ianstormtaylor/slate",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "open-guides/og-aws",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "rakyll/hey",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "vercel/next.js",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "airbnb/lottie-android",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "airbnb/lottie-ios",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "ryanmcdermott/clean-code-javascript",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "python/cpython",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "airbnb/visx",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "williamfiset/algorithms",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "practical-tutorials/project-based-learning",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "parcel-bundler/parcel",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "nocodb/nocodb",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "brave/brave-browser",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "trekhleb/javascript-algorithms",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "felixrieseberg/windows95",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "trekhleb/learn-python",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "trekhleb/homemade-machine-learning",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "kkuchta/css-only-chat",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "lydiahallie/javascript-questions",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "google-ai-edge/mediapipe",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "milvus-io/milvus",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "PostHog/posthog",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "GraphiteEditor/Graphite",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "lucidrains/vit-pytorch",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "atuinsh/atuin",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "DioxusLabs/dioxus",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "karanpratapsingh/system-design",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "openai/whisper",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "Comfy-Org/ComfyUI",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "base/node",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "TabbyML/tabby",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "twitter/the-algorithm",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "mlabonne/llm-course",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "ollama/ollama",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "openinterpreter/openinterpreter",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "BerriAI/litellm",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "abi/screenshot-to-code",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "danielmiessler/Fabric",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "cline/cline",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "openai/codex",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "router-for-me/CLIProxyAPI",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "usestrix/strix",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "Fission-AI/OpenSpec",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "danielmiessler/LifeOS",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "pbakaus/impeccable",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "blader/humanizer",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "block/buzz",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "heygen-com/hyperframes",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "garrytan/gstack",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "MiniMax-AI/skills",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  },
+  {
+   "id": "garrytan/gbrain",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "owner"
+  },
+  {
+   "id": "bilawalsidhu/gods-eye-view",
+   "place": "San Francisco, CA, United States",
+   "lat": 37.787946,
+   "lon": -122.407522,
+   "from": "contributors"
+  }
+ ]
+}

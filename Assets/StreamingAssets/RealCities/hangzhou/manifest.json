@@ -1,0 +1,401 @@
+{
+ "version": 1,
+ "name": "Hangzhou",
+ "slug": "hangzhou",
+ "place": "Hangzhou, China",
+ "lat": 30.248984,
+ "lon": 120.205193,
+ "zoom": 14,
+ "tileX": [
+  13662,
+  13663,
+  13662,
+  13663,
+  13662,
+  13663
+ ],
+ "tileY": [
+  6745,
+  6745,
+  6746,
+  6746,
+  6747,
+  6747
+ ],
+ "source": "OpenFreeMap tiles 20261115_080022_pt, OpenMapTiles schema",
+ "attribution": "© OpenStreetMap contributors · © OpenMapTiles · OpenFreeMap",
+ "bakedAt": "2026-11-20T05:53:37.076Z",
+ "repos": [
+  {
+   "id": "alibaba/druid",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "alibaba/fastjson",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "apache/dubbo",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "contributors"
+  },
+  {
+   "id": "JacksonTian/fks",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "alibaba/canal",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "nuysoft/Mock",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "go-gorm/gorm",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "contributors"
+  },
+  {
+   "id": "Trinea/android-open-project",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "sorrycc/awesome-javascript",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "pxb1988/dex2jar",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "3b1b/manim",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "contributors"
+  },
+  {
+   "id": "ant-design/ant-design",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "crimx/ext-saladict",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "apolloconfig/apollo",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "contributors"
+  },
+  {
+   "id": "antvis/G2",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "casey/just",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "contributors"
+  },
+  {
+   "id": "Blankj/AndroidUtilCode",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "youzan/vant-weapp",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "JeffLi1993/springboot-learning-example",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "antvis/G6",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "mqyqingfeng/Blog",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "ascoders/weekly",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "youzan/vant",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "answershuto/learnVue",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "alibaba/p3c",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "ant-design/ant-design-pro",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "xkcoding/spring-boot-demo",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "umijs/umi",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "alibaba/spring-cloud-alibaba",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "alibaba/easyexcel",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "alibaba/nacos",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "nondanee/UnblockNeteaseMusic",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "the1812/Bilibili-Evolved",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "alibaba/arthas",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "qiurunze123/miaosha",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "hollischuang/toBeTopJavaer",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "zhisheng17/flink-learning",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "996icu/996.ICU",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "contributors"
+  },
+  {
+   "id": "umijs/qiankun",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "huiyadanli/RevokeMsgPatcher",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "AobingJava/JavaFamily",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "logseq/logseq",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "contributors"
+  },
+  {
+   "id": "usememos/memos",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "contributors"
+  },
+  {
+   "id": "subframe7536/maple-font",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "MathFoundationRL/Book-Mathematical-Foundation-of-Reinforcement-Learning",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "binary-husky/gpt_academic",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "contributors"
+  },
+  {
+   "id": "babalae/better-genshin-impact",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "contributors"
+  },
+  {
+   "id": "deepseek-ai/DeepSeek-V3",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "contributors"
+  },
+  {
+   "id": "musistudio/claude-code-router",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "jackwener/OpenCLI",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  },
+  {
+   "id": "tt-a1i/archify",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "contributors"
+  },
+  {
+   "id": "nexu-io/open-design",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "contributors"
+  },
+  {
+   "id": "alibaba/open-code-review",
+   "place": "Hangzhou, China",
+   "lat": 30.248984,
+   "lon": 120.205193,
+   "from": "owner"
+  }
+ ]
+}
