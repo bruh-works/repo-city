@@ -15,6 +15,9 @@ Shader "RepoCity/CodeSkin"
         _RimPower ("Rim power", Float) = 2.5
         _RimStrength ("Rim strength", Float) = 0.6
         _PulseSpeed ("Pulse speed", Float) = 0.35
+        _Integrity ("Integrity (1 whole, 0 decompiled)", Range(0, 1)) = 1
+        [HDR] _DamageColor ("Damage edge color", Color) = (3.2, 0.35, 0.25, 1)
+        _UpAxis ("Rest-pose up axis (mesh space)", Vector) = (0, 0, -1, 0)
     }
 
     SubShader
@@ -48,6 +51,9 @@ Shader "RepoCity/CodeSkin"
                 half _RimPower;
                 half _RimStrength;
                 float _PulseSpeed;
+                half _Integrity;
+                half4 _DamageColor;
+                float4 _UpAxis;
             CBUFFER_END
 
             struct Attributes
@@ -83,6 +89,17 @@ Shader "RepoCity/CodeSkin"
 
             float Hash21(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
 
+            // Value noise in 3D (a cheap stand-in for Shader Graph's Simple Noise).
+            float Hash31(float3 p) { return frac(sin(dot(p, float3(127.1, 311.7, 74.7))) * 43758.5453); }
+            float ValueNoise(float3 p)
+            {
+                float3 c = floor(p), f = frac(p);
+                f = f * f * (3.0 - 2.0 * f);
+                float n000 = Hash31(c), n100 = Hash31(c + float3(1, 0, 0)), n010 = Hash31(c + float3(0, 1, 0)), n110 = Hash31(c + float3(1, 1, 0));
+                float n001 = Hash31(c + float3(0, 0, 1)), n101 = Hash31(c + float3(1, 0, 1)), n011 = Hash31(c + float3(0, 1, 1)), n111 = Hash31(c + float3(1, 1, 1));
+                return lerp(lerp(lerp(n000, n100, f.x), lerp(n010, n110, f.x), f.y), lerp(lerp(n001, n101, f.x), lerp(n011, n111, f.x), f.y), f.z);
+            }
+
             half4 frag(Varyings i) : SV_Target
             {
                 // Pick the rest-pose plane the surface faces most; the mesh's up axis runs along each plane's v.
@@ -110,7 +127,19 @@ Shader "RepoCity/CodeSkin"
                 float3 vdir = normalize(i.viewWS);
                 half rim = pow(1.0 - saturate(dot(nw, vdir)), _RimPower) * _RimStrength;
 
-                half3 col = _Color.rgb * (glyph * present * (bright + pulse * 1.5) + rim + _Fill);
+                // Integrity: decompiling from the feet up, after daniel-ilett/dissolve-urp (MIT): the body is cut away
+                // below a noisy height that rises as Integrity falls, with a glowing edge at the cut. The code also
+                // reddens and flickers as Integrity runs low. Height is measured along the rest pose's up axis (the
+                // Mesh2Motion body is Z-up in mesh space, feet at 0 and head at -1.83), so the cut ignores animation.
+                half damage = 1.0 - _Integrity;
+                float cut = lerp(-0.2, 1.05, damage * damage);
+                float height = dot(i.restPos, _UpAxis.xyz) + (ValueNoise(i.restPos * 14.0) - 0.5) * 0.22;
+                clip(height - cut);
+                half edge = damage > 0.001 ? 1.0 - step(cut + 0.05, height) : 0.0;
+                half3 tint = lerp(_DamageColor.rgb * 0.45, _Color.rgb, smoothstep(0.15, 0.7, _Integrity));
+                half flicker = 1.0 - damage * 0.6 * step(0.72, Hash21(float2(floor(_Time.y * 14.0), 3.0)));
+
+                half3 col = tint * (glyph * present * (bright + pulse * 1.5) + rim + _Fill) * flicker + _DamageColor.rgb * edge;
                 col = MixFogColor(col, half3(0, 0, 0), i.fogFactor);
                 return half4(col, 1.0);
             }

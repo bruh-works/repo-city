@@ -30,8 +30,9 @@ namespace RepoCity
             (Application.absoluteURL ?? "").Contains("glitch") ||
             Array.Exists(Environment.GetCommandLineArgs(), a => a == "-glitch");
 
-        // index.html?runtest: in Toronto, one run that ends in an extraction and one that runs out of time, logging
-        // REPO_CITY_RUN lines. Checks that the run code (UnityHFSM, GenericEventBus) works in the web build.
+        // index.html?runtest: in Toronto, one run that ends in an extraction, one that runs out of time and one where a
+        // corruption dome decompiles Repo Man, logging REPO_CITY_RUN lines. Checks that the run code (UnityHFSM,
+        // GenericEventBus) and the hazards (the energy-shield Shader Graph, the code skin's dissolve) work in the web build.
         static bool RunTestRequested =>
             (Application.absoluteURL ?? "").Contains("runtest") ||
             Array.Exists(Environment.GetCommandLineArgs(), a => a == "-runtest");
@@ -126,6 +127,44 @@ namespace RepoCity
             while ((s.State != RepoCity.Run.RunState.Hub || game.Busy || !runs.ScreenOpen) && Time.realtimeSinceStartup - t0 < 20f) yield return null;
             RunLog("FAILED", $"{{\"end\":\"{s.End}\",\"inRealCity\":{(game.InRealCity ? "true" : "false")},\"report\":\"{Esc(runs.LastReport.Split('\n')[0])}\"," +
                              $"\"lossScreen\":{(runs.ScreenText.Contains("out of time") ? "true" : "false")},\"bankedStill\":{runs.Store.Data.banked[0]}}}");
+            yield return new WaitForSecondsRealtime(0.8f);
+            runs.DismissScreen();
+
+            // 3. Corruption: in Critical overwrite a dome comes up ahead (seen from the street); then one on Repo Man takes
+            // his Integrity to 0 and the run fails, decompiled.
+            yield return game.ShiftFromRepo(toronto, repo);
+            var field = runs.Field;
+            var player = game.Player;
+            s.SetRemaining(s.Length / 3f - 1f);
+            t0 = Time.realtimeSinceStartup;
+            while (field.Hazards.Count == 0 && Time.realtimeSinceStartup - t0 < 8f) yield return null;
+            var first = field.Hazards.Count > 0 ? field.Hazards[0] : null;
+            if (first != null)
+            {
+                RepoCity.Run.CorruptionField.ViewSpot(first, player.transform.position, out var view);
+                var facing = first.center - view;
+                facing.y = 0f;
+                player.Teleport(view + Vector3.up * 0.3f, Quaternion.LookRotation(facing.normalized));
+                while (first.phase == RepoCity.Run.CorruptionField.Phase.Warning && Time.realtimeSinceStartup - t0 < 14f) yield return null;
+            }
+            RunLog("DOME", $"{{\"stage\":{s.Stage},\"domes\":{field.Hazards.Count},\"phase\":\"{first?.phase}\",\"shieldLook\":{(field.ShieldLook ? "true" : "false")}," +
+                           $"\"hurting\":{(field.Hurting ? "true" : "false")},\"integrity\":{s.Integrity}}}");
+            yield return new WaitForSecondsRealtime(1.5f);
+            field.Spawn(player.transform.position, 8f, warning: false);
+            yield return new WaitForSecondsRealtime(1.2f);
+            var skin = player.character.Body.sharedMaterial;
+            RunLog("HAZARDS", $"{{\"hurting\":{(field.Hurting ? "true" : "false")},\"integrity\":{s.Integrity},\"skin\":{F(skin.GetFloat("_Integrity") * 100f)}," +
+                              $"\"look\":{F(runs.IntegrityLook * 100f)},\"panel\":\"{Esc(game.RunHudText.Replace("\n", " / "))}\"}}");
+            yield return new WaitForSecondsRealtime(1.0f);
+            Time.timeScale = 4f;
+            t0 = Time.realtimeSinceStartup;
+            while (s.State != RepoCity.Run.RunState.Failed && s.State != RepoCity.Run.RunState.Hub && Time.realtimeSinceStartup - t0 < 15f) yield return null;
+            Time.timeScale = 1f;
+            while ((s.State != RepoCity.Run.RunState.Hub || game.Busy || !runs.ScreenOpen) && Time.realtimeSinceStartup - t0 < 30f) yield return null;
+            yield return new WaitForSecondsRealtime(1.6f); // his code recompiles once he's home
+            RunLog("DECOMPILED", $"{{\"end\":\"{s.End}\",\"inRealCity\":{(game.InRealCity ? "true" : "false")},\"report\":\"{Esc(runs.LastReport.Split('\n')[0])}\"," +
+                                 $"\"lossScreen\":{(runs.ScreenText.Contains("decompiled") ? "true" : "false")},\"domesLeft\":{field.Hazards.Count}," +
+                                 $"\"skinHome\":{F(player.character.Body.sharedMaterial.GetFloat("_Integrity") * 100f)},\"bankedStill\":{runs.Store.Data.banked[0]}}}");
             yield return new WaitForSecondsRealtime(0.8f);
             runs.DismissScreen();
             RunLog("DONE", "{}");

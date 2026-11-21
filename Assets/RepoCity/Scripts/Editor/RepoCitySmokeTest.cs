@@ -119,6 +119,11 @@ namespace RepoCity.EditorTools
 
         static string Prompt(PlayerController player) => player.Current?.prompt ?? "(no prompt)";
 
+        static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
+
+        // Street level here, with nothing at head height (the test the domes use).
+        static bool OpenGround(Vector3 p) => CorruptionField.OpenGround(ref p);
+
         static Vector3 Origin(Vector3 local) => InteriorBuilder.Origin + local;
 
         static IEnumerator Steps()
@@ -152,7 +157,11 @@ namespace RepoCity.EditorTools
             bool creditsList = false;
             foreach (var t in Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None))
                 if (t.isActiveAndEnabled && t.text.Contains("UnityHFSM") && t.text.Contains("KinoGlitchURP")) creditsList = true;
-            Check(creditsList, "the Credits screen lists the run packages (UnityHFSM, GenericEventBus, LitMotion, KinoGlitchURP)");
+            bool creditsShield = false;
+            foreach (var t in Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None))
+                if (t.isActiveAndEnabled && t.text.Contains("shaders-stylised-shield") && t.text.Contains("dissolve-urp")) creditsShield = true;
+            Check(creditsList && creditsShield,
+                  "the Credits screen lists the run packages (UnityHFSM, GenericEventBus, LitMotion, KinoGlitchURP) and the hazards' shaders (daniel-ilett)");
             GameViewShot("play-credits.png");
             yield return 0.6f;
             mainMenu.ShowTitle();
@@ -837,6 +846,95 @@ namespace RepoCity.EditorTools
                 runs.DismissScreen();
                 for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
                 Check(!session.ClockRunning && game.RunHudText.Length == 0 && !runs.MarkerShown && !player.Frozen, "in Repo City again, the run's clock and panel are gone");
+
+                // Corruption: none in the stable window; later, red domes come up on open street ahead of Repo Man (never
+                // on a contract's door or where he came out), and standing in one takes Integrity until he's decompiled.
+                var field = runs.Field;
+                int hazardRun = session.RunId;
+                game.StartCoroutine(game.ShiftFromRepo(drillCity, drillRepo));
+                for (int i = 0; i < 200 && (session.State != RunState.Active || player.Frozen); i++) yield return 0.25f;
+                var arrival = player.transform.position;
+                yield return 1.0f;
+                Check(session.State == RunState.Active && session.RunId == hazardRun + 1 && session.Stage == 0 && field.Hazards.Count == 0 && session.Integrity == 100,
+                      $"run #{session.RunId} starts in the stable window: no corruption, Integrity 100");
+                session.SetRemaining(session.Length / 3f - 1f); // into Critical overwrite (stage 2): up to 4 domes
+                for (int i = 0; i < 24 && field.Hazards.Count == 0; i++) yield return 0.25f;
+                var doorSpots = new List<Vector3>();
+                foreach (var c in session.Contracts)
+                {
+                    int cr = Array.FindIndex(city.City.repos, r => r.id == c.Def.repo);
+                    if (cr >= 0 && game.Real.TryDoor(cr, out var cd)) doorSpots.Add(cd.position);
+                }
+                bool grounded = true, clearOfDoors = true, clearOfArrival = true;
+                string spots = "";
+                foreach (var h in field.Hazards)
+                {
+                    grounded &= Physics.Raycast(h.center + Vector3.up * 1200f, Vector3.down, out var down, 1400f, ~0, QueryTriggerInteraction.Ignore) &&
+                                Mathf.Abs(down.point.y - h.center.y) < 0.3f && down.point.y <= 1f;
+                    foreach (var d in doorSpots) clearOfDoors &= Flat(h.center - d) >= h.radius + 6f;
+                    clearOfArrival &= Flat(h.center - arrival) >= h.radius + 8f;
+                    spots += $" {Flat(h.center - player.transform.position):0} m";
+                }
+                var first = field.Hazards.Count > 0 ? field.Hazards[0] : null;
+                Check(session.Stage == 2 && first != null && grounded && clearOfDoors && clearOfArrival && first.phase == CorruptionField.Phase.Warning &&
+                      !field.Hurting && field.ShieldLook,
+                      $"in Critical overwrite a red dome comes up ({field.Hazards.Count}, at{spots} from him): on open ground, clear of the contract doors and his arrival, " +
+                      "warning first (the energy-shield look)");
+                var look = first != null ? first.center - player.transform.position : player.transform.forward;
+                look.y = 0f;
+                look.Normalize();
+                if (first != null)
+                {
+                    // From the street, with a clear view of it, while it warns and once it's up.
+                    bool clearView = CorruptionField.ViewSpot(first, player.transform.position, out var view);
+                    var facing = first.center - view;
+                    facing.y = 0f;
+                    player.Teleport(view + Vector3.up * 0.3f, Quaternion.LookRotation(facing.normalized));
+                    look = facing.normalized; // toward the dome from where he stands now
+                    yield return 0.4f;
+                    Check(clearView, $"there's a spot on the street with a clear view of the dome, {Flat(facing) - first.radius:0} m from its edge");
+                    GameViewShot("run-hazard-warning.png");
+                    for (int i = 0; i < 20 && first.phase == CorruptionField.Phase.Warning; i++) yield return 0.25f;
+                    Check(first.phase == CorruptionField.Phase.Active, $"after {CorruptionField.WarningSeconds:0} s the dome is up");
+                    GameViewShot("run-hazard.png");
+                    yield return 0.6f;
+                }
+                // A dome right on him: Integrity drains while he's in it.
+                var onHim = field.Spawn(player.transform.position, 8f, warning: false);
+                var skin = player.character.Body.sharedMaterial;
+                yield return 1.0f;
+                int afterHit = session.Integrity;
+                var hudIntegrity = System.Text.RegularExpressions.Regex.Match(game.RunHudText, @"Integrity (\d+)");
+                Check(afterHit < 100 && afterHit > 70 && field.Hurting && skin.GetFloat("_Integrity") < 1f && runs.IntegrityLook > 0.1f &&
+                      hudIntegrity.Success && Mathf.Abs(int.Parse(hudIntegrity.Groups[1].Value) - afterHit) <= 1,
+                      $"inside a dome Integrity drains ({CorruptionField.DamagePerSecond[2]:0}/s in this stage): {afterHit} after a second; his code decompiles from the feet " +
+                      $"(skin at {skin.GetFloat("_Integrity"):0.00}) and the screen reddens ({runs.IntegrityLook:0.00})");
+                GameViewShot("run-hazard-inside.png");
+                yield return 0.6f;
+                // Out of it, on the side away from the first dome.
+                var safe = onHim.center - look * (onHim.radius + 10f);
+                foreach (var dir in new[] { -look, new Vector3(look.z, 0f, -look.x), new Vector3(-look.z, 0f, look.x) })
+                    if (OpenGround(onHim.center + dir * (onHim.radius + 10f))) { safe = onHim.center + dir * (onHim.radius + 10f); break; }
+                player.Teleport(safe + Vector3.up * 0.1f, player.transform.rotation);
+                yield return 0.5f;
+                int outside = session.Integrity;
+                yield return 1.0f;
+                Check(!field.Hurting && session.Integrity == outside, $"out of the dome it stops: Integrity stays at {session.Integrity}");
+                player.Teleport(onHim.center + Vector3.up * 0.1f, player.transform.rotation);
+                Time.timeScale = 4f;
+                for (int i = 0; i < 80 && session.State != RunState.Failed && session.State != RunState.Hub; i++) yield return 0.1f;
+                Time.timeScale = 1f;
+                for (int i = 0; i < 80 && (session.State != RunState.Hub || !runs.ScreenOpen); i++) yield return 0.25f;
+                yield return 1.6f; // his code recompiles once he's home
+                Check(session.State == RunState.Hub && session.End == RunEnd.IntegrityLost && !game.InRealCity && runs.ScreenOpen &&
+                      runs.ScreenText.Contains("decompiled") && field.Hazards.Count == 0 && store.Data.banked[0] == bankedBefore &&
+                      player.character.Body.sharedMaterial.GetFloat("_Integrity") == 1f,
+                      $"staying in it, Integrity hits 0 and the run fails: \"{runs.LastReport.Split('\n')[0]}\"; the domes are gone, banked progress is unchanged, " +
+                      "and back home he's whole again");
+                GameViewShot("run-decompiled.png");
+                yield return 0.6f;
+                runs.DismissScreen();
+                for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
 
                 // A run still open in the save (the page closed mid-run) is recorded as lost on the next load, once.
                 int ghost = store.Data.nextRunId++;

@@ -89,6 +89,8 @@ along the streets on the map (M). `Tools/bake/mvt.mjs` is the small vector tile 
 4. **Repo City > Save Screenshots** writes an overview and a top-down map to `Screenshots/`.
    **Repo City > Save Aerial Map** writes `Screenshots/aerial-map.png`: north up, with the repos that shift into a
    real city, each with its distance, clock direction and compass bearing from where Repo Man starts.
+   **Repo City > Save Hazard Shots** writes a corruption dome (`hazard-*.png`) and Repo Man at falling Integrity
+   (`figure-integrity-*.png`).
 
 ## Credits
 
@@ -115,6 +117,12 @@ and run `node Tools/notices/make-notices.mjs`.
   Mapbox's earcut, in `Assets/RepoCity/ThirdParty/Cutear`
 - Compass strip: [CommanderFoo/Unity-Horizontal-Compass](https://github.com/CommanderFoo/Unity-Horizontal-Compass) (MIT),
   with its Roboto font (SIL Open Font License 1.1), in `Assets/RepoCity/ThirdParty/HorizontalCompass`
+- Saves: `BrowserStorage` from [Ambiguous-Interactive/unity-helpers](https://github.com/Ambiguous-Interactive/unity-helpers)
+  (MIT), in `Assets/RepoCity/ThirdParty/BrowserStorage`
+- Corruption domes: the energy shield Shader Graph from
+  [daniel-ilett/shaders-stylised-shield](https://github.com/daniel-ilett/shaders-stylised-shield) (MIT), in
+  `Assets/RepoCity/ThirdParty/StylisedShield`. Repo Man's decompiling follows
+  [daniel-ilett/dissolve-urp](https://github.com/daniel-ilett/dissolve-urp) (MIT) in our own shader.
 - Chinese, Japanese and Korean text: Noto Sans SC from [notofonts/noto-cjk](https://github.com/notofonts/noto-cjk)
   (SIL Open Font License 1.1), cut down by `Tools/bake/cjkfont.mjs` to the characters the game shows and renamed
   Repo City Han, in `Assets/RepoCity/Resources/Fonts` with its license

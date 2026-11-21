@@ -46,6 +46,16 @@ namespace RepoCity.Run
         public Vector3 DispatchSpot { get; private set; }
         /// <summary>Red beacons up on this run's open contracts.</summary>
         public int BeaconCount => beacons.Count;
+        /// <summary>The corruption hazards of the run under way.</summary>
+        public CorruptionField Field { get; private set; }
+        /// <summary>How strongly the Integrity look (URP effects in Resources/IntegrityProfile) is on, 0 to 1.</summary>
+        public float IntegrityLook => integrityVolume != null ? integrityVolume.weight : 0f;
+
+        UnityEngine.Rendering.Volume integrityVolume;
+        float skinShown = 1f;
+        bool wasHurting;
+        float hurtToastAt = -100f;
+        static readonly int IntegrityId = Shader.PropertyToID("_Integrity");
 
         RepoCityGame game;
         GameHud hud;
@@ -75,6 +85,28 @@ namespace RepoCity.Run
             if (cam != null) glitch = cam.GetComponent<KinoGlitch.AnalogGlitchController>();
             if (store.LoadNote.Length > 0) Debug.LogWarning($"Repo City: {store.LoadNote}");
             BuildTerminal();
+            Field = gameObject.AddComponent<CorruptionField>();
+            Field.Init(game, this);
+            // The Integrity look: URP's own vignette, desaturation, color fringes and grain, stronger as Integrity falls.
+            var profile = Resources.Load<UnityEngine.Rendering.VolumeProfile>("IntegrityProfile");
+            if (profile != null)
+            {
+                integrityVolume = new GameObject("Integrity volume").AddComponent<UnityEngine.Rendering.Volume>();
+                integrityVolume.isGlobal = true;
+                integrityVolume.priority = 50f;
+                integrityVolume.weight = 0f;
+                integrityVolume.sharedProfile = profile;
+            }
+        }
+
+        /// <summary>Where Repo Man is headed: the extraction point once it's open, else the nearest contract's door.</summary>
+        public Vector3 ObjectivePosition(out bool has)
+        {
+            has = true;
+            if (Session.ExtractionOpen && marker != null) return ExtractionPoint;
+            if (NextContract(out var at) != null) return at;
+            has = false;
+            return game.OutdoorPosition;
         }
 
         int RepoIndex(string id)
@@ -135,12 +167,15 @@ namespace RepoCity.Run
         void OnRunStarted(ref RunStarted e)
         {
             RemoveBeacons();
+            Field.Clear();
             if (e.runId != Session.RunId || !game.InRealCity) return;
+            Field.KeepClear(game.Player.transform.position, 8f); // where he came out
             foreach (var contract in Session.Contracts)
                 if (ContractDoor(contract.Def, out var door))
                 {
                     contractDoors[contract.Def.id] = door.position;
                     beacons[contract.Def.id] = BuildBeacon(door);
+                    Field.KeepClear(door.position, 6f); // the way in stays open
                 }
             var next = NextContract(out var at);
             if (next != null) game.SetWaypoint(at, $"Contract: {next.Def.repo}", RepoIndex(next.Def.repo));
@@ -330,6 +365,7 @@ namespace RepoCity.Run
             Session.Reset();
             RemoveMarker();
             RemoveBeacons();
+            Field.Clear();
             SetGlitch(0f);
             Prompt = null;
             ScreenOpen = OfferOpen = DispatchOpen = false;
@@ -346,8 +382,34 @@ namespace RepoCity.Run
             if (Session.PendingOffer.HasValue && !OfferOpen && Session.ClockRunning && game.Started && !game.Paused && !game.Busy)
                 StartCoroutine(OfferMenu());
             UpdateExtraction();
+            UpdateIntegrity();
             UpdateGlitch();
             UpdateHud();
+        }
+
+        // Integrity on screen: Repo Man's code skin decompiles from the feet up (CodeSkin's _Integrity), the Integrity
+        // look comes in as it falls, and flares while a dome is hurting him (with a warning, now and then). Damage shows
+        // at once; once he's extracted, or home after a failed run, his code recompiles over about a second.
+        void UpdateIntegrity()
+        {
+            var s = Session;
+            bool showing = s.ClockRunning || (s.State == RunState.Failed && game.InRealCity);
+            float integrity = showing ? s.IntegrityExact / RunSession.FullIntegrity : 1f;
+            skinShown = integrity < skinShown ? integrity : Mathf.MoveTowards(skinShown, integrity, Time.unscaledDeltaTime * 0.8f);
+            var skin = game.Player != null && game.Player.character != null && game.Player.character.Body != null ? game.Player.character.Body.sharedMaterial : null;
+            if (skin != null && skin.HasProperty(IntegrityId) && !Mathf.Approximately(skin.GetFloat(IntegrityId), skinShown)) skin.SetFloat(IntegrityId, skinShown);
+            if (integrityVolume != null)
+            {
+                float target = s.ClockRunning ? (1f - integrity) * 0.85f : 0f;
+                if (Field.Hurting) target = Mathf.Max(target, 0.6f);
+                integrityVolume.weight = Mathf.MoveTowards(integrityVolume.weight, target, Time.unscaledDeltaTime * 2.5f);
+            }
+            if (Field.Hurting && !wasHurting && Time.time - hurtToastAt > 6f)
+            {
+                hurtToastAt = Time.time;
+                hud.Toast("Corruption! It's eating your Integrity: get out of the red dome.", 2.5f);
+            }
+            wasHurting = Field.Hurting;
         }
 
         // ---------- the extraction point ----------
@@ -378,6 +440,7 @@ namespace RepoCity.Run
             var door = doors[best];
             ExtractionPoint = door.position + door.outward * 5f;
             marker = BuildMarker(ExtractionPoint);
+            Field.KeepClear(ExtractionPoint, Radius + 4f); // no dome ever covers the way out
             game.SetWaypoint(ExtractionPoint, "Extraction point", -1, sticky: true); // stays when he reaches it
         }
 
@@ -507,7 +570,7 @@ namespace RepoCity.Run
             var s = Session;
             var record = s.LastRecord;
             bool extracted = s.End == RunEnd.Extracted;
-            string why = s.End == RunEnd.OutOfTime ? "out of time" : s.End == RunEnd.IntegrityLost ? "Integrity lost" : "you shifted back without extracting";
+            string why = s.End == RunEnd.OutOfTime ? "out of time" : s.End == RunEnd.IntegrityLost ? "decompiled, Integrity lost" : "you shifted back without extracting";
             LastReport = extracted
                 ? $"EXTRACTED   {record?.message}\nRun time {Clock(s.Elapsed)} of {Clock(s.Length)}   Integrity {s.Integrity}   +{record?.score} score"
                 : $"WORKING TREE DISCARDED: {why}\nBanked progress is safe.";
@@ -515,6 +578,7 @@ namespace RepoCity.Run
             bool screen = extracted || s.End != RunEnd.Abandoned || (record != null && (record.items.Count > 0 || record.repairs.Count > 0));
             RemoveMarker();
             RemoveBeacons();
+            Field.Clear();
             Prompt = null;
             if (OfferOpen) { hud.SetScreen(""); OfferOpen = false; }
             SetGlitch(extracted ? 0f : 0.35f); // a last burst as the world rewrites him
@@ -646,13 +710,19 @@ namespace RepoCity.Run
         {
             if (glitch == null || !Session.ClockRunning) return;
             int stage = Session.Stage;
-            if (stage == 0) { SetGlitch(0f); return; }
-            if (Time.time >= nextPulse)
+            float amount = 0f;
+            if (stage > 0)
             {
-                pulseUntil = Time.time + Random.Range(0.15f, 0.45f);
-                nextPulse = Time.time + (stage == 1 ? Random.Range(9f, 14f) : stage == 2 ? Random.Range(5f, 8f) : Random.Range(2f, 4f));
+                if (Time.time >= nextPulse)
+                {
+                    pulseUntil = Time.time + Random.Range(0.15f, 0.45f);
+                    nextPulse = Time.time + (stage == 1 ? Random.Range(9f, 14f) : stage == 2 ? Random.Range(5f, 8f) : Random.Range(2f, 4f));
+                }
+                if (Time.time < pulseUntil) amount = 0.12f * stage;
             }
-            SetGlitch(Time.time < pulseUntil ? 0.12f * stage : 0f);
+            // Inside a dome the picture jitters, with a sharper tear every 0.6 s: the hits.
+            if (Field.Hurting) amount = Mathf.Max(amount, Mathf.Repeat(Time.time, 0.6f) < 0.1f ? 0.2f : 0.05f);
+            SetGlitch(amount);
         }
 
         void SetGlitch(float amount)
@@ -692,7 +762,7 @@ namespace RepoCity.Run
                             (openContracts > 0 ? $"   {openContracts} more contract{(openContracts == 1 ? "" : "s")} for more memory" : "");
             }
             else objective = "Extraction open";
-            var color = s.Remaining <= 60f ? Danger : s.Stage >= 2 ? Warning : Calm;
+            var color = s.Remaining <= 60f || s.Integrity <= 30 ? Danger : s.Stage >= 2 || s.Integrity <= 60 ? Warning : Calm;
             var memory = s.Memory;
             string carried = memory.Count == 0 ? "" : $": {MemoryInventory.Describe(memory.Carried)}";
             hud.SetRun($"{(s.Drill ? "DRILL" : "RUN")}  {Clock(s.Remaining)}   {s.City}\n{RunSession.StageNames[s.Stage]}   Integrity {s.Integrity}\n" +

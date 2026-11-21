@@ -68,6 +68,14 @@ Saves banked progress in the browser's localStorage. Two files copied unchanged 
 
 ${block(await local('Assets/RepoCity/ThirdParty/BrowserStorage/LICENSE.txt'))}
 
+### daniel-ilett/shaders-stylised-shield (MIT)
+
+The corruption hazards' red domes: the energy shield Shader Graph and its stripes texture, copied unchanged (with their
+\`.meta\` files) into \`Assets/RepoCity/ThirdParty/StylisedShield\`, from
+https://github.com/daniel-ilett/shaders-stylised-shield at commit 1c12f30c44f579fa14fa6ffb84900309339f09b6.
+
+${block(await local('Assets/RepoCity/ThirdParty/StylisedShield/LICENSE.txt'))}
+
 ## Patterns we followed
 
 No code was copied from these; Repo City's own code follows their designs and names them where it does.
@@ -80,6 +88,8 @@ No code was copied from these; Repo City's own code follows their designs and na
   (Apache-2.0), https://github.com/UnityTechnologies/open-project-1
 - Contracts as data plus an instance that completes exactly once: ashblue/unity-quest-journal, \`QuestInstance\` (MIT),
   https://github.com/ashblue/unity-quest-journal
+- Repo Man decompiling as Integrity falls, the body cut away below a noisy line with a glowing edge (written in our own
+  CodeSkin shader): daniel-ilett/dissolve-urp, its dissolve Shader Graph (MIT), https://github.com/daniel-ilett/dissolve-urp
 
 ## Packages
 

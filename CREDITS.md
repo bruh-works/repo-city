@@ -15,6 +15,7 @@ something that does. The full license texts are in [THIRD_PARTY_NOTICES.md](THIR
 | Triangulates roofs, parks and water | [oberbichler/Cutear](https://github.com/oberbichler/Cutear), a C# port of Mapbox's earcut | ISC |
 | The compass strip | [CommanderFoo/Unity-Horizontal-Compass](https://github.com/CommanderFoo/Unity-Horizontal-Compass) | MIT |
 | Saves banked progress in the browser | `BrowserStorage` from [Ambiguous-Interactive/unity-helpers](https://github.com/Ambiguous-Interactive/unity-helpers) | MIT |
+| The corruption hazards' red domes | The energy shield Shader Graph and its stripes texture from [daniel-ilett/shaders-stylised-shield](https://github.com/daniel-ilett/shaders-stylised-shield) | MIT |
 
 ## Packages
 
@@ -38,6 +39,7 @@ No code copied; our code follows these designs and says so where it does.
 | The inventory as a model that raises a change event | [SunnyValleyStudio/Unity-Inventory-system-using-SO-and-MVC](https://github.com/SunnyValleyStudio/Unity-Inventory-system-using-SO-and-MVC) `InventorySO` | MIT |
 | The save as a JsonUtility object, with a ledger of finished ids so a run settles once | [UnityTechnologies/open-project-1](https://github.com/UnityTechnologies/open-project-1) `SaveSystem` | Apache-2.0 |
 | Contracts as data plus an instance that completes exactly once | [ashblue/unity-quest-journal](https://github.com/ashblue/unity-quest-journal) `QuestInstance` | MIT |
+| Repo Man decompiling as Integrity falls: the body cut away below a noisy line, with a glowing edge (in our own CodeSkin shader) | [daniel-ilett/dissolve-urp](https://github.com/daniel-ilett/dissolve-urp), its dissolve Shader Graph | MIT |
 
 ## Fonts
 

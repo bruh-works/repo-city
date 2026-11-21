@@ -85,7 +85,9 @@ namespace RepoCity.Run
         public float Length { get; private set; }
         public float Remaining { get; private set; }
         public float Elapsed => Length - Remaining;
-        public int Integrity { get; private set; } = FullIntegrity;
+        /// <summary>Integrity, 0 to 100 (hazards take it off a little at a time); at 0 Repo Man is decompiled and the run fails.</summary>
+        public float IntegrityExact { get; private set; } = FullIntegrity;
+        public int Integrity => Mathf.CeilToInt(IntegrityExact);
         public bool ExtractionOpen { get; private set; }
         public float Hold { get; private set; }
         public int Stage { get; private set; }
@@ -114,7 +116,7 @@ namespace RepoCity.Run
             fsm.AddState(RunState.Success, onEnter: _ => { End = RunEnd.Extracted; Settle(); });
             fsm.AddState(RunState.Failed, onEnter: _ =>
             {
-                if (End == RunEnd.None) End = Remaining <= 0f ? RunEnd.OutOfTime : Integrity <= 0 ? RunEnd.IntegrityLost : RunEnd.Abandoned;
+                if (End == RunEnd.None) End = Remaining <= 0f ? RunEnd.OutOfTime : IntegrityExact <= 0f ? RunEnd.IntegrityLost : RunEnd.Abandoned;
                 Settle();
             });
             fsm.SetStartState(RunState.Hub);
@@ -125,8 +127,8 @@ namespace RepoCity.Run
             fsm.AddTriggerTransition(RunTrigger.ExtractStart, new Transition<RunState>(RunState.Active, RunState.Extracting, _ => ExtractionOpen));
             Trig(RunTrigger.ExtractCancel, RunState.Extracting, RunState.Active);
             // Failure is checked before success, so a tie on the same frame always ends the same way.
-            fsm.AddTransition(new Transition<RunState>(RunState.Active, RunState.Failed, _ => Remaining <= 0f || Integrity <= 0));
-            fsm.AddTransition(new Transition<RunState>(RunState.Extracting, RunState.Failed, _ => Remaining <= 0f || Integrity <= 0));
+            fsm.AddTransition(new Transition<RunState>(RunState.Active, RunState.Failed, _ => Remaining <= 0f || IntegrityExact <= 0f));
+            fsm.AddTransition(new Transition<RunState>(RunState.Extracting, RunState.Failed, _ => Remaining <= 0f || IntegrityExact <= 0f));
             fsm.AddTransition(new Transition<RunState>(RunState.Extracting, RunState.Success, _ => Hold >= HoldSeconds));
             Trig(RunTrigger.Abandon, RunState.Active, RunState.Failed);
             Trig(RunTrigger.Abandon, RunState.Extracting, RunState.Failed);
@@ -171,7 +173,7 @@ namespace RepoCity.Run
             City = city;
             Length = d.extractions == 0 ? DrillSeconds : RunSeconds;
             Remaining = Length;
-            Integrity = FullIntegrity;
+            IntegrityExact = FullIntegrity;
             ExtractionOpen = false;
             Hold = 0f;
             Stage = 0;
@@ -234,6 +236,13 @@ namespace RepoCity.Run
 
         /// <summary>For tests: set the clock (it still only runs while ACTIVE or EXTRACTING).</summary>
         public void SetRemaining(float seconds) { if (ClockRunning) Remaining = Mathf.Max(0f, seconds); }
+
+        /// <summary>Corruption takes Integrity off (only while the clock runs). At 0 the run fails: decompiled.</summary>
+        public void Damage(float amount)
+        {
+            if (!ClockRunning || amount <= 0f) return;
+            IntegrityExact = Mathf.Max(0f, IntegrityExact - amount);
+        }
 
         void Tick(bool holding)
         {

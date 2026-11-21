@@ -175,6 +175,7 @@ namespace RepoCity.EditorTools
             cam.GetUniversalAdditionalCameraData().renderPostProcessing = true;
             if (cam.GetComponent<FlyCamera>() == null) cam.gameObject.AddComponent<FlyCamera>();
             EnsureGlitch(cam);
+            EnsureHazards();
             float r = builder.Layout != null ? builder.Layout.outerRadius : 800f;
             cam.transform.SetPositionAndRotation(new Vector3(0f, r * 0.2f, -r * 0.62f), Quaternion.Euler(16f, 0f, 0f));
 
@@ -291,6 +292,176 @@ namespace RepoCity.EditorTools
             Get<LensDistortion>(profile).intensity.Override(-0.35f);
             EditorUtility.SetDirty(profile);
             AssetDatabase.SaveAssets();
+        }
+
+        const string ShieldRoot = Root + "/ThirdParty/StylisedShield";
+        const string HazardShieldPath = Root + "/Resources/HazardShield.mat", IntegrityProfilePath = Root + "/Resources/IntegrityProfile.asset";
+
+        // Corruption hazards (Scripts/Run/Corruption.cs). Resources/HazardShield is the energy shield Shader Graph from
+        // daniel-ilett/shaders-stylised-shield (MIT, vendored in ThirdParty/StylisedShield) in red: scan lines, a band
+        // running up it, the edge glow and the glow where it cuts into the street and the buildings; the hexagons and the
+        // collision ripples are off. Its keywords are shader features, so a build keeps only the ones this material uses.
+        // Resources/IntegrityProfile is the look as Integrity falls: URP's own red vignette, desaturation, color fringes
+        // and grain (the run director fades it in).
+        static void EnsureHazards()
+        {
+            EnsureFolder(Root, "Resources");
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(ShieldRoot + "/EnergyShield.shadergraph");
+            if (shader == null) Debug.LogError($"Repo City: the shield Shader Graph is missing at {ShieldRoot}/EnergyShield.shadergraph.");
+            else
+            {
+                var mat = AssetDatabase.LoadAssetAtPath<Material>(HazardShieldPath);
+                if (mat == null)
+                {
+                    mat = new Material(shader) { name = "HazardShield" };
+                    AssetDatabase.CreateAsset(mat, HazardShieldPath);
+                }
+                mat.shader = shader;
+                // The graph's alpha is the base color's, one value over the whole dome: a light red tint. Everything
+                // bright is emission: the scan lines, a band sweeping down, and the ring where the dome meets the street.
+                mat.SetColor("_BaseColor", new Color(0.9f, 0.05f, 0.04f, 0.22f));
+                mat.SetColor("_EmissionColor", new Color(8f, 0.35f, 0.25f));
+                // With the hexagons off, the graph still adds this flat glow (times the missing hexagon texture, white).
+                mat.SetVector("_GlowStrengthMinMax", new Vector4(0f, 0.04f, 0f, 0f));
+                mat.SetTexture("_ScanlineTexture", EnsureScanlines());
+                mat.SetVector("_ScrollVelocity", new Vector4(0f, 0.015f, 0f, 0f));
+                mat.SetFloat("_ScanlineStrength", 0.35f);
+                mat.SetFloat("_IntersectionStrength", 2f);
+                mat.SetFloat("_IntersectionThickness", 0.8f);
+                mat.SetFloat("_BigScanlineStrength", 0.6f);
+                mat.SetFloat("_BigScanlineThickness", 0.03f);
+                mat.SetFloat("_BigScanlineSpeed", 0.5f);
+                mat.SetFloat("_Metallic", 0f);
+                mat.SetFloat("_Smoothness", 0.2f);
+                // The edge glow traces the UV seams, made for a flat shield: on a sphere it's one bright meridian.
+                foreach (var (keyword, on) in new[] { ("USE_SCANLINES", true), ("USE_BIG_SCANLINE", true), ("USE_EDGE_GLOW", false),
+                                                      ("USE_INTERSECTION", true), ("USE_HEXAGON_GLOW", false), ("USE_COLLISION_RIPPLES", false) })
+                {
+                    // The toggle's float and the keyword itself, so the inspector and the build agree.
+                    if (mat.HasProperty(keyword)) mat.SetFloat(keyword, on ? 1f : 0f);
+                    if (mat.HasProperty("_" + keyword)) mat.SetFloat("_" + keyword, on ? 1f : 0f);
+                    mat.SetKeyword(new LocalKeyword(shader, keyword), on);
+                }
+                EditorUtility.SetDirty(mat);
+            }
+
+            var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(IntegrityProfilePath);
+            if (profile == null)
+            {
+                profile = ScriptableObject.CreateInstance<VolumeProfile>();
+                AssetDatabase.CreateAsset(profile, IntegrityProfilePath);
+            }
+            var vignette = Get<Vignette>(profile);
+            vignette.intensity.Override(0.55f);
+            vignette.smoothness.Override(0.7f);
+            vignette.color.Override(new Color(0.6f, 0.02f, 0.05f));
+            var adjust = Get<ColorAdjustments>(profile);
+            adjust.saturation.Override(-55f);
+            adjust.contrast.Override(12f);
+            Get<ChromaticAberration>(profile).intensity.Override(0.7f);
+            var grain = Get<FilmGrain>(profile);
+            grain.type.Override(FilmGrainLookup.Medium4);
+            grain.intensity.Override(0.6f);
+            grain.response.Override(0.6f);
+            EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssets();
+        }
+
+        // Our own scan lines for the dome: 128 thin lines from pole to pole (the graph samples the sphere's own UVs, and
+        // its 8-stripe texture spreads over a 9 m dome as four wide bands).
+        static Texture2D EnsureScanlines()
+        {
+            const string path = Root + "/Materials/HazardScanlines.asset";
+            const int lines = 128, height = lines * 4;
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (tex != null && tex.height == height) return tex;
+            if (tex != null) AssetDatabase.DeleteAsset(path);
+            tex = new Texture2D(4, height, TextureFormat.RGBA32, true, false) { name = "HazardScanlines", wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
+            var pixels = new Color32[4 * height];
+            byte[] profile = { 255, 90, 0, 0 };
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < 4; x++)
+                {
+                    byte v = profile[y % 4];
+                    pixels[y * 4 + x] = new Color32(v, v, v, 255);
+                }
+            tex.SetPixels32(pixels);
+            tex.Apply(true, false);
+            AssetDatabase.CreateAsset(tex, path);
+            return tex;
+        }
+
+        /// <summary>
+        /// Screenshots/hazard-*.png: a corruption dome on the plaza seen from the street, from inside, and while it warns;
+        /// and figure-integrity-*.png: Repo Man decompiling as Integrity falls, with the Integrity look at that strength.
+        /// </summary>
+        [MenuItem("Repo City/Save Hazard Shots", priority = 24)]
+        public static void SaveHazardShots()
+        {
+            var game = Object.FindAnyObjectByType<RepoCityGame>();
+            var shield = AssetDatabase.LoadAssetAtPath<Material>(HazardShieldPath);
+            var look = AssetDatabase.LoadAssetAtPath<VolumeProfile>(IntegrityProfilePath);
+            if (game == null || game.characterModel == null || shield == null || look == null) { Debug.LogError("Repo City: run Set Up City Scene first."); return; }
+            string dir = ScreenshotDir();
+            bool fog = RenderSettings.fog, async = ShaderUtil.allowAsyncCompilation;
+            RenderSettings.fog = false;
+            ShaderUtil.allowAsyncCompilation = false; // or a shader variant still compiling is left out of the first shot
+            var cam = TempCamera();
+            cam.nearClipPlane = 0.1f;
+            cam.fieldOfView = 60f;
+
+            // The dome, 18 m ahead of where a new game starts, as big as a stage-two dome.
+            var spawn = game.PlazaSpawn;
+            var center = new Vector3(spawn.x, 0f, spawn.z + 18f);
+            if (Physics.Raycast(center + Vector3.up * 300f, Vector3.down, out var hit, 400f)) center.y = hit.point.y;
+            const float radius = 9f;
+            var dome = Run.CorruptionField.BuildDome(center, radius, shield, out var instance);
+            var ring = Run.CorruptionField.BuildRing(center, radius, game.glowMaterial);
+            void Shoot(string file, Vector3 from, Vector3 at)
+            {
+                cam.transform.position = from;
+                cam.transform.LookAt(at);
+                Capture(cam, Path.Combine(dir, file), 1280, 720);
+            }
+            Shoot("hazard-dome.png", center + new Vector3(4f, 2.2f, -22f), center + Vector3.up * 3f);
+            Shoot("hazard-inside.png", center + new Vector3(2f, 1.7f, -3f), center + new Vector3(-1f, 2.5f, 8f));
+            Run.CorruptionField.SetStrength(instance, shield, 0.35f);
+            dome.transform.localScale = Vector3.one * radius * 2f * 0.6f;
+            Shoot("hazard-warning.png", center + new Vector3(4f, 2.2f, -22f), center + Vector3.up * 3f);
+            Object.DestroyImmediate(dome);
+            Object.DestroyImmediate(ring);
+            Object.DestroyImmediate(instance);
+
+            // Repo Man at 100, 60, 30 and 5 Integrity.
+            var holder = new GameObject("Figure (temporary)");
+            CodeCharacter.Create(holder.transform, game.characterModel, game.characterController, game.codeSkin, game.codeParticles, game.repoManColor, game.modelYaw);
+            var body = holder.transform.Find("Code Body").gameObject;
+            var skin = holder.GetComponentInChildren<SkinnedMeshRenderer>().sharedMaterial;
+            var trail = holder.GetComponentInChildren<ParticleSystem>();
+            var clip = FindClip("idle-a");
+            if (clip != null) clip.SampleAnimation(body, clip.length * 0.3f);
+            if (trail != null) trail.Simulate(1.2f, true, true);
+            var volume = new GameObject("Integrity volume (temporary)").AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.priority = 50f;
+            volume.sharedProfile = look;
+            cam.fieldOfView = 35f;
+            var mid = body.transform.position + Vector3.up * 0.9f;
+            foreach (int integrity in new[] { 100, 60, 30, 5 })
+            {
+                float k = integrity / 100f;
+                skin.SetFloat("_Integrity", k);
+                volume.weight = (1f - k) * 0.85f;
+                VolumeManager.instance.Update(cam.transform, ~0);
+                Shoot($"figure-integrity-{integrity}.png", mid + new Vector3(0f, 0.2f, 4.2f), mid);
+            }
+            Object.DestroyImmediate(volume.gameObject);
+            Object.DestroyImmediate(skin);
+            Object.DestroyImmediate(holder);
+            RenderSettings.fog = fog;
+            ShaderUtil.allowAsyncCompilation = async;
+            Object.DestroyImmediate(cam.gameObject);
+            Debug.Log($"Repo City: hazard and Integrity shots saved to {dir}");
         }
 
         static void SetShader(Component component, string path)

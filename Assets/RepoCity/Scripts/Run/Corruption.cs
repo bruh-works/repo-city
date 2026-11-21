@@ -1,0 +1,304 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace RepoCity.Run
+{
+    /// <summary>
+    /// Corruption hazards in a real city during a run: the brief's "localized shader-based hazard volumes". Each is a
+    /// red dome (the energy-shield Shader Graph from daniel-ilett/shaders-stylised-shield, MIT) that warns for 3 s with
+    /// a ring on the street while it grows, then takes Integrity off Repo Man while he's inside it, then fades.
+    /// There are none in the stable window, and more, more often and stronger in each later stage. They come up on open
+    /// street ahead of Repo Man, toward his objective, and never over the extraction point, a contract's door or the spot
+    /// he came out at. Inside buildings he's safe. Everything runs on scaled time, so pausing freezes it.
+    /// It updates before the run director, so a frame's damage is on the HUD (and ends the run) that same frame.
+    /// </summary>
+    [DefaultExecutionOrder(-10)]
+    public class CorruptionField : MonoBehaviour
+    {
+        public const float WarningSeconds = 3f, FadeSeconds = 1f;
+        /// <summary>Integrity lost per second inside an active dome, by stage (the stable window has no hazards).</summary>
+        public static readonly float[] DamagePerSecond = { 12f, 12f, 15f, 18f };
+        static readonly int[] MaxHazards = { 0, 2, 4, 6 };
+        static readonly Vector2[] Interval = { default, new Vector2(12f, 18f), new Vector2(7f, 10f), new Vector2(4f, 6f) };
+        static readonly Vector2[] Lifetime = { new Vector2(10f, 14f), new Vector2(10f, 14f), new Vector2(12f, 16f), new Vector2(14f, 18f) };
+        static readonly Color Red = new Color(0.973f, 0.318f, 0.286f);
+        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"), EmissionId = Shader.PropertyToID("_EmissionColor");
+
+        public enum Phase { Warning, Active, Fading }
+
+        public class Hazard
+        {
+            public Vector3 center;
+            public float radius, age, life;
+            public Phase phase;
+            public GameObject dome, ring;
+            public Material material;
+        }
+
+        readonly List<Hazard> hazards = new List<Hazard>();
+        readonly List<(Vector3 at, float clear)> keepClear = new List<(Vector3, float)>();
+        public IReadOnlyList<Hazard> Hazards => hazards;
+        /// <summary>Repo Man is inside an active dome this frame, losing Integrity.</summary>
+        public bool Hurting { get; private set; }
+        /// <summary>The shield material loaded (false: the domes fall back to the plain glow material).</summary>
+        public bool ShieldLook => shield != null;
+
+        RepoCityGame game;
+        RunDirector director;
+        Material shield;
+        float nextSpawn;
+
+        public void Init(RepoCityGame owner, RunDirector runs)
+        {
+            game = owner;
+            director = runs;
+            shield = Resources.Load<Material>("HazardShield");
+            if (shield == null) Debug.LogWarning("Repo City: Resources/HazardShield is missing (run Set Up City Scene); corruption domes use the plain glow.");
+        }
+
+        /// <summary>A spot no dome may cover, with this much room around it (the exit, a contract door, the arrival).</summary>
+        public void KeepClear(Vector3 at, float clear)
+        {
+            keepClear.Add((at, clear));
+            for (int i = hazards.Count - 1; i >= 0; i--)
+                if (Flat(hazards[i].center - at) < hazards[i].radius + clear) Remove(i);
+        }
+
+        /// <summary>No hazards, nothing kept clear: a run ended (or a new one starts).</summary>
+        public void Clear()
+        {
+            for (int i = hazards.Count - 1; i >= 0; i--) Remove(i);
+            keepClear.Clear();
+            Hurting = false;
+            nextSpawn = 0f;
+        }
+
+        void Remove(int i)
+        {
+            var h = hazards[i];
+            if (h.dome != null) Destroy(h.dome);
+            if (h.ring != null) Destroy(h.ring);
+            if (h.material != null) Destroy(h.material);
+            hazards.RemoveAt(i);
+        }
+
+        void Update()
+        {
+            Hurting = false;
+            var s = director.Session;
+            if (s == null || !s.ClockRunning || !game.InRealCity) return;
+            int stage = s.Stage;
+            if (stage > 0 && hazards.Count < MaxHazards[stage] && Time.time >= nextSpawn)
+            {
+                nextSpawn = Time.time + 1f; // set first: a spot not found (or a spawn that fails) tries again in a second, not every frame
+                if (TrySpawn(stage)) nextSpawn = Time.time + Random.Range(Interval[stage].x, Interval[stage].y);
+            }
+
+            var player = game.Player.transform.position;
+            for (int i = hazards.Count - 1; i >= 0; i--)
+            {
+                var h = hazards[i];
+                h.age += Time.deltaTime;
+                if (h.phase == Phase.Warning && h.age >= WarningSeconds) h.phase = Phase.Active;
+                if (h.phase == Phase.Active && h.age >= WarningSeconds + h.life) h.phase = Phase.Fading;
+                if (h.phase == Phase.Fading && h.age >= WarningSeconds + h.life + FadeSeconds) { Remove(i); continue; }
+                Animate(h);
+                if (h.phase == Phase.Active && !game.Inside && Contains(h, player)) Hurting = true;
+            }
+            if (Hurting) s.Damage(DamagePerSecond[stage] * Time.deltaTime);
+        }
+
+        /// <summary>Repo Man (or any point) is inside this dome.</summary>
+        public static bool Contains(Hazard h, Vector3 p) => Flat(p - h.center) < h.radius * 0.95f && p.y < h.center.y + h.radius;
+
+        // A spot ahead of Repo Man, toward his objective: on open ground (not a roof, no wall at head height), clear of
+        // him, of the spots kept clear and of other domes. A spot on a named street wins, so domes block routes.
+        bool TrySpawn(int stage)
+        {
+            var from = game.OutdoorPosition;
+            var dir = director.ObjectivePosition(out bool hasObjective) - from;
+            dir.y = 0f;
+            if (!hasObjective || dir.sqrMagnitude < 1f) dir = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
+            dir.Normalize();
+            var side = new Vector3(dir.z, 0f, -dir.x);
+            float radius = Random.Range(6f, 8.5f) + stage;
+            bool found = false, onStreet = false;
+            Vector3 best = default;
+            for (int attempt = 0; attempt < 18 && !(found && onStreet); attempt++)
+            {
+                var p = from + dir * Random.Range(30f, 110f) + side * Random.Range(-30f, 30f);
+                if (!OpenGround(ref p) || !Free(p, radius, from)) continue;
+                bool street = game.Real != null && game.Real.Names != null && game.Real.Names.NameAt(p, 8f, out _) != null;
+                if (!found || (street && !onStreet)) { best = p; found = true; onStreet = street; }
+            }
+            if (found) Spawn(best, radius, warning: true);
+            return found;
+        }
+
+        /// <summary>Street level at p (moved to it), with nothing at head height: not a roof, not in a wall.</summary>
+        public static bool OpenGround(ref Vector3 p)
+        {
+            if (!Physics.Raycast(new Vector3(p.x, 1200f, p.z), Vector3.down, out var hit, 1400f, ~0, QueryTriggerInteraction.Ignore)) return false;
+            if (hit.point.y > 1f) return false; // a roof
+            p.y = hit.point.y;
+            return !Physics.CheckSphere(p + Vector3.up * 1.6f, 1.2f, ~0, QueryTriggerInteraction.Ignore); // a wall
+        }
+
+        /// <summary>
+        /// For tests and shots: a spot on open street outside a dome with a clear view of it, and room behind for the
+        /// camera. It searches around the dome, starting from the side facing <paramref name="toward"/>.
+        /// </summary>
+        public static bool ViewSpot(Hazard h, Vector3 toward, out Vector3 spot)
+        {
+            var side = toward - h.center;
+            side.y = 0f;
+            side = side.sqrMagnitude < 0.01f ? Vector3.back : side.normalized;
+            foreach (float angle in new[] { 0f, 25f, -25f, 50f, -50f, 80f, -80f, 115f, -115f, 150f, -150f, 180f })
+                foreach (float gap in new[] { 14f, 10f, 20f })
+                {
+                    var dir = Quaternion.Euler(0f, angle, 0f) * side;
+                    var p = h.center + dir * (h.radius + gap);
+                    var behind = p + dir * 5f;
+                    if (!OpenGround(ref p) || !OpenGround(ref behind)) continue;
+                    var eye = p + Vector3.up * 1.7f;
+                    var to = h.center + Vector3.up * (h.radius * 0.5f) - eye;
+                    if (Physics.Raycast(eye, to.normalized, to.magnitude - h.radius * 0.8f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                    spot = p;
+                    return true;
+                }
+            spot = h.center + side * (h.radius + 14f);
+            return false;
+        }
+
+        bool Free(Vector3 p, float radius, Vector3 player)
+        {
+            if (Flat(p - player) < radius + 6f) return false;
+            foreach (var (at, clear) in keepClear) if (Flat(p - at) < radius + clear) return false;
+            foreach (var h in hazards) if (Flat(p - h.center) < (radius + h.radius) * 0.8f) return false;
+            return true;
+        }
+
+        /// <summary>A dome at this spot (the run director, and tests). Without a warning it's active at once.</summary>
+        public Hazard Spawn(Vector3 center, float radius, bool warning = true)
+        {
+            int stage = Mathf.Clamp(director.Session.Stage, 0, Lifetime.Length - 1);
+            var h = new Hazard
+            {
+                center = center, radius = radius, phase = warning ? Phase.Warning : Phase.Active, age = warning ? 0f : WarningSeconds,
+                life = Random.Range(Lifetime[stage].x, Lifetime[stage].y),
+            };
+            h.dome = BuildDome(center, radius, shield != null ? shield : game.glowMaterial, out h.material);
+            h.ring = BuildRing(center, radius, game.glowMaterial);
+            hazards.Add(h);
+            Animate(h);
+            return h;
+        }
+
+        /// <summary>
+        /// A dome: the top of a sphere standing on the street, so the shield's intersection glow draws a ring on the road,
+        /// in its own copy of the material (each dome fades on its own). It hurts, it doesn't block: no collider.
+        /// </summary>
+        public static GameObject BuildDome(Vector3 center, float radius, Material template, out Material instance)
+        {
+            var dome = new GameObject("Corruption hazard");
+            dome.AddComponent<MeshFilter>().sharedMesh = DomeMesh();
+            dome.transform.position = center;
+            dome.transform.localScale = Vector3.one * radius * 2f;
+            var renderer = dome.AddComponent<MeshRenderer>();
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            instance = new Material(template) { name = "Hazard shield (instance)" };
+            renderer.sharedMaterial = instance;
+            return dome;
+        }
+
+        static Mesh domeMesh;
+
+        // A unit dome (radius 0.5, like Unity's sphere primitive, with the same UVs: u around, v from the bottom pole to
+        // the top, which the shield graph's scan lines follow), from a little under the equator, for sloping streets, to
+        // the top; the rest would be underground. Our own mesh because CreatePrimitive adds a SphereCollider, and web
+        // builds strip that class out, since nothing else in the game uses it.
+        static Mesh DomeMesh()
+        {
+            if (domeMesh != null) return domeMesh;
+            const int around = 48, up = 16;
+            const float lowest = -15f;
+            var vertices = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var triangles = new List<int>();
+            for (int j = 0; j <= up; j++)
+            {
+                float lat = Mathf.Lerp(lowest, 90f, j / (float)up) * Mathf.Deg2Rad;
+                float y = Mathf.Sin(lat), ring = Mathf.Cos(lat);
+                for (int i = 0; i <= around; i++)
+                {
+                    float lon = i * Mathf.PI * 2f / around;
+                    var n = new Vector3(Mathf.Cos(lon) * ring, y, Mathf.Sin(lon) * ring);
+                    vertices.Add(n * 0.5f);
+                    normals.Add(n);
+                    uvs.Add(new Vector2(i / (float)around, 0.5f + lat / Mathf.PI));
+                }
+            }
+            for (int j = 0; j < up; j++)
+                for (int i = 0; i < around; i++)
+                {
+                    int a = j * (around + 1) + i, b = a + around + 1;
+                    triangles.Add(a); triangles.Add(b); triangles.Add(a + 1);
+                    triangles.Add(a + 1); triangles.Add(b); triangles.Add(b + 1);
+                }
+            domeMesh = new Mesh { name = "Corruption dome" };
+            domeMesh.SetVertices(vertices);
+            domeMesh.SetNormals(normals);
+            domeMesh.SetUVs(0, uvs);
+            domeMesh.SetTriangles(triangles, 0);
+            domeMesh.RecalculateBounds();
+            return domeMesh;
+        }
+
+        /// <summary>The warning ring on the street: the extraction ring's build, in red.</summary>
+        public static GameObject BuildRing(Vector3 at, float radius, Material glowMaterial)
+        {
+            var kit = new MeshKit();
+            var glow = Red.linear * 3f;
+            int segments = Mathf.Clamp(Mathf.RoundToInt(radius * 4f), 20, 48);
+            for (int i = 0; i < segments; i++)
+            {
+                float a = i * Mathf.PI * 2f / segments;
+                var p = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * radius;
+                kit.Box(p + Vector3.up * 0.06f, new Vector3(radius * 2f * Mathf.PI / segments * 0.7f, 0.12f, 0.25f),
+                        Quaternion.LookRotation(new Vector3(-Mathf.Sin(a), 0f, Mathf.Cos(a))), glow);
+            }
+            var go = kit.Spawn("Corruption warning ring", null, glowMaterial);
+            go.transform.position = at;
+            return go;
+        }
+
+        /// <summary>Sets a dome's copy of the shield material to this strength (0 gone, 1 full) against the template's colors.</summary>
+        public static void SetStrength(Material instance, Material template, float strength)
+        {
+            if (template == null || !template.HasProperty(BaseColorId)) return;
+            var b = template.GetColor(BaseColorId);
+            b.a *= strength;
+            instance.SetColor(BaseColorId, b);
+            if (template.HasProperty(EmissionId)) instance.SetColor(EmissionId, template.GetColor(EmissionId) * strength);
+        }
+
+        // Warning: the dome grows faint while the ring flashes. Active: full strength. Fading: it shrinks away.
+        void Animate(Hazard h)
+        {
+            float size, strength;
+            if (h.phase == Phase.Warning) { float k = h.age / WarningSeconds; size = Mathf.Lerp(0.25f, 1f, k * k); strength = 0.25f + 0.2f * k; }
+            else if (h.phase == Phase.Active) { size = 1f; strength = 1f; }
+            else { float k = (h.age - WarningSeconds - h.life) / FadeSeconds; size = Mathf.Lerp(1f, 0.6f, k); strength = 1f - k; }
+            h.dome.transform.localScale = Vector3.one * (h.radius * 2f * size);
+            if (shield != null) SetStrength(h.material, shield, strength);
+            float flash = h.phase == Phase.Warning ? (Mathf.Sin(h.age * 14f) > 0f ? 1f : 0.3f) : h.phase == Phase.Active ? 1f : 1f - strength;
+            h.ring.transform.localScale = new Vector3(flash > 0.5f ? 1f : 0.97f, 1f, flash > 0.5f ? 1f : 0.97f);
+            h.ring.SetActive(h.phase != Phase.Fading || strength > 0.3f);
+        }
+
+        static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
+    }
+}

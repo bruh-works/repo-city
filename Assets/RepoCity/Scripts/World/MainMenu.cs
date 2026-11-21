@@ -124,11 +124,12 @@ namespace RepoCity
                 { "Compass", "CommanderFoo/Unity-Horizontal-Compass (MIT), Roboto font (SIL OFL)" },
                 { "Chinese text", "Noto Sans SC, notofonts/noto-cjk (SIL OFL)" },
                 { "Runs, effects", "Inspiaaa/UnityHFSM, PeturDarri/GenericEventBus, annulusgames/LitMotion (MIT), keijiro/KinoGlitchURP (Unlicense)" },
+                { "Hazards", "daniel-ilett/shaders-stylised-shield, dissolve after daniel-ilett/dissolve-urp (MIT)" },
             };
             for (int r = 0; r < credit.GetLength(0); r++)
             {
-                Label(credits.transform, credit[r, 0], 24, Dim, new Vector2(156, 150 - r * 44));
-                Label(credits.transform, credit[r, 1], 24, Ink, new Vector2(400, 150 - r * 44));
+                Label(credits.transform, credit[r, 0], 24, Dim, new Vector2(156, 160 - r * 41));
+                Label(credits.transform, credit[r, 1], 24, Ink, new Vector2(400, 160 - r * 41));
             }
             Label(credits.transform, "Made with Unity 6 for GitHub Game Off 2026. Full license texts: THIRD_PARTY_NOTICES.txt, next to the game.",
                   24, Dim, new Vector2(156, -342));

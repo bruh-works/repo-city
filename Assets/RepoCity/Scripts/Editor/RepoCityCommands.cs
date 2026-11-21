@@ -80,6 +80,7 @@ namespace RepoCity.EditorTools
                         case "webgl": RepoCityBuild.BuildWebGL(); break;   // Builds/WebGL; takes several minutes
                         case "where": Where(); break;                     // where.txt: how to walk to the repos with a real city
                         case "glitch-shots": RepoCityMenu.SaveGlitchShots(); break; // Screenshots/glitch-editor-*.png
+                        case "hazard-shots": RepoCityMenu.SaveHazardShots(); break; // Screenshots/hazard-*.png, figure-integrity-*.png
                         case "aerial": RepoCityMenu.SaveAerialMap(); break; // Screenshots/aerial-map.png
                         case "reimport-characters":
                             AssetDatabase.ImportAsset("Assets/RepoCity/Characters", ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate);
