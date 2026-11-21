@@ -89,7 +89,9 @@ along the streets on the map (M). `Tools/bake/mvt.mjs` is the small vector tile 
 ## Credits
 
 [CREDITS.md](CREDITS.md) lists everything by category, and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) has the
-full license texts.
+full license texts. Every web build carries both next to `index.html`, with Emscripten's notices in `licenses/`.
+When you add anything third-party, credit it in CREDITS.md, add a section for it in `Tools/notices/make-notices.mjs`
+and run `node Tools/notices/make-notices.mjs`.
 
 - Repo rankings: [EvanLi/Github-Ranking](https://github.com/EvanLi/Github-Ranking) (MIT)
 - Language colors: [github-linguist/linguist](https://github.com/github-linguist/linguist) (MIT)

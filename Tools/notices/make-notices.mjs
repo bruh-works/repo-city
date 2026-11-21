@@ -1,0 +1,189 @@
+#!/usr/bin/env node
+// Repo City: write THIRD_PARTY_NOTICES.md.
+//
+//   node Tools/notices/make-notices.mjs
+//
+// It collects the license texts from the vendored code and fonts in Assets/, from the packages in Unity's package
+// cache (open the project in Unity once so Library/PackageCache exists), and from Tools/notices/upstream/ for the
+// works whose license file isn't in the project (copied from their GitHub repositories). Run it again whenever
+// something third-party is added, and add a section for it below. The web build copies the result next to index.html.
+import { readFile, writeFile, readdir } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(scriptDir, '../..');
+const here = path.join(scriptDir, 'upstream');
+const local = async p => (await readFile(path.join(root, p), 'utf8')).replace(/\r\n/g, '\n').trim();
+// A package's license from Unity's package cache (Library/PackageCache/<name>@<hash>/<file>).
+const pkg = async (name, file) => {
+  const dir = (await readdir(path.join(root, 'Library/PackageCache'))).find(d => d.startsWith(name + '@'));
+  if (!dir) throw new Error(`${name} isn't in Library/PackageCache`);
+  return local(`Library/PackageCache/${dir}/${file}`);
+};
+const fetched = async n => (await readFile(path.join(here, `${n}.txt`), 'utf8')).replace(/\r\n/g, '\n').trim();
+const block = t => '```text\n' + t + '\n```';
+
+const parts = [
+`# Third-party notices
+
+Repo City includes, or is built from, the third-party works below. Each entry says what it is, where it is in this
+repository, and its license: the full text where the license asks for it to travel with copies, or the link the
+license allows instead. [CREDITS.md](CREDITS.md) has the short list.
+
+## Code in the game
+
+### mapbox/vector-tile-cs (BSD 3-Clause)
+
+Reads the real cities' map tiles. Vendored in \`Assets/RepoCity/ThirdParty/VectorTile\`, from
+https://github.com/mapbox/vector-tile-cs.
+
+${block(await local('Assets/RepoCity/ThirdParty/VectorTile/LICENSE.txt'))}
+
+### Clipper 6.4.0, by Angus Johnson (Boost Software License 1.0)
+
+Polygon clipping, included with vector-tile-cs in \`Assets/RepoCity/ThirdParty/VectorTile/clipper.cs\`.
+
+${block(await fetched('boost'))}
+
+### oberbichler/Cutear (ISC)
+
+A C# port of Mapbox's earcut; triangulates roofs, parks and water. Vendored in \`Assets/RepoCity/ThirdParty/Cutear\`,
+from https://github.com/oberbichler/Cutear.
+
+${block(await local('Assets/RepoCity/ThirdParty/Cutear/LICENSE.txt'))}
+
+### CommanderFoo/Unity-Horizontal-Compass (MIT)
+
+The compass strip at the top of the screen. Vendored in \`Assets/RepoCity/ThirdParty/HorizontalCompass\`, from
+https://github.com/CommanderFoo/Unity-Horizontal-Compass.
+
+${block(await local('Assets/RepoCity/ThirdParty/HorizontalCompass/LICENSE.txt'))}
+
+## Packages
+
+Installed through Unity's Package Manager at the pinned versions in \`Packages/manifest.json\`. Their code is in the
+project and goes into web builds.
+
+### Inspiaaa/UnityHFSM v2.3.0 (MIT)
+
+The run's state machine. https://github.com/Inspiaaa/UnityHFSM
+
+${block(await pkg('com.inspiaaa.unityhfsm', 'LICENSE.md'))}
+
+### PeturDarri/GenericEventBus, commit 8246d96 (MIT)
+
+Game events, such as rewards paid exactly once. https://github.com/PeturDarri/GenericEventBus
+
+${block(await pkg('com.peturdarri.generic-event-bus', 'LICENSE'))}
+
+### annulusgames/LitMotion v2.0.2 (MIT)
+
+UI tweens and text effects. https://github.com/annulusgames/LitMotion (the license is at the repository's root; the
+package itself is its \`src/LitMotion/Assets/LitMotion\` folder).
+
+${block(await fetched('litmotion'))}
+
+### keijiro/KinoGlitchURP 1.0.0 (Unlicense)
+
+Screen glitch effect, package \`jp.keijiro.kino-glitch.universal\` from the npm registry.
+https://github.com/keijiro/KinoGlitchURP
+
+${block(await pkg('jp.keijiro.kino-glitch.universal', 'LICENSE'))}
+
+### keijiro/NoiseShader 3.0.1 (MIT)
+
+Noise functions for the glitch effect, package \`jp.keijiro.noiseshader\` from the npm registry.
+https://github.com/keijiro/NoiseShader
+
+${block(await pkg('jp.keijiro.noiseshader', 'LICENSE'))}
+
+## Fonts
+
+### Repo City Han: Noto Sans SC (SIL Open Font License 1.1)
+
+Chinese, Japanese and Korean text. Noto Sans SC from https://github.com/notofonts/noto-cjk, cut down by
+\`Tools/bake/cjkfont.mjs\` to the characters the game shows and renamed Repo City Han, as the license asks of modified
+versions. In \`Assets/RepoCity/Resources/Fonts\`. The font's copyright notice reads "© 2014-2021 Adobe
+(http://www.adobe.com/)." Noto is a trademark of Google Inc.
+
+${block(await local('Assets/RepoCity/Resources/Fonts/RepoCityHan-OFL.txt'))}
+
+### Roboto (SIL Open Font License 1.1)
+
+The compass strip's font, in \`Assets/RepoCity/ThirdParty/HorizontalCompass/UI/Fonts\`.
+
+${block(await local('Assets/RepoCity/ThirdParty/HorizontalCompass/UI/Fonts/OFL.txt'))}
+
+## Characters
+
+### Mesh2Motion human model and animations (CC0 1.0)
+
+Repo Man's and Contribution Man's body and 12 animations, from https://github.com/Mesh2Motion/mesh2motion-app
+(\`static/assets/human/\`), dedicated to the public domain under CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/). Converted to FBX in \`Assets/RepoCity/Characters\`; the
+originals are in \`Tools/characters/mesh2motion\`. No notice is required; we credit it anyway.
+
+## Data
+
+### EvanLi/Github-Ranking (MIT)
+
+The ranking of top repositories the city is built from: https://github.com/EvanLi/Github-Ranking.
+
+${block(await fetched('github-ranking'))}
+
+### github-linguist/linguist (MIT)
+
+Language colors for the districts: https://github.com/github-linguist/linguist.
+
+${block(await fetched('linguist'))}
+
+### GitHub API
+
+Repository names, stars, descriptions, open issues and commit activity come from the GitHub REST and GraphQL APIs
+(public data) and are baked into \`Assets/RepoCity/Data/city.json\`.
+
+### OpenStreetMap (Open Database License 1.0)
+
+Map data © OpenStreetMap contributors. The real cities' tiles in \`Assets/StreamingAssets/RealCities\` are derived
+from OpenStreetMap and are available under the Open Database License 1.0
+(https://opendatacommons.org/licenses/odbl/1-0/). Copyright and attribution: https://www.openstreetmap.org/copyright.
+The game shows this credit on screen in every real city.
+
+### OpenMapTiles and OpenFreeMap
+
+The tiles follow the OpenMapTiles schema, © OpenMapTiles (code under BSD 3-Clause, design under CC BY 4.0:
+https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md). They were downloaded once from OpenFreeMap
+(https://openfreemap.org; code at https://github.com/hyperknot/openfreemap, MIT).
+
+### dr5hn/countries-states-cities-database (Open Database License 1.0)
+
+Place names and positions, from https://github.com/dr5hn/countries-states-cities-database. The place fields in
+\`Assets/RepoCity/Data/city.json\` (\`place\`, \`cc\`, \`lat\`, \`lon\`, \`spread\`) are derived from it and are available under
+the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/). Its sources are listed in that
+repository's \`.github/licenses/SOURCES.txt\`.
+
+### Natural Earth (public domain)
+
+The world outline in \`Assets/RepoCity/Data/world.json\`: Natural Earth 1:110m coastlines and borders,
+https://github.com/nvkelso/natural-earth-vector. Natural Earth data is in the public domain.
+
+## Engine
+
+Unity 6000.6.8f1 and its packages (Universal Render Pipeline, Input System, uGUI and others listed in
+\`Packages/manifest.json\`) are used under the Unity Terms of Service and the Unity Companion License
+(https://unity.com/legal/licenses/unity-companion-license).
+
+Unity compiles the web runtime with Emscripten (MIT and University of Illinois/NCSA licenses), which puts parts of
+Emscripten's runtime libraries into every web build. Their license and notices ship with each web build in
+\`licenses/emscripten/\`, copied from the Unity editor's \`PlaybackEngines/WebGLSupport/BuildTools/Emscripten\`.
+
+## In the web build
+
+Every web build (Repo City > Build for the Web) carries this file as \`THIRD_PARTY_NOTICES.txt\`, the credits as
+\`CREDITS.txt\` and Emscripten's notices in \`licenses/emscripten/\`, next to \`index.html\`, because the BSD, MIT, ISC and
+OFL licenses above ask for their notices to travel with compiled copies too. The game's Credits screen names them.
+`];
+
+await writeFile(path.join(root, 'THIRD_PARTY_NOTICES.md'), parts.join('\n'));
+console.log('wrote THIRD_PARTY_NOTICES.md');
