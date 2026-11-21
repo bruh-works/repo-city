@@ -432,3 +432,13 @@ https://github.com/nvkelso/natural-earth-vector. Natural Earth data is in the pu
 Unity 6000.6.8f1 and its packages (Universal Render Pipeline, Input System, uGUI and others listed in
 `Packages/manifest.json`) are used under the Unity Terms of Service and the Unity Companion License
 (https://unity.com/legal/licenses/unity-companion-license).
+
+Unity compiles the web runtime with Emscripten (MIT and University of Illinois/NCSA licenses), which puts parts of
+Emscripten's runtime libraries into every web build. Their license and notices ship with each web build in
+`licenses/emscripten/`, copied from the Unity editor's `PlaybackEngines/WebGLSupport/BuildTools/Emscripten`.
+
+## In the web build
+
+Every web build (Repo City > Build for the Web) carries this file as `THIRD_PARTY_NOTICES.txt`, the credits as
+`CREDITS.txt` and Emscripten's notices in `licenses/emscripten/`, next to `index.html`, because the BSD, MIT, ISC and
+OFL licenses above ask for their notices to travel with compiled copies too. The game's Credits screen names them.

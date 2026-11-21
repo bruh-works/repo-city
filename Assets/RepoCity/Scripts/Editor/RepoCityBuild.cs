@@ -46,11 +46,31 @@ namespace RepoCity.EditorTools
             long bytes = 0;
             if (Directory.Exists(WebGLDir))
                 foreach (var f in Directory.GetFiles(WebGLDir, "*", SearchOption.AllDirectories)) bytes += new FileInfo(f).Length;
+            if (s.result == BuildResult.Succeeded) CopyNotices(WebGLDir);
             Debug.Log($"Repo City: web build {s.result} in {s.totalTime.TotalMinutes:0.0} min, {bytes / 1048576f:0.0} MB in {WebGLDir} " +
                       $"({s.totalErrors} errors, {s.totalWarnings} warnings)");
 
             if (previousTarget != BuildTarget.WebGL)
                 EditorUserBuildSettings.SwitchActiveBuildTarget(previousGroup, previousTarget);
+        }
+
+        /// <summary>
+        /// The license texts travel with every web build, next to index.html: BSD, MIT, ISC and OFL ask for their
+        /// notices in compiled copies too. Also Emscripten's notices, since Unity compiles the web runtime with it.
+        /// </summary>
+        public static void CopyNotices(string dir)
+        {
+            foreach (var (from, to) in new[] { ("CREDITS.md", "CREDITS.txt"), ("THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.txt") })
+                if (File.Exists(from)) File.Copy(from, Path.Combine(dir, to), true);
+                else Debug.LogWarning($"Repo City: {from} is missing, so the web build ships without it");
+            var emscripten = Path.Combine(EditorApplication.applicationContentsPath, "PlaybackEngines/WebGLSupport/BuildTools/Emscripten");
+            var target = Path.Combine(dir, "licenses", "emscripten");
+            Directory.CreateDirectory(target);
+            if (File.Exists(Path.Combine(emscripten, "LICENSE.txt"))) File.Copy(Path.Combine(emscripten, "LICENSE.txt"), Path.Combine(target, "LICENSE.txt"), true);
+            var licenses = Path.Combine(emscripten, "licenses");
+            if (Directory.Exists(licenses))
+                foreach (var f in Directory.GetFiles(licenses)) File.Copy(f, Path.Combine(target, Path.GetFileName(f)), true);
+            else Debug.LogWarning($"Repo City: no Emscripten licenses at {licenses}");
         }
 
         static void IncludeQualityLevelOn(string levelName, string platform)
