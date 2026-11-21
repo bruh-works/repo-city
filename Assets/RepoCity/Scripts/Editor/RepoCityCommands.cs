@@ -58,6 +58,8 @@ namespace RepoCity.EditorTools
                     switch (cmd)
                     {
                         case "refresh": AssetDatabase.Refresh(); break;
+                        case "resolve": UnityEditor.PackageManager.Client.Resolve(); break; // re-read Packages/manifest.json
+                        case "packages": Packages(); break;               // packages.txt: every package Unity resolved
                         case "ping": break;
                         case "play":
                         {
@@ -92,6 +94,15 @@ namespace RepoCity.EditorTools
                 }
             }
             File.WriteAllText(Path.Combine(Dir, "result.txt"), $"{DateTime.Now:HH:mm:ss} domain={Domain}\n{log}");
+        }
+
+        // Every package Unity has resolved, with its version and where it came from (registry, git or built in).
+        static void Packages()
+        {
+            var sb = new StringBuilder();
+            foreach (var p in UnityEditor.PackageManager.PackageInfo.GetAllRegisteredPackages())
+                sb.AppendLine($"{p.name}\t{p.version}\t{p.source}\t{p.packageId}");
+            File.WriteAllText(Path.Combine(Dir, "packages.txt"), sb.ToString());
         }
 
         // The repos that have a baked real city, nearest first, as seen from where Repo Man starts a new game
