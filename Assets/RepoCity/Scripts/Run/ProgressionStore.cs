@@ -1,0 +1,129 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using WallstopStudios.UnityHelpers.Core.Helper;
+
+namespace RepoCity.Run
+{
+    /// <summary>
+    /// Everything Repo City remembers between sessions: banked items and score, how many runs extracted (the drill
+    /// lasts until the first), the run history, and the ledger that settles each run exactly once. Unbanked memory is
+    /// never saved, so a closed tab is a lost run.
+    /// </summary>
+    [Serializable]
+    public class SaveData
+    {
+        public int version = 1;
+        public int nextRunId = 1;
+        /// <summary>Written when a run deploys and cleared when it settles: if it's still set at boot, the page closed mid-run.</summary>
+        public int activeRunId;
+        public int extractions;
+        public int score;
+        /// <summary>Banked items per kind, in ItemKind order.</summary>
+        public int[] banked = new int[Items.Kinds];
+        /// <summary>Runs already banked or failed. A run settles once.</summary>
+        public List<int> settledRunIds = new List<int>();
+        /// <summary>The latest runs, newest last.</summary>
+        public List<RunRecord> history = new List<RunRecord>();
+    }
+
+    [Serializable]
+    public class RunRecord
+    {
+        public int runId;
+        public string city;
+        /// <summary>RunEnd as text (JsonUtility would write the enum as a number).</summary>
+        public string end;
+        public float seconds;
+        public float length;
+        public int integrity;
+        public int score;
+        /// <summary>The fictional commit message, for extracted runs.</summary>
+        public string message;
+        public string hash;
+        public string when;
+        public List<string> items = new List<string>();
+        public List<string> repairs = new List<string>();
+    }
+
+    /// <summary>
+    /// The save, as JSON (JsonUtility) in one key. On the web it lives in localStorage through BrowserStorage
+    /// (Ambiguous-Interactive/unity-helpers, MIT), scoped to "repo-city", so it survives page reloads and new itch.io
+    /// uploads; elsewhere BrowserStorage uses PlayerPrefs. The DTO and the settled-run ledger follow the save pattern of
+    /// UnityTechnologies/open-project-1 (a [Serializable] Save written with JsonUtility, plus a list of finished ids).
+    /// </summary>
+    public sealed class ProgressionStore
+    {
+        public const string DefaultScope = "repo-city";
+        const string Key = "save.v1";
+        const int HistoryLimit = 20, LedgerLimit = 64;
+
+        readonly BrowserStorage storage;
+
+        public string Scope { get; }
+        public SaveData Data { get; private set; } = new SaveData();
+        /// <summary>False when the last write was refused (storage full or blocked); the game goes on unsaved.</summary>
+        public bool LastWriteOk { get; private set; } = true;
+        /// <summary>What happened when loading: "", or why it started fresh.</summary>
+        public string LoadNote { get; private set; } = "";
+
+        public ProgressionStore(string scope = DefaultScope)
+        {
+            Scope = scope;
+            storage = new BrowserStorage(scope);
+        }
+
+        public void Load()
+        {
+            LoadNote = "";
+            if (!storage.TryGetString(Key, out string json))
+            {
+                Data = new SaveData();
+                return;
+            }
+            try
+            {
+                Data = JsonUtility.FromJson<SaveData>(json);
+                if (Data == null || Data.version < 1) throw new FormatException("not a save");
+            }
+            catch (Exception e)
+            {
+                // Keep the unreadable save next to the new one, rather than losing it.
+                storage.TrySetString(Key + ".bad", json);
+                Data = new SaveData();
+                LoadNote = $"the save couldn't be read ({e.GetType().Name}); kept it as {Key}.bad and started fresh";
+            }
+            if (Data.banked == null || Data.banked.Length != Items.Kinds)
+            {
+                var banked = new int[Items.Kinds];
+                if (Data.banked != null) Array.Copy(Data.banked, banked, Mathf.Min(Data.banked.Length, Items.Kinds));
+                Data.banked = banked;
+            }
+            Data.settledRunIds ??= new List<int>();
+            Data.history ??= new List<RunRecord>();
+            if (Data.nextRunId < 1) Data.nextRunId = 1;
+        }
+
+        public bool Save()
+        {
+            while (Data.history.Count > HistoryLimit) Data.history.RemoveAt(0);
+            while (Data.settledRunIds.Count > LedgerLimit) Data.settledRunIds.RemoveAt(0);
+            LastWriteOk = storage.TrySetString(Key, JsonUtility.ToJson(Data));
+            return LastWriteOk;
+        }
+
+        public bool Settled(int runId) => Data.settledRunIds.Contains(runId);
+
+        /// <summary>For tests: delete this scope's save and start fresh.</summary>
+        public void Wipe()
+        {
+            storage.TryDeleteKey(Key);
+            storage.TryDeleteKey(Key + ".bad");
+            Data = new SaveData();
+            LoadNote = "";
+        }
+
+        /// <summary>For tests: store raw text as the save (to check that a broken save falls back).</summary>
+        public bool WriteRaw(string text) => storage.TrySetString(Key, text);
+    }
+}

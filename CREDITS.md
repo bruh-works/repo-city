@@ -14,6 +14,7 @@ something that does. The full license texts are in [THIRD_PARTY_NOTICES.md](THIR
 | Reads the real cities' map tiles | [mapbox/vector-tile-cs](https://github.com/mapbox/vector-tile-cs), with Clipper 6.4.0 by Angus Johnson | BSD 3-Clause; Clipper: Boost Software License 1.0 |
 | Triangulates roofs, parks and water | [oberbichler/Cutear](https://github.com/oberbichler/Cutear), a C# port of Mapbox's earcut | ISC |
 | The compass strip | [CommanderFoo/Unity-Horizontal-Compass](https://github.com/CommanderFoo/Unity-Horizontal-Compass) | MIT |
+| Saves banked progress in the browser | `BrowserStorage` from [Ambiguous-Interactive/unity-helpers](https://github.com/Ambiguous-Interactive/unity-helpers) | MIT |
 
 ## Packages
 
@@ -26,6 +27,16 @@ Installed through Unity's Package Manager at pinned versions.
 | UI tweens and text effects | [annulusgames/LitMotion](https://github.com/annulusgames/LitMotion) v2.0.2 | MIT |
 | Screen glitch effect (analog and digital) | [keijiro/KinoGlitchURP](https://github.com/keijiro/KinoGlitchURP) 1.0.0 | Unlicense |
 | Noise for the glitch effect | [keijiro/NoiseShader](https://github.com/keijiro/NoiseShader) 3.0.1 | MIT |
+
+## Patterns we followed
+
+No code copied; our code follows these designs and says so where it does.
+
+| What | From | License |
+| --- | --- | --- |
+| Uncommitted Memory's weight rule (an item fits only if it stays under the cap) | [RaulMrSouza/Unity-Crafting-System](https://github.com/RaulMrSouza/Unity-Crafting-System) `Inventory.TryAdd` | MIT |
+| The inventory as a model that raises a change event | [SunnyValleyStudio/Unity-Inventory-system-using-SO-and-MVC](https://github.com/SunnyValleyStudio/Unity-Inventory-system-using-SO-and-MVC) `InventorySO` | MIT |
+| The save as a JsonUtility object, with a ledger of finished ids so a run settles once | [UnityTechnologies/open-project-1](https://github.com/UnityTechnologies/open-project-1) `SaveSystem` | Apache-2.0 |
 
 ## Fonts
 

@@ -125,6 +125,47 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+### BrowserStorage, from Ambiguous-Interactive/unity-helpers (MIT)
+
+Saves banked progress in the browser's localStorage. Two files copied unchanged into
+`Assets/RepoCity/ThirdParty/BrowserStorage`, from https://github.com/Ambiguous-Interactive/unity-helpers at commit
+997e12549f255d6829a043c7faa287c00c5fdfe3.
+
+```text
+MIT License
+
+Copyright (c) 2023-2026 wallstop
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Patterns we followed
+
+No code was copied from these; Repo City's own code follows their designs and names them where it does.
+
+- Uncommitted Memory's weight rule: RaulMrSouza/Unity-Crafting-System, `Inventory.TryAdd` (MIT),
+  https://github.com/RaulMrSouza/Unity-Crafting-System
+- The inventory as a model with a change event: SunnyValleyStudio/Unity-Inventory-system-using-SO-and-MVC, `InventorySO`
+  (MIT), https://github.com/SunnyValleyStudio/Unity-Inventory-system-using-SO-and-MVC
+- The save as a JsonUtility object with a ledger of finished ids: UnityTechnologies/open-project-1, `SaveSystem`
+  (Apache-2.0), https://github.com/UnityTechnologies/open-project-1
+
 ## Packages
 
 Installed through Unity's Package Manager at the pinned versions in `Packages/manifest.json`. Their code is in the

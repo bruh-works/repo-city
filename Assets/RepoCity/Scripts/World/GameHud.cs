@@ -16,6 +16,20 @@ namespace RepoCity
         }
         public string RunText => run.text;
 
+        Image screenBack;
+        Text screen;
+
+        /// <summary>A panel in the middle of the screen (the commit log, a full-memory choice). Empty text hides it.</summary>
+        public void SetScreen(string text)
+        {
+            if (screen.text != text) GameFonts.Set(screen, text ?? "");
+            bool on = !string.IsNullOrEmpty(text);
+            screen.enabled = on;
+            screenBack.enabled = on;
+            if (on) toast.text = ""; // nothing shows through the panel
+        }
+        public string ScreenText => screen.text;
+
         /// <summary>Small text at the bottom right: the map credit while Repo Man is in a real city.</summary>
         public void SetFootnote(string text) => GameFonts.Set(footnote, text);
 
@@ -53,6 +67,20 @@ namespace RepoCity
             hud.location = MakeText(go.transform, font, 32, TextAnchor.LowerRight, new Vector2(1f, 0f), new Vector2(-30, 54), new Color(0.75f, 1f, 0.8f));
             hud.run = MakeText(go.transform, font, 28, TextAnchor.UpperLeft, new Vector2(0f, 1f), new Vector2(30, -24), new Color(0.62f, 1f, 0.7f));
             hud.run.verticalOverflow = VerticalWrapMode.Overflow;
+
+            var backGo = new GameObject("Screen panel");
+            backGo.transform.SetParent(go.transform, false);
+            hud.screenBack = backGo.AddComponent<Image>();
+            hud.screenBack.color = new Color(0.01f, 0.03f, 0.02f, 0.94f);
+            hud.screenBack.raycastTarget = false;
+            var brt = hud.screenBack.rectTransform;
+            brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(0.5f, 0.5f);
+            brt.sizeDelta = new Vector2(1240, 700);
+            hud.screen = MakeText(go.transform, font, 28, TextAnchor.UpperLeft, new Vector2(0.5f, 0.5f), Vector2.zero, new Color(0.7f, 1f, 0.76f));
+            hud.screen.rectTransform.sizeDelta = new Vector2(1160, 640);
+            hud.screen.horizontalOverflow = HorizontalWrapMode.Wrap;
+            hud.screen.verticalOverflow = VerticalWrapMode.Overflow;
+            hud.screenBack.enabled = hud.screen.enabled = false;
             hud.menu.horizontalOverflow = HorizontalWrapMode.Overflow;
             hud.menu.verticalOverflow = VerticalWrapMode.Overflow;
 

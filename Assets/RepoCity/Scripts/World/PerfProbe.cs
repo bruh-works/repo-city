@@ -73,6 +73,7 @@ namespace RepoCity
         {
             benchRunning = true;
             var runs = game.Runs;
+            runs.UseSaveScope(WebTestSave, fresh: true); // never the player's own save
             var s = runs.Session;
             var real = game.Real;
             for (float w = 0f; real.Index == null && w < 20f; w += 0.25f) yield return new WaitForSecondsRealtime(0.25f);
@@ -93,7 +94,8 @@ namespace RepoCity
             RunLog("DEPLOYED", $"{{\"run\":{s.RunId},\"state\":\"{s.State}\",\"length\":{F(s.Length)},\"clockMoved\":{(s.Remaining < r0 ? "true" : "false")},\"panel\":\"{Esc(game.RunHudText.Replace("\n", " / "))}\"}}");
             s.Bus.Raise(new RepoCity.Run.BugFixed { runId = s.RunId, repoId = "web-test", issue = "#0 web test" });
             yield return null;
-            RunLog("OPENED", $"{{\"open\":{(s.ExtractionOpen ? "true" : "false")},\"marker\":{(runs.MarkerShown ? "true" : "false")},\"waypoint\":\"{Esc(game.ActiveWaypoint?.label)}\"}}");
+            RunLog("OPENED", $"{{\"open\":{(s.ExtractionOpen ? "true" : "false")},\"marker\":{(runs.MarkerShown ? "true" : "false")},\"waypoint\":\"{Esc(game.ActiveWaypoint?.label)}\"," +
+                             $"\"memory\":\"{s.Memory.Used}/{s.Memory.Capacity}\"}}");
             game.Player.Teleport(runs.ExtractionPoint + Vector3.up * 0.1f, Quaternion.identity);
             yield return new WaitForSecondsRealtime(0.5f);
             string prompt = runs.Prompt;
@@ -103,21 +105,33 @@ namespace RepoCity
             while (s.State != RepoCity.Run.RunState.Success && s.State != RepoCity.Run.RunState.Hub && Time.realtimeSinceStartup - t0 < 15f) yield return null;
             Time.timeScale = 1f;
             runs.TestHold = false;
-            while ((s.State != RepoCity.Run.RunState.Hub || game.Busy) && Time.realtimeSinceStartup - t0 < 30f) yield return null;
-            RunLog("EXTRACTED", $"{{\"prompt\":\"{Esc(prompt)}\",\"end\":\"{s.End}\",\"inRealCity\":{(game.InRealCity ? "true" : "false")},\"report\":\"{Esc(runs.LastReport.Split('\n')[0])}\"}}");
+            while ((s.State != RepoCity.Run.RunState.Hub || game.Busy || !runs.ScreenOpen) && Time.realtimeSinceStartup - t0 < 30f) yield return null;
+            // The save, read back fresh from the browser's localStorage.
+            var reread = new RepoCity.Run.ProgressionStore(WebTestSave);
+            reread.Load();
+            RunLog("EXTRACTED", $"{{\"prompt\":\"{Esc(prompt)}\",\"end\":\"{s.End}\",\"inRealCity\":{(game.InRealCity ? "true" : "false")},\"report\":\"{Esc(runs.LastReport.Split('\n')[0])}\"," +
+                                $"\"commitScreen\":{(runs.ScreenText.Contains("+ Commit Fragment") ? "true" : "false")},\"banked\":{runs.Store.Data.banked[0]}," +
+                                $"\"savedBanked\":{reread.Data.banked[0]},\"savedExtractions\":{reread.Data.extractions},\"saveWritten\":{(runs.Store.LastWriteOk ? "true" : "false")}}}");
+            yield return new WaitForSecondsRealtime(0.8f);
+            runs.DismissScreen();
+            yield return new WaitForSecondsRealtime(0.5f);
 
             // 2. The next run: the full 12 minutes, and this one runs out of time.
             yield return game.ShiftFromRepo(toronto, repo);
             RunLog("DEPLOYED", $"{{\"run\":{s.RunId},\"state\":\"{s.State}\",\"length\":{F(s.Length)}}}");
             s.SetRemaining(1.5f);
             t0 = Time.realtimeSinceStartup;
-            while ((s.State != RepoCity.Run.RunState.Hub || game.Busy) && Time.realtimeSinceStartup - t0 < 20f) yield return null;
-            RunLog("FAILED", $"{{\"end\":\"{s.End}\",\"inRealCity\":{(game.InRealCity ? "true" : "false")},\"report\":\"{Esc(runs.LastReport.Split('\n')[0])}\"}}");
+            while ((s.State != RepoCity.Run.RunState.Hub || game.Busy || !runs.ScreenOpen) && Time.realtimeSinceStartup - t0 < 20f) yield return null;
+            RunLog("FAILED", $"{{\"end\":\"{s.End}\",\"inRealCity\":{(game.InRealCity ? "true" : "false")},\"report\":\"{Esc(runs.LastReport.Split('\n')[0])}\"," +
+                             $"\"lossScreen\":{(runs.ScreenText.Contains("out of time") ? "true" : "false")},\"bankedStill\":{runs.Store.Data.banked[0]}}}");
+            yield return new WaitForSecondsRealtime(0.8f);
+            runs.DismissScreen();
             RunLog("DONE", "{}");
             benchRunning = false;
         }
 
         static void RunLog(string kind, string json) => Debug.Log($"REPO_CITY_RUN {kind} {json}");
+        const string WebTestSave = "repo-city-webtest";
 
         // Each effect in turn for a few seconds (&hold=N to change it), with a frame rate for each:
         // none, KinoGlitch analog, KinoGlitch digital, URP's built-in effects (Resources/GlitchFallbackProfile), none again.

@@ -60,6 +60,25 @@ https://github.com/CommanderFoo/Unity-Horizontal-Compass.
 
 ${block(await local('Assets/RepoCity/ThirdParty/HorizontalCompass/LICENSE.txt'))}
 
+### BrowserStorage, from Ambiguous-Interactive/unity-helpers (MIT)
+
+Saves banked progress in the browser's localStorage. Two files copied unchanged into
+\`Assets/RepoCity/ThirdParty/BrowserStorage\`, from https://github.com/Ambiguous-Interactive/unity-helpers at commit
+997e12549f255d6829a043c7faa287c00c5fdfe3.
+
+${block(await local('Assets/RepoCity/ThirdParty/BrowserStorage/LICENSE.txt'))}
+
+## Patterns we followed
+
+No code was copied from these; Repo City's own code follows their designs and names them where it does.
+
+- Uncommitted Memory's weight rule: RaulMrSouza/Unity-Crafting-System, \`Inventory.TryAdd\` (MIT),
+  https://github.com/RaulMrSouza/Unity-Crafting-System
+- The inventory as a model with a change event: SunnyValleyStudio/Unity-Inventory-system-using-SO-and-MVC, \`InventorySO\`
+  (MIT), https://github.com/SunnyValleyStudio/Unity-Inventory-system-using-SO-and-MVC
+- The save as a JsonUtility object with a ledger of finished ids: UnityTechnologies/open-project-1, \`SaveSystem\`
+  (Apache-2.0), https://github.com/UnityTechnologies/open-project-1
+
 ## Packages
 
 Installed through Unity's Package Manager at the pinned versions in \`Packages/manifest.json\`. Their code is in the

@@ -23,6 +23,7 @@ namespace RepoCity.EditorTools
     static class RepoCitySmokeTest
     {
         const string Flag = "RepoCity.SmokeTest";
+        const string SmokeSave = "repo-city-smoketest";
         static IEnumerator steps;
         static double wakeAt;
         static StringBuilder report;
@@ -110,6 +111,12 @@ namespace RepoCity.EditorTools
         // Written at the end of the next frame.
         static void GameViewShot(string file) => ScreenCapture.CaptureScreenshot(Path.Combine(RepoCityMenu.ScreenshotDir(), file));
 
+        static bool Carries(MemoryInventory memory, string issue)
+        {
+            foreach (var item in memory.Carried) if (item.issue == issue) return true;
+            return false;
+        }
+
         static string Prompt(PlayerController player) => player.Current?.prompt ?? "(no prompt)";
 
         static Vector3 Origin(Vector3 local) => InteriorBuilder.Origin + local;
@@ -129,6 +136,8 @@ namespace RepoCity.EditorTools
             }
             Check(game != null && player != null, "the game starts and Repo Man spawns");
             if (game == null || player == null) yield break;
+            // Runs save their results; the test uses a save of its own, emptied, so the player's is never touched.
+            game.Runs.UseSaveScope(SmokeSave, fresh: true);
             yield return 1.0f;
 
             // The title screen comes first; New Game (with its fade) starts play.
@@ -624,10 +633,24 @@ namespace RepoCity.EditorTools
                       $"and back from {other.name} to Repo City through one of its towers' tables: its run is abandoned, working tree discarded");
             }
 
-            // The Extraction Protocol (the team's brief): one run that ends in success, one that ends in failure.
+            // The Extraction Protocol (the team's brief): runs, Uncommitted Memory, banking, and the save.
             var runs = game.Runs;
             var session = runs.Session;
+            var store = runs.Store;
             Check(!session.InRun && !session.ClockRunning && runs.Prompt == null && game.RunHudText.Length == 0, "in Repo City there's no run and no clock");
+
+            // Uncommitted Memory on its own: integer units, capped at 10.
+            var mem = new MemoryInventory();
+            bool fiveFit = true;
+            for (int i = 0; i < 5; i++) fiveFit &= mem.TryAdd(Items.ForRepair($"t:a#{i}", "a", $"#{i}"));
+            var archive = new MemoryItem { id = "t:archive", kind = ItemKind.ArchiveData, weight = 1, value = 60, repo = "b" };
+            var core = new MemoryItem { id = "t:core", kind = ItemKind.CoreShard, weight = 4, value = 400, repo = "c" };
+            bool full = mem.Used == 10 && !mem.CanFit(1) && !mem.TryAdd(archive);
+            bool swapFits = mem.TryReplace(0, archive, out var droppedFragment) && droppedFragment.kind == ItemKind.CommitFragment && mem.Used == 9;
+            bool swapRefused = !mem.CanReplace(0, core.weight) && !mem.TryReplace(1, core, out _) && mem.Used == 9;
+            Check(fiveFit && full && swapFits && swapRefused,
+                  "Uncommitted Memory holds 10 units: 5 Commit Fragments fit exactly, nothing more does, a swap that frees enough works, one that doesn't is refused");
+
             var drillCity = game.Real.Index?.cities == null ? null : Array.Find(game.Real.Index.cities, c => c.slug == "toronto");
             int drillRepo = -1;
             if (drillCity != null)
@@ -642,9 +665,10 @@ namespace RepoCity.EditorTools
                 int lastRun = session.RunId; // the city visits above started (and abandoned) runs of their own
                 game.StartCoroutine(game.ShiftFromRepo(drillCity, drillRepo));
                 for (int i = 0; i < 200 && (session.State != RunState.Active || player.Frozen); i++) yield return 0.25f;
-                Check(session.State == RunState.Active && session.City == "Toronto" && session.Drill && session.RunId == lastRun + 1 && session.Integrity == 100,
-                      $"deploying into Toronto starts run #{session.RunId}: the {RunDirector.Clock(session.Length)} drill, Integrity {session.Integrity}; " +
-                      $"the run panel reads \"{game.RunHudText.Replace('\n', ' ')}\"");
+                Check(session.State == RunState.Active && session.City == "Toronto" && session.Drill && session.RunId == lastRun + 1 && session.Integrity == 100 &&
+                      session.Memory.Count == 0 && store.Data.activeRunId == session.RunId,
+                      $"deploying into Toronto starts run #{session.RunId}: the {RunDirector.Clock(session.Length)} drill, Integrity {session.Integrity}, memory empty, " +
+                      $"written ahead to the save; the run panel reads \"{game.RunHudText.Replace('\n', ' ')}\"");
                 float before = session.Remaining;
                 yield return 1.2f;
                 Check(session.Remaining < before - 0.5f, $"its clock counts down: {RunDirector.Clock(before)} to {RunDirector.Clock(session.Remaining)}");
@@ -659,7 +683,7 @@ namespace RepoCity.EditorTools
                 GameViewShot("run-started.png");
                 yield return 0.6f;
 
-                // The first repair: into a Toronto tower with an open bug, fix it, come back out.
+                // The first repair: a Commit Fragment into memory, and the exit opens.
                 var toronto = game.Real;
                 int runBugDoor = toronto.Doors.FindIndex(d => city.Bugs.Remaining(d.repoIndex) > 0);
                 if (runBugDoor < 0) Check(false, "a Toronto repo has an open bug to fix");
@@ -682,8 +706,13 @@ namespace RepoCity.EditorTools
                         for (int i = 0; i < 60 && (!runBug.bug.Fixed || player.Frozen); i++) yield return 0.25f;
                         var away = runs.ExtractionPoint - runDoor.position;
                         away.y = 0f;
-                        Check(session.ExtractionOpen && session.Repairs == 1 && runs.MarkerShown && game.ActiveWaypoint?.label == "Extraction point",
-                              $"fixing a bug in {bugRepo} opens the extraction point: a gold ring and waypoint {away.magnitude:N0} m from its door");
+                        Check(session.ExtractionOpen && session.Repairs == 1 && runs.MarkerShown && game.ActiveWaypoint?.label == "Extraction point" &&
+                              session.Memory.Count == 1 && session.Memory.Used == 2 && session.Memory.Carried[0].kind == ItemKind.CommitFragment,
+                              $"fixing a bug in {bugRepo} puts a Commit Fragment (2 units) in memory ({session.Memory.Used}/{session.Memory.Capacity}) " +
+                              $"and opens the extraction point: a gold ring and waypoint {away.magnitude:N0} m from its door");
+                        var reward = session.Memory.Carried[0];
+                        session.Bus.Raise(new BugFixed { runId = session.RunId, repoId = reward.repo, issue = reward.issue });
+                        Check(session.Memory.Count == 1 && session.Repairs == 1, "the same repair reported twice rewards nothing more (the run's ledger)");
                         player.Teleport(runInside.exit.position + Vector3.up * 0.1f, runInside.spawnRotation);
                         yield return 0.5f;
                         player.Current?.run?.Invoke();
@@ -691,7 +720,7 @@ namespace RepoCity.EditorTools
                     }
                 }
 
-                // The extraction: 20 seconds holding E in the ring (time runs 4x for this part of the test).
+                // The extraction: 20 seconds holding E in the ring (time runs 4x for this part of the test), then the commit.
                 if (runs.MarkerShown)
                 {
                     var ring = runs.ExtractionPoint;
@@ -712,34 +741,85 @@ namespace RepoCity.EditorTools
                     for (int i = 0; i < 120 && session.State != RunState.Success && session.State != RunState.Hub; i++) yield return 0.1f;
                     Time.timeScale = 1f;
                     runs.TestHold = false;
-                    for (int i = 0; i < 60 && (session.State != RunState.Hub || player.Frozen); i++) yield return 0.25f;
+                    for (int i = 0; i < 60 && (session.State != RunState.Hub || !runs.ScreenOpen); i++) yield return 0.25f;
                     var homeOffset = player.transform.position - game.PlazaSpawn;
                     homeOffset.y = 0f;
-                    Check(session.State == RunState.Hub && session.End == RunEnd.Extracted && !game.InRealCity && homeOffset.magnitude < 3f &&
-                          runs.LastReport.StartsWith("EXTRACTED") && runs.LastReport.Contains("fix(toronto)"),
-                          $"after 20 s in the ring the extraction completes: back on Repo City's plaza with the report \"{runs.LastReport.Split('\n')[0]}\"");
-                    GameViewShot("run-extracted.png");
+                    Check(session.State == RunState.Hub && session.End == RunEnd.Extracted && !game.InRealCity && homeOffset.magnitude < 3f && runs.ScreenOpen &&
+                          runs.ScreenText.Contains("fix(toronto): stabilized 1 repository") && runs.ScreenText.Contains("+ Commit Fragment"),
+                          "after 20 s in the ring: back on Repo City's plaza with the fictional commit, \"fix(toronto): stabilized 1 repository\", + Commit Fragment");
+                    GameViewShot("run-commit.png");
                     yield return 0.6f;
+                    var bankedData = store.Data;
+                    Check(bankedData.banked[(int)ItemKind.CommitFragment] == 1 && bankedData.score == 100 && bankedData.extractions == 1 && session.Memory.Count == 0 &&
+                          store.Settled(session.RunId) && bankedData.activeRunId == 0,
+                          $"the haul is banked: {bankedData.banked[0]} Commit Fragment, score {bankedData.score}, {bankedData.extractions} extraction; memory is empty again");
+                    Check(!session.Settle() && store.Data.banked[0] == 1 && store.Data.score == 100, "banking the same run again does nothing");
+                    var reloaded = new ProgressionStore(SmokeSave);
+                    reloaded.Load();
+                    var lastCommit = reloaded.Data.history.Count > 0 ? reloaded.Data.history[reloaded.Data.history.Count - 1] : null;
+                    Check(reloaded.Data.banked[0] == 1 && reloaded.Data.extractions == 1 && lastCommit?.message == "fix(toronto): stabilized 1 repository",
+                          $"the save reloads with the banked haul and commit {lastCommit?.hash} in the run history");
+                    runs.DismissScreen();
+                    for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
+                    Check(!runs.ScreenOpen && !player.Frozen, "E closes the commit screen");
                 }
                 Time.timeScale = 1f;
                 runs.TestHold = false;
 
-                // The next run gets the full 12 minutes. This one runs out of time.
+                // An unreadable save starts fresh, with the broken text kept aside.
+                var broken = new ProgressionStore(SmokeSave + "-broken");
+                broken.WriteRaw("{ this is not a save");
+                broken.Load();
+                Check(broken.Data.extractions == 0 && broken.Data.nextRunId == 1 && broken.LoadNote.Length > 0, $"an unreadable save starts fresh: \"{broken.LoadNote}\"");
+                broken.Wipe();
+
+                // The next run gets the full 12 minutes. Memory fills up, and then the clock runs out.
                 int doneRun = session.RunId;
                 game.StartCoroutine(game.ShiftFromRepo(drillCity, drillRepo));
                 for (int i = 0; i < 200 && (session.State != RunState.Active || player.Frozen); i++) yield return 0.25f;
-                Check(session.State == RunState.Active && session.RunId == doneRun + 1 && session.Length == RunSession.RunSeconds && !session.ExtractionOpen && session.Repairs == 0,
-                      $"after a first extraction the next run (#{session.RunId}) gets the full {RunDirector.Clock(session.Length)}, with a fresh clock and the exit shut again");
+                Check(session.State == RunState.Active && session.RunId == doneRun + 1 && session.Length == RunSession.RunSeconds && !session.ExtractionOpen &&
+                      session.Repairs == 0 && session.Memory.Count == 0,
+                      $"after a first extraction the next run (#{session.RunId}) gets the full {RunDirector.Clock(session.Length)}, with a fresh clock, empty memory and the exit shut again");
                 Check(!session.Deploy("Elsewhere") && session.City == "Toronto" && session.State == RunState.Active, "a second deploy during a run does nothing");
+                for (int i = 1; i <= 6; i++) session.Bus.Raise(new BugFixed { runId = session.RunId, repoId = "smoke/test", issue = $"#{i}" });
+                yield return 0.5f;
+                Check(session.Memory.Used == 10 && session.PendingOffer.HasValue && runs.OfferOpen && runs.ScreenText.StartsWith("MEMORY FULL"),
+                      "five repairs fill memory (10/10); the sixth reward waits on Replace or Leave");
+                GameViewShot("run-memory-full.png");
+                yield return 0.6f;
+                session.ResolveOffer(-1);
+                yield return 0.3f;
+                Check(!session.PendingOffer.HasValue && !runs.OfferOpen && session.Memory.Used == 10 && !Carries(session.Memory, "#6"), "Leave: the sixth stays behind");
+                session.Bus.Raise(new BugFixed { runId = session.RunId, repoId = "smoke/test", issue = "#7" });
+                yield return 0.3f;
+                session.ResolveOffer(0);
+                yield return 0.3f;
+                Check(session.Memory.Used == 10 && Carries(session.Memory, "#7") && !Carries(session.Memory, "#1"), "Replace: the seventh takes the first one's place");
+                int bankedBefore = store.Data.banked[0], scoreBefore = store.Data.score;
                 session.SetRemaining(1.5f);
-                for (int i = 0; i < 80 && (session.State != RunState.Hub || player.Frozen); i++) yield return 0.25f;
+                for (int i = 0; i < 80 && (session.State != RunState.Hub || !runs.ScreenOpen); i++) yield return 0.25f;
                 var back = player.transform.position - game.PlazaSpawn;
                 back.y = 0f;
-                Check(session.State == RunState.Hub && session.End == RunEnd.OutOfTime && !game.InRealCity && back.magnitude < 3f && runs.LastReport.Contains("out of time"),
-                      $"when the clock runs out the run fails: \"{runs.LastReport.Split('\n')[0]}\", and Repo Man is back on the plaza");
-                Check(!session.ClockRunning && game.RunHudText.Length == 0 && !runs.MarkerShown, "in Repo City again, the run's clock and panel are gone");
+                Check(session.State == RunState.Hub && session.End == RunEnd.OutOfTime && !game.InRealCity && back.magnitude < 3f && runs.ScreenOpen &&
+                      runs.ScreenText.Contains("out of time") && runs.ScreenText.Contains("Lost, uncommitted"),
+                      $"when the clock runs out the run fails: back on the plaza, \"{runs.LastReport.Split('\n')[0]}\", and the screen lists what was lost");
+                Check(store.Data.banked[0] == bankedBefore && store.Data.score == scoreBefore && session.Memory.Count == 0 && store.Settled(session.RunId),
+                      "the 5 fragments it carried are discarded; banked progress is unchanged");
                 GameViewShot("run-failed.png");
                 yield return 0.6f;
+                runs.DismissScreen();
+                for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
+                Check(!session.ClockRunning && game.RunHudText.Length == 0 && !runs.MarkerShown && !player.Frozen, "in Repo City again, the run's clock and panel are gone");
+
+                // A run still open in the save (the page closed mid-run) is recorded as lost on the next load, once.
+                int ghost = store.Data.nextRunId++;
+                store.Data.activeRunId = ghost;
+                store.Save();
+                runs.UseSaveScope(SmokeSave);
+                var history = runs.Store.Data.history;
+                var lost = history.Count > 0 ? history[history.Count - 1] : null;
+                Check(runs.Store.Data.activeRunId == 0 && runs.Store.Settled(ghost) && lost?.runId == ghost && lost?.end == "Abandoned",
+                      "a run the save still has open (the page closed mid-run) counts as lost when the save next loads");
             }
 
             // Pause (Esc / Start) and back.

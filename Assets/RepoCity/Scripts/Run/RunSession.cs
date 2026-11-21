@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using GenericEventBus;
 using UnityEngine;
 using UnityHFSM;
@@ -20,6 +21,9 @@ namespace RepoCity.Run
     public struct RunStarted : IRunEvent { public int runId; public string city; public float length; }
     public struct ExtractionOpened : IRunEvent { public int runId; public bool becauseNothingToRepair; }
     public struct StageChanged : IRunEvent { public int runId; public int stage; }
+    public struct ItemTaken : IRunEvent { public int runId; public MemoryItem item; public bool replaced; public MemoryItem dropped; }
+    public struct RewardOffered : IRunEvent { public int runId; public MemoryItem item; }
+    public struct RewardLeft : IRunEvent { public int runId; public MemoryItem item; }
     public struct RunEnded : IRunEvent { public int runId; public RunEnd end; }
 
     /// <summary>
@@ -30,6 +34,10 @@ namespace RepoCity.Run
     /// The state machine is Inspiaaa/UnityHFSM (MIT). Its trigger transitions only fire from their own "from" state,
     /// so a repeated trigger (a second E press, a second deploy) does nothing. The clock is the sum of scaled
     /// Time.deltaTime while ACTIVE or EXTRACTING: the pause menu (timeScale 0) freezes it, and the hub has no clock.
+    ///
+    /// Each repair raises BugFixed on the bus. A ledger keyed "run:repo#issue" rewards it once: a Commit Fragment into
+    /// Uncommitted Memory (or, when memory is full, an offer to replace something or leave it). Success banks memory
+    /// into the save; failure discards it. Either way the run settles exactly once, recorded in the save's ledger.
     /// </summary>
     public sealed class RunSession : IDisposable
     {
@@ -45,13 +53,19 @@ namespace RepoCity.Run
         static readonly float[] StageStarts = { 0f, 7f / 18f, 12f / 18f, 16f / 18f };
 
         readonly StateMachine<RunState, RunTrigger> fsm = new StateMachine<RunState, RunTrigger>();
+        readonly HashSet<string> rewardKeys = new HashSet<string>();
+        readonly List<string> repairs = new List<string>();
 
         /// <summary>The run's events. Raise BugFixed here when a repair lands.</summary>
         public readonly GenericEventBus<IRunEvent> Bus = new GenericEventBus<IRunEvent>();
 
+        /// <summary>Uncommitted Memory: what Repo Man carries on this run.</summary>
+        public readonly MemoryInventory Memory = new MemoryInventory();
+
         /// <summary>Called whenever the state changes (after the change).</summary>
         public event Action<RunState> Changed;
 
+        public ProgressionStore Store { get; private set; }
         public int RunId { get; private set; }
         public string City { get; private set; } = "";
         public float Length { get; private set; }
@@ -62,10 +76,14 @@ namespace RepoCity.Run
         public float Hold { get; private set; }
         public int Stage { get; private set; }
         public RunEnd End { get; private set; }
-        public int Repairs { get; private set; }
-        public string LastRepair { get; private set; } = "";
-        /// <summary>Successful extractions so far; until the first one, every run is the 6-minute drill.</summary>
-        public int Extractions { get; private set; }
+        public int Repairs => repairs.Count;
+        public IReadOnlyList<string> RepairLog => repairs;
+        /// <summary>A reward that didn't fit, waiting for Replace or Leave.</summary>
+        public MemoryItem? PendingOffer { get; private set; }
+        /// <summary>How the last run settled (its history record), for the commit or failure screen.</summary>
+        public RunRecord LastRecord { get; private set; }
+        /// <summary>Successful extractions so far (saved); until the first one, every run is the 6-minute drill.</summary>
+        public int Extractions => Store.Data.extractions;
         public bool Drill => Length <= DrillSeconds;
 
         public RunState State => fsm.ActiveStateName;
@@ -73,17 +91,17 @@ namespace RepoCity.Run
         /// <summary>From the deploy until Repo Man is back in the hub.</summary>
         public bool InRun => State != RunState.Hub;
 
-        public RunSession()
+        public RunSession(ProgressionStore store)
         {
             fsm.AddState(RunState.Hub);
             fsm.AddState(RunState.Deploying);
             fsm.AddState(RunState.Active, onLogic: _ => Tick(false));
             fsm.AddState(RunState.Extracting, onEnter: _ => Hold = 0f, onLogic: _ => Tick(true), onExit: _ => Hold = 0f);
-            fsm.AddState(RunState.Success, onEnter: _ => { End = RunEnd.Extracted; Extractions++; Ended(); });
+            fsm.AddState(RunState.Success, onEnter: _ => { End = RunEnd.Extracted; Settle(); });
             fsm.AddState(RunState.Failed, onEnter: _ =>
             {
-                End = Remaining <= 0f ? RunEnd.OutOfTime : Integrity <= 0 ? RunEnd.IntegrityLost : RunEnd.Abandoned;
-                Ended();
+                if (End == RunEnd.None) End = Remaining <= 0f ? RunEnd.OutOfTime : Integrity <= 0 ? RunEnd.IntegrityLost : RunEnd.Abandoned;
+                Settle();
             });
             fsm.SetStartState(RunState.Hub);
 
@@ -104,28 +122,50 @@ namespace RepoCity.Run
             fsm.StateChanged += s => Changed?.Invoke(s.name);
             fsm.Init();
             Bus.SubscribeTo<BugFixed>(OnBugFixed);
+            UseStore(store);
         }
 
         void Trig(RunTrigger trigger, RunState from, RunState to) => fsm.AddTriggerTransition(trigger, new Transition<RunState>(from, to));
 
+        /// <summary>
+        /// Switches to another save (the smoke test uses its own, so it never touches the player's). A run that was
+        /// deployed but never settled (the page closed mid-run) is recorded as abandoned, once.
+        /// </summary>
+        public void UseStore(ProgressionStore store)
+        {
+            Store = store;
+            var d = store.Data;
+            if (d.activeRunId != 0 && !store.Settled(d.activeRunId))
+            {
+                d.history.Add(new RunRecord { runId = d.activeRunId, city = "", end = RunEnd.Abandoned.ToString(), when = Now(), message = "the page closed mid-run" });
+                d.settledRunIds.Add(d.activeRunId);
+            }
+            if (d.activeRunId != 0) { d.activeRunId = 0; store.Save(); }
+        }
+
         /// <summary>Once a frame.</summary>
         public void Update() => fsm.OnLogic();
 
-        /// <summary>The shift into a real city begins: a new run, with a fresh clock and Integrity. Hub only.</summary>
+        /// <summary>The shift into a real city begins: a new run, with a fresh clock, Integrity and memory. Hub only.</summary>
         public bool Deploy(string city)
         {
             if (State != RunState.Hub) return false;
-            RunId++;
+            var d = Store.Data;
+            RunId = d.nextRunId++;
+            d.activeRunId = RunId; // write-ahead: if the page closes now, the next boot records this run as lost
+            Store.Save();
             City = city;
-            Length = Extractions == 0 ? DrillSeconds : RunSeconds;
+            Length = d.extractions == 0 ? DrillSeconds : RunSeconds;
             Remaining = Length;
             Integrity = FullIntegrity;
             ExtractionOpen = false;
             Hold = 0f;
             Stage = 0;
             End = RunEnd.None;
-            Repairs = 0;
-            LastRepair = "";
+            repairs.Clear();
+            rewardKeys.Clear();
+            Memory.Clear();
+            PendingOffer = null;
             fsm.Trigger(RunTrigger.Deploy);
             return State == RunState.Deploying;
         }
@@ -140,7 +180,13 @@ namespace RepoCity.Run
         }
 
         /// <summary>The city didn't load: back to the hub as if nothing happened.</summary>
-        public void Cancel() => fsm.Trigger(RunTrigger.Cancel);
+        public void Cancel()
+        {
+            if (State != RunState.Deploying) return;
+            Store.Data.activeRunId = 0;
+            Store.Save();
+            fsm.Trigger(RunTrigger.Cancel);
+        }
 
         public void ExtractStart() => fsm.Trigger(RunTrigger.ExtractStart);
         public void ExtractCancel() => fsm.Trigger(RunTrigger.ExtractCancel);
@@ -151,13 +197,19 @@ namespace RepoCity.Run
         /// <summary>Repo Man is back in Repo City after a success or a failure.</summary>
         public void Returned() => fsm.Trigger(RunTrigger.Returned);
 
-        /// <summary>Back to Title: whatever was going on, there's no run any more (and it doesn't count).</summary>
+        /// <summary>Back to Title: a run in progress is abandoned (settled once), and there's no run any more.</summary>
         public void Reset()
         {
+            if (ClockRunning || State == RunState.Deploying)
+            {
+                End = RunEnd.Abandoned;
+                Settle();
+            }
             if (State != RunState.Hub) fsm.RequestStateChange(RunState.Hub, forceInstantly: true);
             Hold = 0f;
-            End = RunEnd.None;
             ExtractionOpen = false;
+            PendingOffer = null;
+            Memory.Clear();
         }
 
         /// <summary>For tests: set the clock (it still only runs while ACTIVE or EXTRACTING).</summary>
@@ -177,14 +229,42 @@ namespace RepoCity.Run
             }
         }
 
-        // The first valid repair of a run opens the standard extraction point (the brief's early-exit rule). Events
-        // from another run, or from the hub, are ignored.
+        // ---------- repairs and rewards ----------
+
+        // A repair in this run: rewarded once (the ledger), then the first one opens the extraction point (the brief's
+        // early-exit rule). Events from another run, or from the hub, are ignored.
         void OnBugFixed(ref BugFixed e)
         {
             if (!ClockRunning || e.runId != RunId) return;
-            Repairs++;
-            LastRepair = e.repoId;
+            string key = $"{RunId}:{e.repoId}#{e.issue}";
+            if (!rewardKeys.Add(key)) return;
+            repairs.Add($"{e.repoId}   {e.issue}");
+            Offer(Items.ForRepair(key, e.repoId, e.issue));
             Open(false);
+        }
+
+        void Offer(MemoryItem item)
+        {
+            if (Memory.TryAdd(item)) { Bus.Raise(new ItemTaken { runId = RunId, item = item }); return; }
+            // Full: it waits for Replace or Leave. A newer offer supersedes an older one, which is left.
+            if (PendingOffer.HasValue) Bus.Raise(new RewardLeft { runId = RunId, item = PendingOffer.Value });
+            PendingOffer = item;
+            Bus.Raise(new RewardOffered { runId = RunId, item = item });
+        }
+
+        /// <summary>Settles the pending offer: replace the carried item at index with it, or leave it (index &lt; 0).</summary>
+        public bool ResolveOffer(int replaceIndex)
+        {
+            if (!PendingOffer.HasValue) return false;
+            var item = PendingOffer.Value;
+            PendingOffer = null;
+            if (replaceIndex >= 0 && Memory.TryReplace(replaceIndex, item, out var dropped))
+            {
+                Bus.Raise(new ItemTaken { runId = RunId, item = item, replaced = true, dropped = dropped });
+                return true;
+            }
+            Bus.Raise(new RewardLeft { runId = RunId, item = item });
+            return replaceIndex < 0;
         }
 
         void Open(bool nothingToRepair)
@@ -194,7 +274,53 @@ namespace RepoCity.Run
             Bus.Raise(new ExtractionOpened { runId = RunId, becauseNothingToRepair = nothingToRepair });
         }
 
-        void Ended() => Bus.Raise(new RunEnded { runId = RunId, end = End });
+        // ---------- the end of a run ----------
+
+        /// <summary>
+        /// Banks (success) or discards (anything else) this run's memory and records it, exactly once per run: the
+        /// save's ledger refuses a run it has already settled. Returns false when there was nothing to settle.
+        /// </summary>
+        public bool Settle()
+        {
+            if (RunId == 0 || Store.Settled(RunId)) return false;
+            var d = Store.Data;
+            bool extracted = End == RunEnd.Extracted;
+            PendingOffer = null;
+            var carried = Memory.TakeAll();
+            var record = new RunRecord
+            {
+                runId = RunId, city = City, end = End.ToString(), seconds = Elapsed, length = Length,
+                integrity = Integrity, when = Now(), repairs = new List<string>(repairs),
+            };
+            foreach (var item in carried) record.items.Add($"{item.Name} ({item.weight})   {item.repo}");
+            if (extracted)
+            {
+                foreach (var item in carried) { d.banked[(int)item.kind]++; record.score += item.value; }
+                d.score += record.score;
+                d.extractions++;
+                string slug = City.ToLowerInvariant().Replace(".", "").Replace(' ', '-');
+                record.message = repairs.Count == 0 ? $"chore({slug}): extract with a clean working tree"
+                               : $"fix({slug}): stabilized {repairs.Count} repositor{(repairs.Count == 1 ? "y" : "ies")}";
+                record.hash = Hash($"{RunId}:{City}:{record.when}");
+            }
+            d.history.Add(record);
+            d.settledRunIds.Add(RunId);
+            d.activeRunId = 0;
+            Store.Save();
+            LastRecord = record;
+            Bus.Raise(new RunEnded { runId = RunId, end = End });
+            return true;
+        }
+
+        static string Now() => DateTime.Now.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+        // A short commit-style hash for the fictional commit (FNV-1a; not a real git object).
+        static string Hash(string text)
+        {
+            uint h = 2166136261;
+            foreach (char c in text) { h ^= c; h *= 16777619; }
+            return h.ToString("x8").Substring(0, 7);
+        }
 
         public void Dispose() => Bus.Dispose();
     }

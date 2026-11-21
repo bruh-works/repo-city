@@ -525,7 +525,7 @@ namespace RepoCity
             yield return FadeTo(0f, 0.6f);
             player.Frozen = false;
             busy = false;
-            hud.Toast(report, seconds);
+            if (!string.IsNullOrEmpty(report)) hud.Toast(report, seconds);
         }
 
         /// <summary>
@@ -735,10 +735,12 @@ namespace RepoCity
             if (run.ClockRunning)
             {
                 bool wasOpen = run.ExtractionOpen;
+                int carried = run.Memory.Count;
                 run.Bus.Raise(new Run.BugFixed { runId = run.RunId, repoId = city.City.repos[insideRepo].id, issue = issue });
-                hud.Toast($"Fixed {issue}\n" + (!wasOpen && run.ExtractionOpen
-                    ? "The extraction point is open: follow the gold marker. Extract to commit this repair."
-                    : "Uncommitted until you extract."), 5f);
+                string reward = run.Memory.Count > carried
+                    ? $"+ Commit Fragment (2).   Memory {run.Memory.Used}/{run.Memory.Capacity}, uncommitted until you extract."
+                    : run.PendingOffer.HasValue ? "Memory is full: replace something, or leave the Commit Fragment." : "";
+                hud.Toast($"Fixed {issue}\n{reward}" + (!wasOpen && run.ExtractionOpen ? "\nThe extraction point is open: follow the gold marker." : ""), 5f);
             }
             else hud.Toast($"Fixed {issue}\n+1 contribution{(city.Bugs.AllClear(insideRepo) ? "   (that's every bug here)" : "")}", 3.5f);
             yield return new WaitForSeconds(2.6f); // let the kneeling animation finish before walking off
