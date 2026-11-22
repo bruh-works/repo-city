@@ -23,6 +23,15 @@ namespace RepoCity
 
     public class RealLine { public Vector2[] points; public float width, lift; public int tile; }
 
+    /// <summary>A named point of interest from a tile's poi layer (OpenMapTiles): its names, what it is and where.</summary>
+    public class RealPoi
+    {
+        public string local, en, intl; // name (local script), name:en, name_int (Latin)
+        public string cls, sub;        // OpenMapTiles class and subclass: "monument"/"memorial", "office"/"government"
+        public int rank;               // its place among the named points in its patch of the map (1 first)
+        public Vector2 at;             // local meters
+    }
+
     /// <summary>A named street (OpenMapTiles transportation_name): its real name, how big a road it is, its line.</summary>
     public class RealStreetName
     {
@@ -83,10 +92,15 @@ namespace RepoCity
         // ---------- reading ----------
 
         public static void Read(byte[] data, int tile, int tx, int ty, RealProjection proj,
-                                List<RealBuilding> buildings, List<RealLine> roads, List<RealArea> areas, List<RealStreetName> streetNames)
+                                List<RealBuilding> buildings, List<RealLine> roads, List<RealArea> areas, List<RealStreetName> streetNames,
+                                List<RealPoi> pois = null, HashSet<string> allNames = null)
         {
             var vt = new VectorTile(data, false);
             var names = new HashSet<string>(vt.LayerNames());
+            if (pois != null && names.Contains("poi")) ReadPois(vt.GetLayer("poi"), tx, ty, proj, pois);
+            if (allNames != null)
+                foreach (var layerName in new[] { "poi", "park", "transportation_name" })
+                    if (names.Contains(layerName)) CollectNames(vt.GetLayer(layerName), allNames);
             if (names.Contains("building")) ReadBuildings(vt.GetLayer("building"), tile, tx, ty, proj, buildings);
             if (names.Contains("transportation")) ReadRoads(vt.GetLayer("transportation"), tile, tx, ty, proj, roads);
             if (names.Contains("transportation_name")) ReadStreetNames(vt.GetLayer("transportation_name"), tile, tx, ty, proj, streetNames);
@@ -179,9 +193,49 @@ namespace RepoCity
             }
         }
 
+        // Named points of interest (the poi layer), each where its tile puts it: points in a tile's buffer belong to the
+        // next tile, or to no tile of this city (the Capitol, just past Washington's edge).
+        static void ReadPois(VectorTileLayer layer, int tx, int ty, RealProjection proj, List<RealPoi> list)
+        {
+            double extent = layer.Extent;
+            for (int i = 0; i < layer.FeatureCount(); i++)
+            {
+                var f = layer.GetFeature(i, 0);
+                if (f.GeometryType != GeomType.POINT || !(Prop(f, "class") is string cls)) continue;
+                var geometry = f.Geometry<long>(0);
+                if (geometry.Count == 0 || geometry[0].Count == 0) continue;
+                var p = geometry[0][0];
+                if (p.X < 0 || p.Y < 0 || p.X >= extent || p.Y >= extent) continue;
+                // name_en falls back to the local name when the map has no English one: only a different name_en is English.
+                string local = Prop(f, "name") as string;
+                string en = Prop(f, "name:en") as string ?? (Prop(f, "name_en") is string ne && ne != local ? ne : null);
+                list.Add(new RealPoi
+                {
+                    local = local,
+                    en = en,
+                    intl = Prop(f, "name_int") as string,
+                    cls = cls,
+                    sub = Prop(f, "subclass") as string,
+                    rank = Mathf.RoundToInt(Number(Prop(f, "rank"), 40f)),
+                    at = proj.FromTile(tx, ty, p.X, p.Y, extent),
+                });
+            }
+        }
+
+        // Every name in a layer, lower case (to count how many other names on the map mention a landmark).
+        static void CollectNames(VectorTileLayer layer, HashSet<string> into)
+        {
+            for (int i = 0; i < layer.FeatureCount(); i++)
+            {
+                var f = layer.GetFeature(i, 0);
+                if (Prop(f, "name") is string n && n.Length > 0) into.Add(n.ToLowerInvariant());
+                if (Prop(f, "name:en") is string e && e.Length > 0) into.Add(e.ToLowerInvariant());
+            }
+        }
+
         // Arabic or Hebrew: Unity's text can't join those letters or run them right to left, so such a name (one the
         // map has in no Latin spelling) is left off rather than drawn broken.
-        static bool RightToLeft(string s)
+        public static bool RightToLeft(string s)
         {
             foreach (char c in s)
                 if ((c >= '֐' && c <= 'ࣿ') || (c >= 'יִ' && c <= '﷿') || (c >= 'ﹰ' && c <= '﻿')) return true;

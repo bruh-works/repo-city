@@ -66,7 +66,7 @@ No code copied; our code follows these designs and says so where it does.
 | District colors | [github-linguist/linguist](https://github.com/github-linguist/linguist) | MIT |
 | Where each repo is from | [dr5hn/countries-states-cities-database](https://github.com/dr5hn/countries-states-cities-database) | ODbL 1.0 |
 | The world outline | [Natural Earth](https://github.com/nvkelso/natural-earth-vector) | Public domain |
-| The real cities: streets, buildings, water and parks | Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, in the [OpenMapTiles](https://github.com/openmaptiles/openmaptiles) schema (© OpenMapTiles), from [OpenFreeMap](https://github.com/hyperknot/openfreemap) | ODbL 1.0 |
+| The real cities: streets, buildings, water and parks, street names and landmark names | Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, in the [OpenMapTiles](https://github.com/openmaptiles/openmaptiles) schema (© OpenMapTiles), from [OpenFreeMap](https://github.com/hyperknot/openfreemap) | ODbL 1.0 |
 
 ## Tools (not shipped)
 

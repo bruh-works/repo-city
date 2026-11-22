@@ -3,7 +3,7 @@
 //
 // The game's own font only has Latin letters, and a web page can't borrow the computer's fonts, so text like the
 // street name 中环东路 in Hangzhou, or a Chinese repo's bug titles, would be blank in the browser. This collects every
-// such character the game can show (real cities' street names from RealCities/*/*.pbf, and the repo text in
+// such character the game can show (real cities' street names and landmark names from RealCities/*/*.pbf, and the repo text in
 // city.json: descriptions, bug titles, commit lines, folders and files) and cuts Noto Sans SC (SIL Open Font License,
 // github.com/notofonts/noto-cjk) down to just those, plus Latin, as "Repo City Han" in the game's Resources.
 //
@@ -32,26 +32,41 @@ const PYTHON = argv.includes('--python') ? argv[argv.indexOf('--python') + 1] : 
 const isHan = cp => (cp >= 0x2e80 && cp <= 0x9fff) || (cp >= 0xac00 && cp <= 0xd7af) || (cp >= 0xf900 && cp <= 0xfaff) ||
                     (cp >= 0xfe30 && cp <= 0xfe4f) || (cp >= 0xff00 && cp <= 0xffef) || (cp >= 0x20000 && cp <= 0x2fa1f);
 
+// The point-of-interest classes RealLandmarks.cs can pick a landmark from.
+const LANDMARK_CLASSES = new Set(['monument', 'attraction', 'museum', 'stadium', 'town_hall', 'office', 'art_gallery', 'castle',
+  'zoo', 'aquarium', 'theme_park', 'place_of_worship', 'theatre', 'park', 'college']);
+
 main().catch(e => { console.error(`\nFont build failed: ${e.message}`); process.exit(1); });
 
 async function main() {
   // 1. Every character the real cities' street names use that the Latin font lacks (names picked as the game does).
   const chars = new Set();
-  let names = 0;
+  let names = 0, landmarkNames = 0;
   for (const slug of await readdir(CITIES)) {
     const dir = path.join(CITIES, slug);
     if (!existsSync(path.join(dir, 'manifest.json'))) continue;
     for (const file of (await readdir(dir)).filter(f => f.endsWith('.pbf'))) {
-      const layer = readTile(await readFile(path.join(dir, file))).transportation_name;
-      for (const f of layer?.features ?? []) {
+      const layers = readTile(await readFile(path.join(dir, file)));
+      for (const f of layers.transportation_name?.features ?? []) {
         const name = f.props['name:latin'] ?? f.props.name_en ?? f.props.name;
         if (typeof name !== 'string') continue;
         let has = false;
         for (const ch of name) if (isHan(ch.codePointAt(0))) { chars.add(ch); has = true; }
         if (has) names++;
       }
+      // And the points of interest that could be a landmark (RealLandmarks.cs), where the map has no English name.
+      // (OpenMapTiles fills name_en with the local name when there's no English one, so only name:en counts.)
+      for (const f of layers.poi?.features ?? []) {
+        if (!LANDMARK_CLASSES.has(f.props.class) || f.props['name:en']) continue;
+        const name = f.props.name;
+        if (typeof name !== 'string') continue;
+        let has = false;
+        for (const ch of name) if (isHan(ch.codePointAt(0))) { chars.add(ch); has = true; }
+        if (has) landmarkNames++;
+      }
     }
   }
+  console.log(`  and ${landmarkNames} landmark names`);
   let repos = 0;
   const city = JSON.parse(await readFile(path.resolve(here, '../../Assets/RepoCity/Data/city.json'), 'utf8'));
   for (const r of city.repos) {

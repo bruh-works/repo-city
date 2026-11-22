@@ -696,11 +696,51 @@ namespace RepoCity.EditorTools
                 yield return 0.6f;
                 game.OpenMap();
                 yield return 0.6f;
-                Check(map != null && map.IsOpen && map.ShownStreetNames > 0, $"{other.name}'s map writes {map?.ShownStreetNames} street names along its streets");
+                Check(map != null && map.IsOpen && map.ShownStreetNames > 0 && map.LandmarkMarks > 0,
+                      $"{other.name}'s map writes {map?.ShownStreetNames} street names along its streets and marks {map?.LandmarkMarks} landmarks");
                 GameViewShot($"{other.slug}-map.png");
                 yield return 0.6f;
                 game.CloseMap();
                 yield return 0.3f;
+
+                // Its landmarks, named from OpenStreetMap's points of interest: on the map, and as signs at street level.
+                var lm = real.Landmarks;
+                int signed = lm != null ? lm.Landmarks.FindAll(l => l.hasSign).Count : 0;
+                var onTowers = lm != null ? lm.Landmarks.FindAll(l => l.towerRepo >= 0).ConvertAll(l => $"{l.name} is {city.City.repos[l.towerRepo].id}'s tower") : new List<string>();
+                Check(lm != null && lm.Landmarks.Count >= 3 && signed * 2 >= lm.Landmarks.Count,
+                      $"{other.name}'s landmarks ({lm?.Landmarks.Count}, {signed} with a street sign): {(lm != null ? string.Join(", ", lm.Landmarks.ConvertAll(l => l.name)) : "")}" +
+                      (onTowers.Count > 0 ? $". On repo towers: {string.Join("; ", onTowers)}" : ". None stands on a repo's tower"));
+                if (other.slug == "washington-dc" && lm != null)
+                {
+                    var p = real.Projection.FromLatLon(38.8977, -77.0365);
+                    var whiteHouseAt = RealCity.Origin + new Vector3(p.x, 0f, p.y);
+                    var wh = lm.Find("White House", whiteHouseAt, 60f);
+                    string street = wh != null && real.Names.NearestStreet(wh.sign, 40f, out _, out _, out var signStreet) ? signStreet : "no street";
+                    Check(wh != null && wh.hasSign,
+                          $"the White House is labeled: \"{wh?.name}\", {(wh != null ? Flat(wh.position - whiteHouseAt) : -1f):0} m from 38.8977, -77.0365, " +
+                          $"its sign {(wh != null ? Flat(wh.sign - wh.position) : -1f):0} m away by {street}{(wh != null && wh.towerRepo >= 0 ? $" (it is {city.City.repos[wh.towerRepo].id}'s tower)" : "")}");
+                    if (wh != null && wh.hasSign)
+                    {
+                        // In front of its sign, looking at it, the White House behind it.
+                        player.Teleport(wh.sign + wh.facing * 7f + Vector3.up * 0.2f, Quaternion.LookRotation(-wh.facing));
+                        yield return 0.6f;
+                        lm.Refresh();
+                        yield return 0.4f;
+                        Check(lm.SignUp(wh), $"standing by it, its sign is up ({lm.SignsShown} landmark signs around Repo Man)");
+                        Object.FindAnyObjectByType<GameHud>()?.Toast("", 0f); // the drill's toast would cover the sign
+                        yield return 0.2f;
+                        GameViewShot("dc-white-house-sign.png");
+                        yield return 0.6f;
+                        game.OpenMap();
+                        yield return 0.4f;
+                        map.CenterOn(wh.position, 330f);
+                        yield return 0.4f;
+                        GameViewShot("dc-landmarks-map.png");
+                        yield return 0.6f;
+                        game.CloseMap();
+                        yield return 0.3f;
+                    }
+                }
 
                 player.enabled = false;
                 if (rig != null) rig.enabled = false;

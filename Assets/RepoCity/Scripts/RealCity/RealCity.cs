@@ -43,6 +43,10 @@ namespace RepoCity
         public int StreetCount { get; private set; }
         /// <summary>The city's street names (OpenStreetMap): which street a spot is on, the map's labels, the signs.</summary>
         public RealStreets Names { get; private set; }
+        /// <summary>The city's named landmarks (OpenStreetMap points of interest) and their street signs.</summary>
+        public RealLandmarks Landmarks { get; private set; }
+        /// <summary>Latitude and longitude to the city's local meters (add Origin for the world).</summary>
+        public RealProjection Projection { get; private set; }
         public Vector2 Size { get; private set; }
         /// <summary>The ground the baked tiles cover, in world X and Z (the map pans within it).</summary>
         public Rect Area { get; private set; }
@@ -95,17 +99,20 @@ namespace RepoCity
 
             var watch = System.Diagnostics.Stopwatch.StartNew();
             var proj = new RealProjection(manifest.lat, manifest.lon, manifest.zoom);
+            Projection = proj;
             var buildings = new List<RealBuilding>();
             var streets = new List<RealLine>();
             var areas = new List<RealArea>();
             var streetNames = new List<RealStreetName>();
+            var pois = new List<RealPoi>();
+            var allNames = new HashSet<string>();
             int tiles = manifest.tileX.Length;
             for (int t = 0; t < tiles; t++)
             {
                 byte[] data = null;
                 yield return Fetch($"RealCities/{slug}/{manifest.zoom}_{manifest.tileX[t]}_{manifest.tileY[t]}.pbf", b => data = b);
                 if (data == null) { Debug.LogWarning($"Repo City: tile {t} of {slug} is missing"); continue; }
-                try { RealCityBuilder.Read(data, t, manifest.tileX[t], manifest.tileY[t], proj, buildings, streets, areas, streetNames); }
+                try { RealCityBuilder.Read(data, t, manifest.tileX[t], manifest.tileY[t], proj, buildings, streets, areas, streetNames, pois, allNames); }
                 catch (Exception e) { Debug.LogWarning($"Repo City: tile {t} of {slug} didn't read: {e.Message}"); }
                 yield return null;
             }
@@ -135,6 +142,14 @@ namespace RepoCity
             namesGo.transform.SetParent(root.transform, false);
             Names = namesGo.AddComponent<RealStreets>();
             Names.Build(streetNames, Origin, glow);
+            var landmarksGo = new GameObject("Landmarks");
+            landmarksGo.transform.SetParent(root.transform, false);
+            Landmarks = landmarksGo.AddComponent<RealLandmarks>();
+            Landmarks.Build(RealLandmarks.Choose(pois, allNames, Origin), towers, Names, Origin, glow);
+            var onTowers = Landmarks.Landmarks.FindAll(l => l.towerRepo >= 0)
+                                              .ConvertAll(l => $"{l.name} is {city.City.repos[l.towerRepo].id}'s tower");
+            Debug.Log($"Repo City: {manifest.name}'s landmarks: {string.Join(", ", Landmarks.Landmarks.ConvertAll(l => l.name))}" +
+                      (onTowers.Count > 0 ? $" ({string.Join("; ", onTowers)})" : ""));
 
             BuildingCount = buildings.Count;
             StreetCount = streets.Count;

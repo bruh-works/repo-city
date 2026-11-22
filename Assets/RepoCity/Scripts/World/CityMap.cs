@@ -43,6 +43,9 @@ namespace RepoCity
         public int FilterMarks { get; private set; }
         /// <summary>Repos marked last frame as shifting into a real city (in a real city, its towers) that the filter kept.</summary>
         public int RepoMarks { get; private set; }
+        /// <summary>A real city's landmarks marked on the map last frame.</summary>
+        public int LandmarkMarks { get; private set; }
+        static readonly Color LandmarkColor = new Color(1f, 0.86f, 0.5f);
 
         MapFilterPanel panel;
         int filterBuiltFor = -1;
@@ -123,6 +126,14 @@ namespace RepoCity
             map.BuildUI(go.transform);
             map.Filter.RepoPicked += map.FlyTo;
             return map;
+        }
+
+        /// <summary>For tests and screenshots: center the map on a spot at this zoom (half the map's height, in meters).</summary>
+        public void CenterOn(Vector3 world, float halfHeight)
+        {
+            center = Flat(world);
+            zoom = Mathf.Clamp(halfHeight, minZoom, maxZoom);
+            ClampCenter();
         }
 
         /// <summary>Centers the map on a repo's building (in a real city, its tower) and zooms in if far out.</summary>
@@ -574,6 +585,16 @@ namespace RepoCity
                     specs.Add(new Spec { world = d.position, sprite = diamond, color = c, size = named ? 18f : 12f, priority = named ? 5 : 3,
                                          label = named ? $"<color=#{Hex(Light(c))}>{repo.id}</color>\n<size=15>{FromRepoMan(d.position)}</size>" : null });
                 }
+                // The city's landmarks (OpenStreetMap points of interest): a small gold dot and the name.
+                LandmarkMarks = 0;
+                var landmarks = game.Real.Landmarks;
+                if (landmarks != null)
+                    foreach (var l in landmarks.Landmarks)
+                    {
+                        specs.Add(new Spec { world = l.position, sprite = circle, color = LandmarkColor, size = 9f, priority = 4,
+                                             label = $"<color=#ffe6a8>{l.name}</color>" });
+                        LandmarkMarks++;
+                    }
             }
             RepoMarks = visible.Count;
             var wp = game.ActiveWaypoint;
@@ -617,7 +638,7 @@ namespace RepoCity
                 {
                     var t = mark.label;
                     t.gameObject.SetActive(true);
-                    t.text = s.label;
+                    GameFonts.Set(t, s.label); // a Chinese landmark's name needs Repo City Han
                     var size = new Vector2(t.preferredWidth + 4f, t.preferredHeight);
                     float gap = s.sprite != null ? s.size * 0.5f + 6f : 0f;
                     var right = new Rect(at.x + gap, at.y - size.y * 0.5f, size.x, size.y);

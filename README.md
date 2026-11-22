@@ -78,6 +78,12 @@ Every real city has its real street names, from the tiles' `transportation_name`
 on the named corners near Repo Man, the street he's on at the bottom right of the screen, and names
 along the streets on the map (M). `Tools/bake/mvt.mjs` is the small vector tile reader the bake uses.
 
+Their landmarks are named too, from the same tiles' `poi` layer (`Scripts/RealCity/RealLandmarks.cs`): up to 16 per
+city, picked by kind (seats of government, monuments and memorials, attractions, museums, stadiums, cathedrals and
+mosques, theatres) and by how many other names on the map mention them, and spread out. Each gets a sign at street
+level near it and a label on the map. English names where the map has them; Chinese names otherwise, so
+`cjkfont.mjs` also keeps the characters of landmark names.
+
 ## Open the city in Unity
 
 1. Open this folder in Unity 6000.6.8f1.

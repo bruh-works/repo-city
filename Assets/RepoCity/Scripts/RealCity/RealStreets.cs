@@ -158,6 +158,42 @@ namespace RepoCity
             return best >= 0 && distance <= reach ? Streets[best].name : null;
         }
 
+        /// <summary>
+        /// The nearest point on a named street within <paramref name="reach"/> meters of a spot (world), the street's
+        /// width and its name; false if there's none that close.
+        /// </summary>
+        public bool NearestStreet(Vector3 world, float reach, out Vector3 point, out float width, out string name)
+        {
+            point = default;
+            width = 0f;
+            name = null;
+            var p = new Vector2(world.x - origin.x, world.z - origin.z);
+            int r = Mathf.CeilToInt(reach / Cell);
+            int cx0 = Mathf.FloorToInt(p.x / Cell), cy0 = Mathf.FloorToInt(p.y / Cell);
+            float distance = float.MaxValue;
+            Vector2 at = default;
+            int best = -1;
+            for (int cx = cx0 - r; cx <= cx0 + r; cx++)
+                for (int cy = cy0 - r; cy <= cy0 + r; cy++)
+                {
+                    if (!grid.TryGetValue(Key(cx, cy), out var cell)) continue;
+                    foreach (int i in cell)
+                    {
+                        var s = segments[i];
+                        var pq = s.q - s.p;
+                        float k = pq.sqrMagnitude < 1e-6f ? 0f : Mathf.Clamp01(Vector2.Dot(p - s.p, pq) / pq.sqrMagnitude);
+                        var on = s.p + pq * k;
+                        float d = (on - p).magnitude;
+                        if (d < distance) { distance = d; best = s.street; at = on; }
+                    }
+                }
+            if (best < 0 || distance > reach) return false;
+            point = origin + new Vector3(at.x, 0f, at.y);
+            width = Streets[best].width;
+            name = Streets[best].name;
+            return true;
+        }
+
         /// <summary>For screenshots and tests: the standing sign nearest a spot, and the middle of the crossing it names.</summary>
         public bool NearestSign(Vector3 world, out Vector3 sign, out Vector3 crossing)
         {
