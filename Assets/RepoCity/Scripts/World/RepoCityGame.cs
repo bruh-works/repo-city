@@ -289,6 +289,10 @@ namespace RepoCity
         void SpawnPlayer()
         {
             var go = new GameObject("Repo Man (player)");
+            // His own layer (Set Up City Scene adds it): the camera's wall check and the Overwriters' eyes tell him from
+            // the buildings by it.
+            int layer = LayerMask.NameToLayer("Repo Man");
+            if (layer >= 0) go.layer = layer;
             go.transform.position = PlayerStart;
             go.AddComponent<CharacterController>();
             player = go.AddComponent<PlayerController>();

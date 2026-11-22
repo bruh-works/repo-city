@@ -44,6 +44,13 @@ namespace RepoCity
             (Application.absoluteURL ?? "").Contains("mapfilter") ||
             Array.Exists(Environment.GetCommandLineArgs(), a => a == "-mapfilter");
 
+        // index.html?camera: the hoverboard camera riding Repo City's ring road and Toronto's and New York City's downtown
+        // streets at cruise and at boost, steered like a player, logging REPO_CITY_CAM lines: pops, frames with the camera
+        // in a wall or behind one, and frame times.
+        static bool CameraRequested =>
+            (Application.absoluteURL ?? "").Contains("camera") ||
+            Array.Exists(Environment.GetCommandLineArgs(), a => a == "-camera");
+
         readonly Queue<float> recent = new Queue<float>();
         float firstFrameAt = -1f;
         bool showOverlay, benchRunning;
@@ -62,7 +69,8 @@ namespace RepoCity
         IEnumerator Start()
         {
             bool bench = BenchRequested, cities = CitiesRequested, glitch = GlitchRequested, runTest = RunTestRequested, mapFilter = MapFilterRequested;
-            if (!bench && !cities && !glitch && !runTest && !mapFilter) yield break;
+            bool camera = CameraRequested;
+            if (!bench && !cities && !glitch && !runTest && !mapFilter && !camera) yield break;
             PlayerController player;
             while ((player = FindAnyObjectByType<PlayerController>()) == null) yield return null;
             yield return null;
@@ -73,6 +81,7 @@ namespace RepoCity
             if (glitch) yield return GlitchTest();
             if (runTest && game != null) yield return RunTest(game);
             if (mapFilter && game != null) yield return MapFilterTest(game);
+            if (camera && game != null) yield return CameraTest(game);
             if (cities && game != null) yield return CityTour(game, player, readyAt);
             if (bench) yield return Bench(player, readyAt);
         }
@@ -381,6 +390,53 @@ namespace RepoCity
         static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
 
         static void RunLog(string kind, string json) => Debug.Log($"REPO_CITY_RUN {kind} {json}");
+
+        // The board camera's rides, as the smoke test's camera checks ride them (Scripts/Player/CameraRide.cs).
+        IEnumerator CameraTest(RepoCityGame game)
+        {
+            benchRunning = true;
+            var player = game.Player;
+            CamLog("HUB", "{}");
+            yield return CamRide(player, "Repo City ring road, boost", CameraRide.HubRoute(game.city.Layout), true);
+            var real = game.Real;
+            for (float w = 0f; real.Index == null && w < 20f; w += 0.25f) yield return new WaitForSecondsRealtime(0.25f);
+            foreach (var slug in new[] { "toronto", "new-york-city" })
+            {
+                var entry = real.Index?.cities == null ? null : Array.Find(real.Index.cities, c => c.slug == slug);
+                int repo = -1;
+                if (entry != null)
+                    foreach (var id in entry.repoIds)
+                    {
+                        int ri = Array.FindIndex(game.city.City.repos, r => r.id == id);
+                        if (ri >= 0 && game.city.Doors.Exists(d => d.repoIndex == ri)) { repo = ri; break; }
+                    }
+                if (repo < 0) { CamLog("CITY", $"{{\"slug\":\"{slug}\",\"error\":\"no repo to shift from\"}}"); continue; }
+                yield return game.ShiftFromRepo(entry, repo);
+                yield return new WaitForSecondsRealtime(1f);
+                var route = CameraRide.CityRoute(real, player.transform.position, out var door);
+                CamLog("CITY", $"{{\"slug\":\"{slug}\",\"points\":{route.Count},\"to\":\"{Esc(game.city.City.repos[door.repoIndex].id)}\"}}");
+                if (route.Count > 5)
+                {
+                    yield return CamRide(player, $"{entry.name}, cruise", route, false);
+                    route.Reverse();
+                    yield return CamRide(player, $"{entry.name}, boost", route, true);
+                }
+                yield return game.ShiftFromRepo(null, repo);
+                yield return new WaitForSecondsRealtime(0.5f);
+            }
+            CamLog("DONE", "{}");
+            benchRunning = false;
+        }
+
+        IEnumerator CamRide(PlayerController player, string name, List<Vector3> route, bool boost)
+        {
+            var r = new CameraRide.Result { name = name };
+            yield return CameraRide.Ride(player, route, boost, r);
+            CamLog("RIDE", r.Json());
+            yield return new WaitForSecondsRealtime(0.3f);
+        }
+
+        static void CamLog(string kind, string json) => Debug.Log($"REPO_CITY_CAM {kind} {json}");
 
         // The map's filter, as a player would use it: a district toggle, then typing a repo with a typo and taking it.
         IEnumerator MapFilterTest(RepoCityGame game)

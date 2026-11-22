@@ -30,7 +30,12 @@ namespace RepoCity.EditorTools
         static int passed, failed;
         static readonly List<string> errors = new List<string>();
 
-        static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Library", "RepoCityCommands", "smoketest.txt");
+        // camtest: only the board camera's checks, quick to run while working on the camera (results in camtest.txt).
+        const string CameraFlag = "RepoCity.SmokeTest.CameraOnly";
+        static bool CameraOnly => SessionState.GetBool(CameraFlag, false);
+
+        static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Library", "RepoCityCommands",
+                                                 CameraOnly ? "camtest.txt" : "smoketest.txt");
 
         static RepoCitySmokeTest()
         {
@@ -41,6 +46,20 @@ namespace RepoCity.EditorTools
         public static void Run()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            SessionState.SetBool(CameraFlag, false);
+            Start();
+        }
+
+        /// <summary>Only the board camera's rides (camtest): Repo City's ring road, then Toronto and New York City.</summary>
+        public static void RunCamera()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            SessionState.SetBool(CameraFlag, true);
+            Start();
+        }
+
+        static void Start()
+        {
             const string scene = "Assets/RepoCity/Scenes/City.unity";
             if (EditorSceneManager.GetActiveScene().path != scene) EditorSceneManager.OpenScene(scene);
             if (File.Exists(ResultPath)) File.Delete(ResultPath);
@@ -60,7 +79,7 @@ namespace RepoCity.EditorTools
             if (steps == null)
             {
                 inner.Clear();
-                steps = Steps();
+                steps = CameraOnly ? CameraSteps() : Steps();
                 wakeAt = 0;
                 passed = failed = 0;
                 errors.Clear();
@@ -115,6 +134,7 @@ namespace RepoCity.EditorTools
             File.WriteAllText(ResultPath, report.ToString());
             steps = null;
             inner.Clear();
+            SessionState.SetBool(CameraFlag, false);
             SessionState.SetBool(Flag, false);
             if (EditorApplication.isPlaying) EditorApplication.ExitPlaymode();
         }
@@ -350,6 +370,79 @@ namespace RepoCity.EditorTools
             yield return 0.6f;
             runs.DismissScreen();
             for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
+        }
+
+        // camtest: start a game and ride.
+        static IEnumerator CameraSteps()
+        {
+            Application.runInBackground = true;
+            RepoCityGame game = null;
+            PlayerController player = null;
+            for (int i = 0; i < 120 && player == null; i++)
+            {
+                game = Object.FindAnyObjectByType<RepoCityGame>();
+                player = Object.FindAnyObjectByType<PlayerController>();
+                if (player == null) yield return 0.25f;
+            }
+            Check(game != null && player != null, "the game starts and Repo Man spawns");
+            if (game == null || player == null) yield break;
+            game.Runs.UseSaveScope(SmokeSave, fresh: true);
+            yield return 1.0f;
+            game.StartGame(true);
+            yield return 1.5f;
+            yield return CameraChecks(game, player);
+        }
+
+        // The board camera (Scripts/Player/ThirdPersonCamera.cs) while riding: around Repo City's third ring road at boost,
+        // then through Toronto's and New York City's downtown streets (narrow, with tall walls) at cruise and at boost,
+        // steering like a player. Every frame the camera must stay out of the walls (nothing between it and Repo Man, its
+        // near plane touching nothing) and never jump more than a meter in or out.
+        static IEnumerator CameraChecks(RepoCityGame game, PlayerController player)
+        {
+            var hub = CameraRide.HubRoute(game.city.Layout);
+            yield return RideAndCheck(game, player, "Repo City's ring road at boost", hub, true);
+
+            var real = game.Real;
+            for (int i = 0; i < 40 && real.Index == null; i++) yield return 0.25f;
+            foreach (var slug in new[] { "toronto", "new-york-city" })
+            {
+                var entry = real.Index?.cities == null ? null : Array.Find(real.Index.cities, c => c.slug == slug);
+                int repo = -1;
+                if (entry != null)
+                    foreach (var id in entry.repoIds)
+                    {
+                        int ri = Array.FindIndex(game.city.City.repos, r => r.id == id);
+                        if (ri >= 0 && game.city.Doors.Exists(d => d.repoIndex == ri)) { repo = ri; break; }
+                    }
+                if (repo < 0) { Check(false, $"{slug} is baked, with a repo to shift from"); continue; }
+                game.StartCoroutine(game.ShiftFromRepo(entry, repo));
+                for (int i = 0; i < 200 && (!game.InRealCity || player.Frozen); i++) yield return 0.25f;
+                if (!game.InRealCity) { Check(false, $"shifted into {entry.name} to ride"); continue; }
+                yield return 1.0f;
+                var route = CameraRide.CityRoute(real, player.transform.position, out var door);
+                float length = 0f;
+                for (int k = 1; k < route.Count; k++) length += Flat(route[k] - route[k - 1]);
+                Check(route.Count > 5 && length > 250f, $"{entry.name}: a street route of {length:0} m ({route.Count} points) to {game.city.City.repos[door.repoIndex].id}'s tower");
+                if (route.Count > 5)
+                {
+                    yield return RideAndCheck(game, player, $"{entry.name} at cruise", route, false);
+                    route.Reverse();
+                    yield return RideAndCheck(game, player, $"{entry.name} at boost", route, true);
+                }
+                game.StartCoroutine(game.ShiftFromRepo(null, repo));
+                for (int i = 0; i < 80 && (game.InRealCity || player.Frozen); i++) yield return 0.25f;
+            }
+        }
+
+        static IEnumerator RideAndCheck(RepoCityGame game, PlayerController player, string name, List<Vector3> route, bool boost)
+        {
+            var r = new CameraRide.Result { name = name };
+            string shot = CameraOnly ? Path.Combine(RepoCityMenu.ScreenshotDir(), "cam-pop-" + name.Replace(' ', '-').Replace("'", "")) : null;
+            game.StartCoroutine(CameraRide.Ride(player, route, boost, r, 40f, shot));
+            for (int i = 0; i < 240 && !r.done; i++) yield return 0.25f;
+            Check(r.done && r.frames > 100 && r.meters > 150f && r.Clean, $"the board camera, {r}");
+            if (!r.done) player.TestDriving = false;
+            yield return 0.3f;
         }
 
         static IEnumerator Steps()
@@ -1309,6 +1402,9 @@ namespace RepoCity.EditorTools
 
                 // The Overwriters: a run with them, from a patrol to a loss.
                 yield return OverwriterRun(game, player, drillCity, interiorField);
+
+                // The board camera: riding Repo City's ring road and two dense real cities' streets.
+                yield return CameraChecks(game, player);
 
                 // A run still open in the save (the page closed mid-run) is recorded as lost on the next load, once.
                 int ghost = store.Data.nextRunId++;

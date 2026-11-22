@@ -38,6 +38,12 @@ namespace RepoCity
         public Interaction Current { get; private set; }
         public bool Riding => board != null && board.Riding;
 
+        /// <summary>For tests: steer with this stick input (relative to the camera, like WASD) instead of the devices.</summary>
+        public bool TestDriving { get; set; }
+        public Vector2 TestMove { get; set; }
+        /// <summary>For tests: hold sprint (the board's boost).</summary>
+        public bool TestBoost { get; set; }
+
         CharacterController controller;
         Vector3 velocity;   // vertical part in .y
         Vector3 planar;     // horizontal velocity, kept between frames for the board's momentum
@@ -68,7 +74,7 @@ namespace RepoCity
             if (board == null || board.Riding == riding) return;
             board.SetRiding(riding);
             controller.stepOffset = riding ? 0.6f : 0.4f;
-            if (cameraRig != null) cameraRig.distance = riding ? 8.5f : 5.5f;
+            if (cameraRig != null) cameraRig.Riding = riding; // it blends back and up, and returns as he steps off
         }
 
         void Update()
@@ -95,6 +101,7 @@ namespace RepoCity
                 interact |= pad.buttonWest.wasPressedThisFrame;
                 toggleBoard |= pad.buttonNorth.wasPressedThisFrame;
             }
+            if (TestDriving) { input = TestMove; sprint = TestBoost; walk = false; jump = false; interact = false; toggleBoard = false; }
             input = Vector2.ClampMagnitude(input, 1f);
             if (Frozen) { input = Vector2.zero; jump = false; interact = false; toggleBoard = false; }
 

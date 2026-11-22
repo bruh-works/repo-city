@@ -77,6 +77,7 @@ namespace RepoCity.EditorTools
                         case "figure-debug": RepoCityMenu.DebugFigure(); break;
                         case "interior": RepoCityMenu.SaveInteriorShots(); break;
                         case "smoketest": RepoCitySmokeTest.Run(); break; // results in smoketest.txt; leaves Play mode when done
+                        case "camtest": RepoCitySmokeTest.RunCamera(); break; // the board camera's rides only; results in camtest.txt
                         case "webgl": RepoCityBuild.BuildWebGL(); break;   // Builds/WebGL; takes several minutes
                         case "where": Where(); break;                     // where.txt: how to walk to the repos with a real city
                         case "glitch-shots": RepoCityMenu.SaveGlitchShots(); break; // Screenshots/glitch-editor-*.png
