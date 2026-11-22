@@ -367,6 +367,8 @@ No code was copied from these; Repo City's own code follows their designs and na
   (Apache-2.0), https://github.com/UnityTechnologies/open-project-1
 - Contracts as data plus an instance that completes exactly once: ashblue/unity-quest-journal, `QuestInstance` (MIT),
   https://github.com/ashblue/unity-quest-journal
+- Mission 3's merge console, Lights Out's rules and levels: Firnox/LightsOut, its three-part Unity tutorial (Unlicense),
+  https://github.com/Firnox/LightsOut
 - Repo Man decompiling as Integrity falls, the body cut away below a noisy line with a glowing edge (written in our own
   CodeSkin shader): daniel-ilett/dissolve-urp, its dissolve Shader Graph (MIT), https://github.com/daniel-ilett/dissolve-urp
 - The map filter's chips written as search qualifiers (`language:Rust`, `city:Berlin, Germany`), and typing one to

@@ -152,6 +152,8 @@ and run `node Tools/notices/make-notices.mjs`.
   `Spring.cs` and `MathExtensions.cs` from [JLPM22/MotionMatching](https://github.com/JLPM22/MotionMatching) (MIT), after
   Daniel Holden's [Spring-It-On](https://theorangeduck.com/page/spring-roll-call), in
   `Assets/RepoCity/ThirdParty/MotionMatchingSpring`
+- Mission 3's merge console: Lights Out, following the design of [Firnox/LightsOut](https://github.com/Firnox/LightsOut)
+  (Unlicense); our own code (`Scripts/Run/LightsOut.cs`, `Scripts/World/LightsOutConsole.cs`) and layouts
 - Warning sounds: our own synth settings in `Tools/sounds/sounds.json`, rendered to WAV by
   [chr15m/jsfxr](https://github.com/chr15m/jsfxr) (Unlicense; `node Tools/sounds/make-sounds.mjs`), in `Tools/sounds/jsfxr`.
   Only the WAVs ship.

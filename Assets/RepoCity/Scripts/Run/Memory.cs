@@ -66,7 +66,7 @@ namespace RepoCity.Run
             id = id, kind = kind, weight = Weight(kind), value = Value(kind), repo = "", issue = "",
         };
 
-        public static string Plural(ItemKind kind, int count) => count == 1 ? Name(kind) : Name(kind) + "s";
+        public static string Plural(ItemKind kind, int count) => count == 1 || kind == ItemKind.ArchiveData ? Name(kind) : Name(kind) + "s";
     }
 
     /// <summary>

@@ -1,0 +1,95 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace RepoCity.Run
+{
+    /// <summary>One story mission, as Resources/Missions/missions.json gives it (the gameplay plan's section 2).</summary>
+    [Serializable]
+    public class MissionDef
+    {
+        public string id;
+        public int number;
+        /// <summary>The real city's slug.</summary>
+        public string city;
+        public string title;
+        /// <summary>Seconds on the clock.</summary>
+        public float length;
+        /// <summary>Contracts to fix (0: the mission's own objectives open the exit).</summary>
+        public int contracts;
+        public bool overwriters;
+        /// <summary>Overwriters on patrol whatever the stage (0: by stage, 1/2/4/6).</summary>
+        public int patrols;
+        /// <summary>"lightsout": the contract's fix is a Lights Out console.</summary>
+        public string puzzle;
+        /// <summary>Report pages to recover from towers.</summary>
+        public int pages;
+        /// <summary>"conditions": a far exit that closes in Critical overwrite and a last-chance exit in the Final window.</summary>
+        public string exits;
+        /// <summary>Losing signal: the compass and the map fail stage by stage.</summary>
+        public bool signal;
+        /// <summary>Story line ids (Resources/Story/lines.json).</summary>
+        public string[] brief, objectives;
+        public string debrief;
+        /// <summary>What finishing it opens: the next mission's id, or a feature ("contracts", "travel", "upgrade" ...).</summary>
+        public string[] unlocks;
+        /// <summary>A line to say when it's finished, about what it opened (empty: none).</summary>
+        public string unlockLine;
+
+        public bool HasPuzzle => !string.IsNullOrEmpty(puzzle);
+        public bool ExitsWithConditions => exits == "conditions";
+    }
+
+    [Serializable]
+    class MissionTable
+    {
+        public string source;
+        public MissionDef[] missions;
+    }
+
+    /// <summary>The story missions in order, and where the save stands in them.</summary>
+    public static class MissionBook
+    {
+        static MissionDef[] missions;
+
+        public static IReadOnlyList<MissionDef> All
+        {
+            get
+            {
+                if (missions == null)
+                {
+                    var text = Resources.Load<TextAsset>("Missions/missions");
+                    missions = text != null ? JsonUtility.FromJson<MissionTable>(text.text).missions : new MissionDef[0];
+                    Array.Sort(missions, (a, b) => a.number.CompareTo(b.number));
+                }
+                return missions;
+            }
+        }
+
+        public static MissionDef Get(string id)
+        {
+            foreach (var m in All) if (m.id == id) return m;
+            return null;
+        }
+
+        /// <summary>The first story mission not done yet (null when they're all done).</summary>
+        public static MissionDef Next(SaveData save)
+        {
+            foreach (var m in All) if (!save.missionsDone.Contains(m.id)) return m;
+            return null;
+        }
+
+        public static bool Unlocked(SaveData save, string feature) => save.unlocked.Contains(feature);
+
+        /// <summary>A mission extracted: done, and what it opens is open. False if it was done already.</summary>
+        public static bool Complete(SaveData save, MissionDef mission)
+        {
+            if (mission == null || save.missionsDone.Contains(mission.id)) return false;
+            save.missionsDone.Add(mission.id);
+            if (mission.unlocks != null)
+                foreach (var u in mission.unlocks)
+                    if (!save.unlocked.Contains(u)) save.unlocked.Add(u);
+            return true;
+        }
+    }
+}

@@ -47,6 +47,7 @@ No code copied; our code follows these designs and says so where it does.
 | Contracts as data plus an instance that completes exactly once | [ashblue/unity-quest-journal](https://github.com/ashblue/unity-quest-journal) `QuestInstance` | MIT |
 | Repo Man decompiling as Integrity falls: the body cut away below a noisy line, with a glowing edge (in our own CodeSkin shader) | [daniel-ilett/dissolve-urp](https://github.com/daniel-ilett/dissolve-urp), its dissolve Shader Graph | MIT |
 | The hoverboard camera's pull-back with speed, a mixing camera weighted by speed | Cinemachine's `MixCamerasBasedOnSpeed` sample (the idea; our own code) | Unity Companion License |
+| Mission 3's merge console: Lights Out's rules (a press flips a light and its four neighbors; every light the same wins) and its levels as hand-made layouts | [Firnox/LightsOut](https://github.com/Firnox/LightsOut), its three-part Unity tutorial (our own code and layouts) | Unlicense |
 | The map filter's chips written as search qualifiers (`language:Rust`), and typing one to narrow the suggestions | GitHub's own [search syntax](https://docs.github.com/en/search-github/getting-started-with-searching-on-github/understanding-the-search-syntax) | (a design, no text copied) |
 
 ## Fonts
@@ -66,7 +67,7 @@ No code copied; our code follows these designs and says so where it does.
 
 | What | From | License |
 | --- | --- | --- |
-| The warning sounds: spotted, hit, pickup, Revert, Patch, the push, a dome, a new stage | Our own synth settings (`Tools/sounds/sounds.json`), rendered to WAV by [chr15m/jsfxr](https://github.com/chr15m/jsfxr) (the tool doesn't ship) | jsfxr: Unlicense |
+| The warning sounds: spotted, hit, pickup, Revert, Patch, the push, a dome, a new stage; the merge console's blip, clean merge and alarm; a report page; an uplink opening or closing; an upgrade bought | Our own synth settings (`Tools/sounds/sounds.json`), rendered to WAV by [chr15m/jsfxr](https://github.com/chr15m/jsfxr) (the tool doesn't ship) | jsfxr: Unlicense |
 
 ## Data
 

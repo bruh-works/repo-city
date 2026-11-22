@@ -95,6 +95,28 @@ namespace RepoCity
         /// <summary>"repo-city", or the slug of the real city Repo Man is in.</summary>
         public string WorldKey => inRealCity && realCity != null && realCity.Manifest != null ? realCity.Manifest.slug : "repo-city";
         public Waypoint ActiveWaypoint => waypoint != null && waypoint.world == WorldKey ? waypoint : null;
+        /// <summary>The waypoint as the compass and the map show it: gone while the signal's down (mission 4).</summary>
+        public Waypoint ShownWaypoint => WaypointDown ? null : ActiveWaypoint;
+        /// <summary>Losing signal has taken the waypoint off the compass and the map.</summary>
+        public bool WaypointDown { get; private set; }
+
+        /// <summary>
+        /// Losing signal (a story mission, by stage): 1 the compass jitters, 2 the map shows only streets and names and the
+        /// waypoint goes off, 3 the compass goes too. 0 puts everything back. Street and landmark names always work.
+        /// </summary>
+        public void SetSignal(int level)
+        {
+            if (compass != null)
+            {
+                compass.Jitter = level >= 1 ? 1f : 0f;
+                compass.Lost = level >= 3;
+            }
+            if (map != null) map.Dark = level >= 2;
+            bool down = level >= 2;
+            if (down == WaypointDown) return;
+            WaypointDown = down;
+            WaypointVersion++;
+        }
 
         public void SetWaypoint(Vector3 position, string label, int repoIndex, bool sticky = false)
         {
@@ -421,6 +443,10 @@ namespace RepoCity
             if (player.Riding) return null; // step off the board (H) to go in
             var dispatch = runs.DispatchInteraction(position); // the Dispatch terminal on the plaza
             if (dispatch != null) return dispatch;
+            var upgrade = runs.UpgradeInteraction(position); // the Upgrade terminal, across the plaza
+            if (upgrade != null) return upgrade;
+            var page = runs.PageInteraction(position); // a report page in front of its tower
+            if (page != null) return page;
             var pickup = runs.PickupInteraction(position); // something an Overwriter knocked out of his memory
             if (pickup != null) return pickup;
             var doors = inRealCity ? realCity.Doors : city.Doors;
@@ -447,7 +473,7 @@ namespace RepoCity
         /// A table's shift is free roam: no clock, no Overwriters, nothing paid, and going back costs nothing. Only the
         /// Dispatch terminal deploys a mission (dispatched), with its clock, contracts and obstacles.
         /// </summary>
-        IEnumerator Shift(RealCityEntry to, bool dispatched = false)
+        IEnumerator Shift(RealCityEntry to, bool dispatched = false, Run.MissionDef mission = null)
         {
             // During a run, shifting back without extracting abandons it: the run fails, and the run director brings
             // Repo Man home to the plaza.
@@ -462,7 +488,7 @@ namespace RepoCity
             int repo = insideRepo;
             yield return FadeTo(1f, 0.45f);
             // The Dispatch terminal deploys Repo Man on a mission: a run starts (the clock waits until he's standing in it).
-            bool deploying = to != null && dispatched && runs.Session.Deploy(to.name);
+            bool deploying = to != null && dispatched && runs.Session.Deploy(to.name, mission);
             if (to != null)
             {
                 hud.SetTitle($"Shifting to {to.name}...");
@@ -509,13 +535,7 @@ namespace RepoCity
             {
                 // The clock starts now. With no contract to take (nothing to repair here), the exit opens right away.
                 runs.Session.Arrived(contracts);
-                var s = runs.Session;
-                string task = s.Contracts.Count == 0
-                    ? "Nothing to repair here, so the extraction point is open: follow the gold marker."
-                    : $"Contract: {Run.ContractBook.Describe(s.Contracts[0].Def)}" +
-                      (s.Contracts.Count > 1 ? $" (and {s.Contracts.Count - 1} more)" : "") + ". Follow the red beacon; it opens the extraction point.";
-                hud.Toast($"{(s.Drill ? "DRILL" : "RUN")} STARTED: {Run.RunDirector.Clock(s.Length)} on the clock in {realCity.Manifest.name}.\n" +
-                          task + "\nRepairs are uncommitted until you extract." + cameOut, 8f);
+                hud.Toast(runs.ArrivalText(cameOut), 8f);
                 yield break;
             }
             hud.Toast(toReal
@@ -566,13 +586,25 @@ namespace RepoCity
             yield return Shift(to);
         }
 
-        /// <summary>The Dispatch terminal's deploy: into a real city, coming out of a tower a short walk from the first contract.</summary>
-        public IEnumerator Deploy(RealCityEntry to)
+        /// <summary>
+        /// The Dispatch terminal's deploy: into a real city, coming out of a tower a short walk from the first contract. A
+        /// story mission (the Story tab) sets the run's clock, contracts and obstacles; without one it's a contract run.
+        /// </summary>
+        public IEnumerator Deploy(RealCityEntry to, Run.MissionDef mission = null)
         {
             if (busy || !gameStarted || inRealCity || interior != null) yield break;
             CloseMap();
             insideRepo = -1;
-            yield return Shift(to, dispatched: true);
+            yield return Shift(to, dispatched: true, mission: mission);
+        }
+
+        /// <summary>Dispatch's Travel tab: free roam in a real city (no run), out of its first tower; any table brings him back.</summary>
+        public IEnumerator Travel(RealCityEntry to)
+        {
+            if (busy || !gameStarted || inRealCity || interior != null) yield break;
+            CloseMap();
+            insideRepo = -1;
+            yield return Shift(to);
         }
 
         /// <summary>For the web build's run test: out of the building he's in, by its door, as E at the exit does it.</summary>
@@ -767,6 +799,18 @@ namespace RepoCity
             var look = bug.transform.position - player.transform.position;
             look.y = 0f;
             if (look.sqrMagnitude > 0.01f) player.transform.rotation = Quaternion.LookRotation(look);
+            // Mission 3: this crack is a merge conflict, fixed at the console. Walking away leaves it broken.
+            if (runs.PuzzleAt(insideRepo))
+            {
+                bool merged = false;
+                yield return runs.MergeConsole(insideRepo, solved => merged = solved);
+                if (!merged)
+                {
+                    player.Frozen = false;
+                    busy = false;
+                    yield break;
+                }
+            }
             player.character.Play(CodeCharacter.Action.FixBug);
             yield return new WaitForSeconds(3.5f);
             bug.Fix();
@@ -783,7 +827,9 @@ namespace RepoCity
                     ? $"+ Commit Fragment (2).   Memory {run.Memory.Used}/{run.Memory.Capacity}, uncommitted until you extract."
                     : run.PendingOffer.HasValue ? "Memory is full: replace something, or leave the Commit Fragment." : "";
                 string contract = run.ContractsDone > done ? $"Contract complete ({run.ContractsDone} of {run.Contracts.Count}). " : "";
-                hud.Toast($"Fixed {issue}\n{contract}{reward}" + (!wasOpen && run.ExtractionOpen ? "\nThe extraction point is open: follow the gold marker." : ""), 5f);
+                string line = run.ContractsDone > done ? runs.RepairLine() : ""; // a story mission's word on it
+                hud.Toast($"Fixed {issue}\n{contract}{reward}" + (!wasOpen && run.ExtractionOpen ? "\nThe extraction point is open: follow the gold marker." : "") +
+                          (line.Length > 0 ? $"\n\"{line}\"" : ""), 5f);
             }
             else if (inRealCity) hud.Toast($"Fixed {issue}\n{Run.StoryLines.Get("free.fix")}", 4.5f); // free roam: it heals, but pays nothing
             else hud.Toast($"Fixed {issue}\n+1 contribution{(city.Bugs.AllClear(insideRepo) ? "   (that's every bug here)" : "")}", 3.5f);

@@ -64,6 +64,50 @@
       "p_base_freq": 0.36, "p_arp_mod": -0.22, "p_arp_speed": 0.5, "p_repeat_speed": 0.3,
       "p_env_attack": 0, "p_env_sustain": 0.55, "p_env_punch": 0, "p_env_decay": 0.3,
       "sound_vol": 0.5
+    },
+    "toggle": {
+      "for": "A light flips on the merge console: a short, dry blip.",
+      "wave_type": 0, "p_duty": 0.5,
+      "p_base_freq": 0.45,
+      "p_env_attack": 0, "p_env_sustain": 0.06, "p_env_punch": 0.2, "p_env_decay": 0.15,
+      "p_hpf_freq": 0.1, "sound_vol": 0.22
+    },
+    "merge": {
+      "for": "A clean merge: the console resolves with a rising chime.",
+      "wave_type": 2,
+      "p_base_freq": 0.4, "p_arp_mod": 0.35, "p_arp_speed": 0.45,
+      "p_env_attack": 0, "p_env_sustain": 0.25, "p_env_punch": 0.1, "p_env_decay": 0.45,
+      "sound_vol": 0.22
+    },
+    "alarm": {
+      "for": "A bad merge (a reset, or walking away from the console): a harsh two-tone that carries.",
+      "wave_type": 1,
+      "p_base_freq": 0.35, "p_arp_mod": -0.4, "p_arp_speed": 0.5, "p_repeat_speed": 0.45,
+      "p_vib_strength": 0.2, "p_vib_speed": 0.6,
+      "p_env_attack": 0, "p_env_sustain": 0.45, "p_env_punch": 0, "p_env_decay": 0.25,
+      "p_lpf_freq": 0.75, "sound_vol": 0.26
+    },
+    "page": {
+      "for": "A report page recovered: a quick rising chirp.",
+      "wave_type": 0, "p_duty": 0.35,
+      "p_base_freq": 0.38, "p_freq_ramp": 0.25,
+      "p_env_attack": 0, "p_env_sustain": 0.08, "p_env_punch": 0.35, "p_env_decay": 0.22,
+      "sound_vol": 0.3
+    },
+    "uplink": {
+      "for": "An uplink opens or closes: a soft swell.",
+      "wave_type": 2,
+      "p_base_freq": 0.28, "p_freq_ramp": 0.12,
+      "p_vib_strength": 0.15, "p_vib_speed": 0.4,
+      "p_env_attack": 0.1, "p_env_sustain": 0.35, "p_env_punch": 0, "p_env_decay": 0.4,
+      "sound_vol": 0.4
+    },
+    "buy": {
+      "for": "An upgrade bought at the Upgrade terminal: a bright two-step.",
+      "wave_type": 0,
+      "p_base_freq": 0.48, "p_arp_mod": 0.5, "p_arp_speed": 0.55,
+      "p_env_attack": 0, "p_env_sustain": 0.12, "p_env_punch": 0.5, "p_env_decay": 0.3,
+      "sound_vol": 0.3
     }
   }
 }

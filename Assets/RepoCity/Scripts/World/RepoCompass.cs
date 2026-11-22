@@ -34,6 +34,13 @@ namespace RepoCity
         readonly List<Compass_Marker> markers = new List<Compass_Marker>();
         Texture2D diamond;
 
+        /// <summary>Losing signal: 0 to 1, how hard the strip jitters (it lies about the heading).</summary>
+        public float Jitter { get; set; }
+        /// <summary>Losing signal's last stage: no compass at all.</summary>
+        public bool Lost { get; set; }
+        float jitterAt, jitterX, shownX;
+        VisualElement wrapper;
+
         /// <summary>Whether the strip is on screen.</summary>
         public bool Shown => shown && root != null;
         /// <summary>The heading readout, e.g. "090°".</summary>
@@ -69,6 +76,7 @@ namespace RepoCity
 
         public void SetShown(bool on)
         {
+            on &= !Lost;
             if (on == shown) return;
             shown = on;
             if (root != null) root.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
@@ -88,6 +96,8 @@ namespace RepoCity
             heading = new Label("000°") { name = "repo-city-heading", pickingMode = PickingMode.Ignore };
             heading.AddToClassList("repo-city-heading");
             wrapper?.Add(heading);
+            this.wrapper = wrapper;
+            shownX = 0f;
             root.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
             markers.Clear(); // the old ones went with the old UI
             signature = "";
@@ -98,11 +108,23 @@ namespace RepoCity
             if (controller == null || root == null || game == null) return;
             Sync();
             Declutter();
+            // Losing signal: the strip jumps a little left and right, and the heading reads wrong by as much.
+            if (Jitter > 0f && Time.unscaledTime >= jitterAt)
+            {
+                jitterAt = Time.unscaledTime + Random.Range(0.06f, 0.2f);
+                jitterX = Random.value < 0.3f ? Random.Range(-60f, 60f) * Jitter : Random.Range(-10f, 10f) * Jitter;
+            }
+            else if (Jitter <= 0f) jitterX = 0f;
+            if (wrapper != null && jitterX != shownX)
+            {
+                shownX = jitterX;
+                wrapper.style.translate = new StyleTranslate(new Translate(new Length(jitterX), new Length(0f)));
+            }
             var cam = Camera.main;
             if (cam != null && heading != null)
             {
                 var f = cam.transform.forward;
-                int deg = Mathf.RoundToInt(Mathf.Repeat(Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg, 360f)) % 360;
+                int deg = Mathf.RoundToInt(Mathf.Repeat(Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg - jitterX * 0.5f, 360f)) % 360;
                 string text = deg.ToString("000") + "°";
                 if (heading.text != text) heading.text = text;
             }
@@ -165,7 +187,7 @@ namespace RepoCity
             if (!game.InRealCity)
                 foreach (var d in city.Doors)
                     if (city.Bugs.IsFlagged(d.repoIndex)) ok &= Add(d.position, BugColor, false);
-            var wp = game.ActiveWaypoint; // set on the map: gold, with a bright rim
+            var wp = game.ShownWaypoint; // set on the map: gold, with a bright rim (gone while the signal's down)
             if (wp != null)
             {
                 var marker = controller.add_marker(wp.position, null, CityMap.WaypointColor);

@@ -39,6 +39,8 @@ namespace RepoCity.Run
         readonly List<Hazard> hazards = new List<Hazard>();
         readonly List<(Vector3 at, float clear)> keepClear = new List<(Vector3, float)>();
         public IReadOnlyList<Hazard> Hazards => hazards;
+        /// <summary>A dome came up (the run director's mission lines watch for the first).</summary>
+        public event System.Action<Hazard> Spawned;
         /// <summary>Repo Man is inside an active dome this frame, losing Integrity.</summary>
         public bool Hurting { get; private set; }
         /// <summary>The shield material loaded (false: the domes fall back to the plain glow material).</summary>
@@ -192,6 +194,7 @@ namespace RepoCity.Run
             h.ring = BuildRing(center, radius, game.glowMaterial);
             hazards.Add(h);
             Animate(h);
+            Spawned?.Invoke(h);
             return h;
         }
 

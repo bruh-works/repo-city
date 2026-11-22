@@ -28,6 +28,10 @@ namespace RepoCity.Run
         public Vector3 DoorPosition => game.OutdoorPosition;
         /// <summary>Seconds of being seen to fill a detection meter (stealth upgrades raise it).</summary>
         public float DetectSeconds { get; set; } = 1f;
+        /// <summary>A mission's fixed patrol count, whatever the stage (0: by stage, 1 / 2 / 4 / 6).</summary>
+        public int FixedCount { get; set; }
+        /// <summary>How many the stage (or the mission) calls for right now.</summary>
+        public int Wanted => FixedCount > 0 ? FixedCount : PerStage[Mathf.Clamp(director.Session.Stage, 0, PerStage.Length - 1)];
         public int Chasing { get { int n = 0; foreach (var a in Agents) if (a.Current == Overwriter.State.Chase) n++; return n; } }
         public int Hits { get; private set; }
 
@@ -100,8 +104,7 @@ namespace RepoCity.Run
             lastTarget = p;
 
             // As many as the stage calls for.
-            int want = PerStage[Mathf.Clamp(director.Session.Stage, 0, PerStage.Length - 1)];
-            if (Agents.Count < want) SpawnAway_();
+            if (Agents.Count < Wanted) SpawnAway_();
 
             // One street search a frame.
             while (searches.Count > 0)
@@ -151,6 +154,26 @@ namespace RepoCity.Run
         public void Alert(Vector3 ring)
         {
             foreach (var a in Agents) a.Alert(ring);
+        }
+
+        /// <summary>
+        /// Noise at a spot (a bad merge at a console): the <paramref name="count"/> nearest head there to search. Those
+        /// already chasing him keep chasing. How many were sent.
+        /// </summary>
+        public int Investigate(Vector3 at, int count)
+        {
+            var order = new List<(float d, Overwriter a)>();
+            foreach (var a in Agents)
+            {
+                if (a == null || a.Current == Overwriter.State.Chase || a.Current == Overwriter.State.Stunned) continue;
+                var d = a.transform.position - at;
+                d.y = 0f;
+                order.Add((d.sqrMagnitude, a));
+            }
+            order.Sort((x, y) => x.d.CompareTo(y.d));
+            int sent = 0;
+            for (int i = 0; i < order.Count && sent < count; i++, sent++) order[i].a.Alert(at);
+            return sent;
         }
 
         /// <summary>The Revert pulse: those within <paramref name="range"/> m forget him for a while. How many it caught.</summary>

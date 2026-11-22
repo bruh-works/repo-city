@@ -373,6 +373,330 @@ namespace RepoCity.EditorTools
         }
 
         // camtest: start a game and ride.
+        // The story missions from Dispatch's Story tab (Resources/Missions/missions.json), after mission 1: Travel's free
+        // roam; mission 2's two patrols, a failed try and its retry, and the Upgrade terminal it opens (purchases that
+        // persist); mission 3's merge console (a bad merge sends an Overwriter to the door, a clean one fixes the crack);
+        // mission 4's report pages, uplinks with conditions and losing signal, stage by stage; and the chain's end.
+        static IEnumerator MissionChain(RepoCityGame game, PlayerController player, FieldInfo interiorField)
+        {
+            var runs = game.Runs;
+            var session = runs.Session;
+            var store = runs.Store;
+            Check(MissionBook.All.Count == 4 && MissionBook.Next(store.Data)?.id == "m2" && MissionBook.Unlocked(store.Data, "contracts") &&
+                  MissionBook.Unlocked(store.Data, "travel") && !runs.UpgradeShown,
+                  "the story so far: mission 1 done (Contracts and Travel open), mission 2 next, no Upgrade terminal yet");
+
+            // Travel: free roam from Dispatch, and home through a tower's table.
+            yield return OpenDispatch(game, player);
+            runs.DispatchShow(DispatchTab.Travel);
+            yield return 0.4f;
+            Check(runs.Tab == DispatchTab.Travel && runs.ScreenText.Contains("Free roam") && runs.ScreenText.Contains("Sydney") && runs.ScreenText.Contains("Dubai"),
+                  "Dispatch's Travel tab lists every city for free roam");
+            GameViewShot("dispatch-travel.png");
+            yield return 0.4f;
+            int runBefore = session.RunId;
+            runs.DispatchTravel("sydney");
+            for (int i = 0; i < 200 && (!game.InRealCity || player.Frozen); i++) yield return 0.25f;
+            Check(game.InRealCity && game.Real.Manifest?.slug == "sydney" && !session.InRun && session.RunId == runBefore &&
+                  game.RunHudText == StoryLines.Get("free.hud", ("city", game.Real.Manifest?.name)),
+                  $"Travel shifts him to {game.Real.Manifest?.name} in free roam: no run, no clock; the panel reads \"{game.RunHudText}\"");
+            int home = game.Real.Doors.Count > 0 ? game.Real.Doors[0].repoIndex : -1;
+            game.StartCoroutine(game.ShiftFromRepo(null, home));
+            for (int i = 0; i < 120 && (game.InRealCity || player.Frozen); i++) yield return 0.25f;
+            Check(!game.InRealCity && !session.InRun && session.RunId == runBefore, "and a tower's table brings him home, nothing lost");
+
+            // Mission 2, Root access: two Overwriters on patrol, whatever the stage.
+            var m2 = MissionBook.Get("m2");
+            yield return OpenDispatch(game, player);
+            Check(runs.Tab == DispatchTab.Story && runs.ScreenText.Contains("MISSION 2: ROOT ACCESS") && runs.ScreenText.Contains("Palo Alto") &&
+                  runs.ScreenText.Contains("2 Overwriters on patrol") && runs.ScreenText.Contains(StoryLines.Get("m2.brief.1")),
+                  "the Story tab offers mission 2, Root access, in Palo Alto: two Overwriters on patrol, and the briefing about them");
+            runs.DispatchStory();
+            yield return WaitActive(session, player);
+            yield return 1.5f;
+            int atStart = runs.Squad.Agents.Count;
+            session.SetRemaining(session.Length * (1f - 12f / 18f) - 1f); // Critical overwrite: a contract run would have 4
+            yield return 1.0f;
+            string fix2 = session.Contracts.Count > 0 ? StoryLines.Get("m2.obj.1", ("repo", session.Contracts[0].Def.repo)) : "(no contract)";
+            Check(session.Mission == m2 && session.Length == 720f && session.Contracts.Count == 1 && runs.Squad.FixedCount == 2 && atStart == 2 &&
+                  runs.Squad.Agents.Count == 2 && session.Stage == 2 && game.RunHudText.StartsWith("MISSION 2") && game.RunHudText.Contains(fix2),
+                  $"mission 2 deploys to {session.City}: 12:00, 1 contract, and 2 Overwriters on patrol, still 2 in Critical overwrite; the panel reads \"{LineWith(game.RunHudText, "Fix")}\"");
+            GameViewShot("m2-run.png");
+            yield return 0.4f;
+            // A failed try (out of time): the mission stays open, and the Story tab says how it went.
+            runs.Squad.Clear();
+            session.SetRemaining(1f);
+            yield return WaitScreen(runs);
+            Check(session.End == RunEnd.OutOfTime && runs.ScreenText.Contains("Mission 2 (Root access) is still open") && !store.Data.missionsDone.Contains("m2") &&
+                  MissionBook.Next(store.Data) == m2,
+                  "out of time, mission 2 fails: the loss screen says it's still open, and it's still next in the save");
+            runs.DismissScreen();
+            for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
+            yield return OpenDispatch(game, player);
+            Check(runs.ScreenText.Contains("MISSION 2: ROOT ACCESS") && runs.ScreenText.Contains("Last try: the window closed"),
+                  "Dispatch offers it again, with how the last try ended");
+            GameViewShot("dispatch-retry.png");
+            yield return 0.4f;
+            runs.DispatchStory();
+            yield return WaitActive(session, player);
+            runs.Squad.Clear();
+            runs.Squad.enabled = false; // the retry's repair and push, on their own
+            yield return FixFirstContract(game, player, interiorField);
+            Check(session.ExtractionOpen && session.ContractsDone == 1 && runs.Exits.Count == 1, "the retry: the crack is fixed and the uplink opens");
+            if (runs.Exits.Count > 0) yield return ExtractAt(game, player, runs.Exits[0]);
+            runs.Squad.enabled = true;
+            Check(session.End == RunEnd.Extracted && runs.ScreenText.Contains("MISSION 2 COMPLETE: Root access") && runs.ScreenText.Contains(StoryLines.Get("m2.debrief")) &&
+                  runs.ScreenText.Contains("the Upgrade terminal") && runs.ScreenText.Contains(StoryLines.Get("upgrade.intro")) &&
+                  store.Data.missionsDone.Contains("m2") && runs.UpgradeShown && MissionBook.Next(store.Data)?.id == "m3",
+                  "extracted, mission 2 is done: its debrief, and the Upgrade terminal opens on the plaza");
+            GameViewShot("m2-commit.png");
+            yield return 0.4f;
+            runs.DismissScreen();
+            for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
+
+            // The Upgrade terminal: banked score buys upgrades; they're saved, and the next mission brings them.
+            store.Data.score += 1000; // the test's runs bank little: enough to buy two
+            store.Save();
+            player.Teleport(runs.UpgradeSpot + Vector3.up * 0.1f, Quaternion.identity);
+            yield return 0.5f;
+            Check(Prompt(player).StartsWith("E  Upgrade terminal"), $"at the Upgrade terminal the prompt reads \"{Prompt(player)}\"");
+            player.Current?.run?.Invoke();
+            yield return 0.5f;
+            int spendable = Upgrades.Spendable(store.Data);
+            Check(runs.UpgradeOpen && runs.ScreenText.StartsWith("UPGRADE TERMINAL") && runs.ScreenText.Contains("Memory +2") && runs.ScreenText.Contains("Stealth"),
+                  "E opens it: the upgrades, with their tiers and prices");
+            runs.UpgradeChoose("memory");
+            yield return 0.3f;
+            runs.UpgradeChoose("integrity");
+            yield return 0.3f;
+            GameViewShot("upgrade-terminal.png");
+            yield return 0.4f;
+            runs.UpgradeChoose(null);
+            for (int i = 0; i < 12 && (runs.UpgradeOpen || player.Frozen); i++) yield return 0.25f;
+            var reread = new ProgressionStore(SmokeSave);
+            reread.Load();
+            Check(!runs.UpgradeOpen && Upgrades.Tier(store.Data, "memory") == 1 && Upgrades.Tier(store.Data, "integrity") == 1 &&
+                  Upgrades.Spendable(store.Data) == spendable - 600 && Upgrades.Tier(reread.Data, "memory") == 1 && Upgrades.Tier(reread.Data, "integrity") == 1 &&
+                  reread.Data.spent == store.Data.spent && reread.Data.score == store.Data.score,
+                  $"buying Memory +2 and Max Integrity +20 spends 600 of the score ({Upgrades.Spendable(store.Data):N0} left to spend, score still {store.Data.score:N0}); " +
+                  "both are in the save when it loads again");
+
+            // Mission 3, Merge conflict: the crack is a Lights Out console, and a bad merge is loud.
+            yield return OpenDispatch(game, player);
+            Check(runs.ScreenText.Contains("MISSION 3: MERGE CONFLICT") && runs.ScreenText.Contains("a merge console at the crack"),
+                  "the Story tab offers mission 3, Merge conflict, with a merge console at the crack");
+            runs.DispatchStory();
+            yield return WaitActive(session, player);
+            yield return 1.0f;
+            Check(session.Mission?.id == "m3" && session.Memory.Capacity == 12 && session.Integrity == 120 && session.Contracts.Count == 1 &&
+                  runs.Squad.Graph != null && runs.Squad.FixedCount == 0,
+                  $"mission 3 deploys to {session.City} with the upgrades: memory {session.Memory.Capacity}, Integrity {session.Integrity}; Overwriters by stage");
+            string crackRepo = session.Contracts.Count > 0 ? session.Contracts[0].Def.repo : "";
+            int crackIndex = Array.FindIndex(game.city.City.repos, r => r.id == crackRepo);
+            yield return EnterTower(game, player, interiorField, crackIndex);
+            var inside = interiorField.GetValue(game) as Interior;
+            var crack = inside?.spots.Find(sp => sp.bug != null && !sp.bug.Fixed);
+            if (crack == null) { Check(false, $"inside {crackRepo}, the crack to resolve"); yield break; }
+            player.Teleport(crack.position + Vector3.up * 0.1f, player.transform.rotation);
+            yield return 0.6f;
+            player.Current?.run?.Invoke();
+            yield return 0.5f;
+            Check(runs.PuzzleOpen && runs.Console.Board != null && !runs.Console.Board.Solved && runs.MenuOpen,
+                  $"E at the crack opens the merge console: {runs.Console.Board?.Lit} of 25 lights on");
+            GameViewShot("m3-console.png");
+            yield return 0.4f;
+            // Starting over is a bad merge: the alarm, and the Overwriter on its beat heads for the tower's door.
+            var walker = runs.Squad.Agents.Count > 0 ? runs.Squad.Agents[0] : null;
+            runs.Console.TestReset();
+            yield return 0.3f;
+            Check(runs.Alarms == 1 && runs.Said.Contains("m3.puzzle.fail") && walker != null && walker.Current == Overwriter.State.Alerted,
+                  $"starting over is a bad merge: \"{StoryLines.Get("m3.puzzle.fail")}\", and the Overwriter on patrol heads for the door ({walker?.Current})");
+            runs.Console.TestQuit();
+            yield return 0.5f;
+            Check(!runs.PuzzleOpen && runs.Alarms == 2 && !crack.bug.Fixed && session.ContractsDone == 0 && !player.Frozen,
+                  "walking away is another bad merge, and the crack stays open");
+            runs.Squad.Clear();
+            runs.Squad.enabled = false;
+            // A clean merge: the layout's own presses, again.
+            player.Current?.run?.Invoke();
+            yield return 0.5f;
+            var board = runs.Console.Board;
+            if (board != null)
+                foreach (var press in board.Solution) { runs.Console.TestPress(press.x, press.y); yield return 0.2f; }
+            for (int i = 0; i < 60 && (!crack.bug.Fixed || player.Frozen); i++) yield return 0.25f;
+            Check(board != null && board.Solved && runs.Said.Contains("m3.puzzle.done") && crack.bug.Fixed && session.ContractsDone == 1 && session.ExtractionOpen,
+                  $"a clean merge in {board?.Moves} moves (all {(board != null && board.Lit == 0 ? "off" : "on")}): \"{StoryLines.Get("m3.puzzle.done")}\", the crack is fixed and the uplink opens");
+            yield return LeaveTower(game, player, interiorField);
+            if (runs.Exits.Count > 0) yield return ExtractAt(game, player, runs.Exits[0]);
+            runs.Squad.enabled = true;
+            Check(session.End == RunEnd.Extracted && runs.ScreenText.Contains("MISSION 3 COMPLETE: Merge conflict") && runs.ScreenText.Contains(StoryLines.Get("m3.debrief")) &&
+                  !runs.ScreenText.Contains(StoryLines.Get("archive.intro")) && store.Data.missionsDone.Contains("m3") && MissionBook.Unlocked(store.Data, "archive"),
+                  "mission 3 is done: its debrief; the Archive is opened in the save, but its line waits for the Archive terminal");
+            runs.DismissScreen();
+            for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
+
+            // Mission 4, Network incident: report pages, uplinks with conditions, and losing signal.
+            yield return OpenDispatch(game, player);
+            Check(runs.ScreenText.Contains("MISSION 4: NETWORK INCIDENT") && runs.ScreenText.Contains("losing signal"),
+                  "the Story tab offers mission 4, Network incident: report pages, uplinks with conditions, losing signal");
+            runs.DispatchStory();
+            yield return WaitActive(session, player);
+            runs.Squad.Clear();
+            runs.Squad.enabled = false;
+            runs.Field.enabled = false; // the pages, uplinks and signal on their own (no domes)
+            yield return 0.5f;
+            Check(session.Mission?.id == "m4" && session.Contracts.Count == 0 && runs.PagesPlaced == 3 && runs.PagesLeft == 3 && !session.ExtractionOpen &&
+                  runs.Exits.Count == 0 && game.ActiveWaypoint != null && game.ActiveWaypoint.label.StartsWith("Report page") &&
+                  game.RunHudText.Contains(StoryLines.Get("m4.obj.1", ("n", "0"))),
+                  $"mission 4 deploys to {session.City}: no crack, 3 report pages on towers, no uplink until they're found; the panel reads \"{LineWith(game.RunHudText, "pages")}\"");
+            runs.PageSpot(0, out var page0);
+            player.Teleport(page0 + Vector3.up * 0.1f, Quaternion.identity);
+            yield return 0.5f;
+            Check(Prompt(player).StartsWith("E  Recover report page 1 of 3"), $"at the first page's tower the prompt reads \"{Prompt(player)}\"");
+            player.Current?.run?.Invoke();
+            yield return 0.4f;
+            Check(session.PagesFound == 1 && session.Memory.CountOf(ItemKind.ArchiveData) == 1 && GameSounds.Last == "page" && runs.LastLine == "doc.35014.p1",
+                  "E takes it: Archive Data into memory, and the page's text on screen");
+            GameViewShot("m4-page.png");
+            yield return 0.4f;
+            runs.TakePage(1);
+            runs.TakePage(2);
+            yield return 0.4f;
+            var far = runs.Exits.Count > 0 ? runs.Exits[0] : null;
+            var last = runs.Exits.Count > 1 ? runs.Exits[1] : null;
+            Check(session.PagesFound == 3 && session.ExtractionOpen && far != null && far.kind == ExitKind.Far && far.open && last != null &&
+                  last.kind == ExitKind.LastChance && !last.open && game.ActiveWaypoint?.label == "Far uplink" && Flat(far.at - last.at) > 140f,
+                  $"the third page opens the uplinks: the far one ({Flat(far != null ? far.at - player.transform.position : Vector3.zero):N0} m, open) and the last-chance one (shut until the Final window)");
+            // Network degradation: the compass starts lying.
+            session.SetRemaining(session.Length * (1f - 7f / 18f) - 1f);
+            yield return 0.6f;
+            Check(runs.SignalLevel == 1 && game.compass != null && game.compass.Jitter > 0f && !game.compass.Lost && runs.Said.Contains("m4.signal.1") &&
+                  !game.Map.Dark && game.ShownWaypoint != null,
+                  $"Network degradation: the compass jitters: \"{StoryLines.Get("m4.signal.1")}\"");
+            // Critical overwrite: the far uplink closes, the map goes dark, the waypoint goes off.
+            session.SetRemaining(session.Length * (1f - 12f / 18f) - 1f);
+            yield return 0.6f;
+            Check(runs.SignalLevel == 2 && game.Map.Dark && game.ShownWaypoint == null && game.ActiveWaypoint != null && runs.Said.Contains("m4.signal.2") &&
+                  runs.Said.Contains("exit.far.closed") && far != null && !far.open && last != null && !last.open,
+                  "Critical overwrite: the far uplink closes, the map goes dark and the waypoint goes off the compass and the map");
+            game.OpenMap();
+            yield return 0.8f;
+            Check(game.Map.IsOpen && game.Map.RepoMarks == 0, "the dark map shows streets and names only: no towers, no waypoint, no Repo Man");
+            GameViewShot("m4-map-dark.png");
+            yield return 0.4f;
+            game.CloseMap();
+            yield return 0.3f;
+            if (far != null)
+            {
+                player.Teleport(far.at + Vector3.up * 0.1f, Quaternion.identity);
+                yield return 0.4f;
+                Check(runs.Prompt != null && runs.Prompt.StartsWith("This uplink is closed") && session.State == RunState.Active,
+                      $"in the far uplink's ring the prompt reads \"{runs.Prompt}\"");
+            }
+            // The Final window: the compass is gone, the last-chance uplink opens, only its edge marker flickers.
+            session.SetRemaining(session.Length * (1f - 16f / 18f) - 1f);
+            yield return 0.6f;
+            Check(runs.SignalLevel == 3 && game.compass.Lost && !game.compass.Shown && last != null && last.open && runs.Said.Contains("exit.last.open") &&
+                  runs.Edges.Shown == 1,
+                  $"the Final window: the compass is gone, the last-chance uplink opens (\"{StoryLines.Get("exit.last.open")}\"), and its edge marker is the only one");
+            if (last != null) player.Teleport(last.at + new Vector3(RunDirector.Radius + 14f, 0.1f, 0f), Quaternion.identity);
+            yield return 0.4f;
+            GameViewShot("m4-final.png");
+            yield return 0.4f;
+            if (last != null) yield return ExtractAt(game, player, last, true);
+            runs.Squad.enabled = true;
+            runs.Field.enabled = true;
+            Check(session.End == RunEnd.Extracted && session.LastRecord?.seconds > 0f && runs.ScreenText.Contains("MISSION 4 COMPLETE: Network incident") &&
+                  runs.ScreenText.Contains(StoryLines.Get("m4.debrief")) && runs.ScreenText.Contains("Archive Data") && store.Data.missionsDone.Contains("m4") &&
+                  MissionBook.Next(store.Data) == null && runs.SignalLevel == 0 && !game.Map.Dark && !game.WaypointDown && game.compass.Jitter == 0f && !game.compass.Lost,
+                  "a 30 s push at the last chance: mission 4 is done, the pages are banked, and home again the signal's back");
+            GameViewShot("m4-commit.png");
+            yield return 0.4f;
+            runs.DismissScreen();
+            for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
+            yield return OpenDispatch(game, player);
+            Check(runs.Tab == DispatchTab.Contracts && runs.DispatchOpen, "with every story mission done, Dispatch opens on Contracts");
+            runs.DispatchShow(DispatchTab.Story);
+            yield return 0.3f;
+            Check(runs.ScreenText.Contains("Every story mission so far is done"), "and the Story tab says more come with the next update");
+            runs.DispatchClose();
+            for (int i = 0; i < 12 && (runs.DispatchOpen || player.Frozen); i++) yield return 0.25f;
+        }
+
+        static IEnumerator OpenDispatch(RepoCityGame game, PlayerController player)
+        {
+            player.Teleport(game.Runs.DispatchSpot + Vector3.up * 0.1f, Quaternion.identity);
+            yield return 0.5f;
+            player.Current?.run?.Invoke();
+            yield return 0.5f;
+        }
+
+        static IEnumerator WaitActive(RunSession session, PlayerController player)
+        {
+            for (int i = 0; i < 200 && (session.State != RunState.Active || player.Frozen); i++) yield return 0.25f;
+        }
+
+        static IEnumerator WaitScreen(RunDirector runs)
+        {
+            for (int i = 0; i < 80 && (runs.Session.State != RunState.Hub || !runs.ScreenOpen); i++) yield return 0.25f;
+        }
+
+        // In through a tower's door in the real city (the repo's own tower), and out again by its exit.
+        static IEnumerator EnterTower(RepoCityGame game, PlayerController player, FieldInfo interiorField, int repoIndex)
+        {
+            if (repoIndex < 0 || !game.Real.TryDoor(repoIndex, out var door)) yield break;
+            player.Teleport(door.position + door.outward * 1.4f + Vector3.up * 0.1f, Quaternion.LookRotation(-door.outward));
+            yield return 0.5f;
+            player.Current?.run?.Invoke();
+            for (int i = 0; i < 60 && (interiorField.GetValue(game) == null || player.Frozen); i++) yield return 0.25f;
+        }
+
+        static IEnumerator LeaveTower(RepoCityGame game, PlayerController player, FieldInfo interiorField)
+        {
+            var inside = interiorField.GetValue(game) as Interior;
+            if (inside == null) yield break;
+            player.Teleport(inside.exit.position + Vector3.up * 0.1f, inside.spawnRotation);
+            yield return 0.5f;
+            player.Current?.run?.Invoke();
+            for (int i = 0; i < 40 && (interiorField.GetValue(game) != null || player.Frozen); i++) yield return 0.25f;
+        }
+
+        // The run's first contract: into its tower, fix the crack, and back out to the street.
+        static IEnumerator FixFirstContract(RepoCityGame game, PlayerController player, FieldInfo interiorField)
+        {
+            var session = game.Runs.Session;
+            if (session.Contracts.Count == 0) yield break;
+            string repo = session.Contracts[0].Def.repo;
+            yield return EnterTower(game, player, interiorField, Array.FindIndex(game.city.City.repos, r => r.id == repo));
+            var inside = interiorField.GetValue(game) as Interior;
+            var crack = inside?.spots.Find(sp => sp.bug != null && !sp.bug.Fixed);
+            if (crack == null) yield break;
+            player.Teleport(crack.position + Vector3.up * 0.1f, player.transform.rotation);
+            yield return 0.6f;
+            player.Current?.run?.Invoke();
+            for (int i = 0; i < 60 && (!crack.bug.Fixed || player.Frozen); i++) yield return 0.25f;
+            yield return LeaveTower(game, player, interiorField);
+        }
+
+        // Into an uplink's ring, holding E with time at 4x, until the run is extracted and the commit screen is up.
+        static IEnumerator ExtractAt(RepoCityGame game, PlayerController player, RunDirector.Exit exit, bool checkHold = false)
+        {
+            var runs = game.Runs;
+            var session = runs.Session;
+            player.Teleport(exit.at + Vector3.up * 0.1f, Quaternion.identity);
+            yield return 0.5f;
+            runs.TestHold = true;
+            Time.timeScale = 4f;
+            yield return 0.4f;
+            if (checkHold)
+                Check(session.State == RunState.Extracting && Mathf.Approximately(session.HoldTarget, RunDirector.LastChanceHold),
+                      $"the last-chance push is {session.HoldTarget:0} s");
+            for (int i = 0; i < 200 && session.State != RunState.Success && session.State != RunState.Hub; i++) yield return 0.1f;
+            Time.timeScale = 1f;
+            runs.TestHold = false;
+            yield return WaitScreen(runs);
+        }
+
         static IEnumerator CameraSteps()
         {
             Application.runInBackground = true;
@@ -477,15 +801,16 @@ namespace RepoCity.EditorTools
             bool creditsList = false;
             foreach (var t in Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None))
                 if (t.isActiveAndEnabled && t.text.Contains("UnityHFSM") && t.text.Contains("KinoGlitchURP")) creditsList = true;
-            bool creditsShield = false, creditsSearch = false;
+            bool creditsShield = false, creditsSearch = false, creditsMerge = false;
             foreach (var t in Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None))
             {
                 if (t.isActiveAndEnabled && t.text.Contains("shaders-stylised-shield") && t.text.Contains("dissolve-urp")) creditsShield = true;
                 if (t.isActiveAndEnabled && t.text.Contains("lib_fts") && t.text.Contains("Fastenshtein")) creditsSearch = true;
+                if (t.isActiveAndEnabled && t.text.Contains("Firnox/LightsOut")) creditsMerge = true;
             }
-            Check(creditsList && creditsShield && creditsSearch,
+            Check(creditsList && creditsShield && creditsSearch && creditsMerge,
                   "the Credits screen lists the run packages (UnityHFSM, GenericEventBus, LitMotion, KinoGlitchURP), the hazards' shaders (daniel-ilett) " +
-                  "and the map search (lib_fts, Fastenshtein)");
+                  "the map search (lib_fts, Fastenshtein) and the merge console's design (Firnox/LightsOut)");
             GameViewShot("play-credits.png");
             yield return 0.6f;
             mainMenu.ShowTitle();
@@ -1137,27 +1462,42 @@ namespace RepoCity.EditorTools
                 Check(torontoContracts != null && torontoContracts.contracts.Length >= 2 && bakedContracts > 20,
                       $"contracts are baked for {ContractBook.Manifest.cities.Length} cities, {bakedContracts} in all (Toronto {torontoContracts?.contracts.Length})");
 
-                // The Dispatch terminal on the plaza: Toronto for the drill.
+                // The Dispatch terminal on the plaza, with three tabs. A new save has only the Story tab: mission 1, the drill.
                 int lastRun = session.RunId; // the city visits above were free roam: no runs
                 player.Teleport(runs.DispatchSpot + Vector3.up * 0.1f, Quaternion.identity);
                 yield return 0.5f;
                 Check(Prompt(player).StartsWith("E  Dispatch"), $"at the Dispatch terminal on the plaza the prompt reads \"{Prompt(player)}\"");
                 player.Current?.run?.Invoke();
                 yield return 0.5f;
-                Check(runs.DispatchOpen && runs.ScreenText.StartsWith("DISPATCH") && runs.ScreenText.Contains("Toronto") && runs.ScreenText.Contains("recommended for the drill"),
-                      "E opens the Dispatch menu: the real cities and their contracts, Toronto recommended for the drill");
+                var m1 = MissionBook.Get("m1");
+                Check(m1 != null && runs.DispatchOpen && runs.Tab == DispatchTab.Story && runs.ScreenText.StartsWith("DISPATCH") &&
+                      runs.ScreenText.Contains("MISSION 1: FIRST PATCH") && runs.ScreenText.Contains("Toronto") && runs.ScreenText.Contains(StoryLines.Get("m1.brief.1")) &&
+                      runs.ScreenText.Contains("CONTRACTS (locked)") && runs.ScreenText.Contains("TRAVEL (locked)"),
+                      "E opens Dispatch on its Story tab: mission 1, First patch, in Toronto, with Contribution Man's briefing; Contracts and Travel are locked");
                 GameViewShot("run-dispatch.png");
                 yield return 0.6f;
-                runs.DispatchChoose("toronto");
+                runs.DispatchShow(DispatchTab.Contracts);
+                yield return 0.3f;
+                Check(runs.Tab == DispatchTab.Contracts && runs.ScreenText.Contains("Contracts open after mission 1"), "the locked Contracts tab says what opens it");
+                runs.DispatchShow(DispatchTab.Story);
+                yield return 0.3f;
+                runs.DispatchStory();
                 for (int i = 0; i < 200 && (session.State != RunState.Active || player.Frozen); i++) yield return 0.25f;
                 var firstContract = session.Contracts.Count > 0 ? session.Contracts[0].Def : null;
-                Check(session.State == RunState.Active && session.City == "Toronto" && session.Drill && session.RunId == lastRun + 1 && session.Integrity == 100 &&
-                      session.Memory.Count == 0 && store.Data.activeRunId == session.RunId && session.Contracts.Count == 1 && runs.BeaconCount == 1 &&
-                      game.ActiveWaypoint != null && game.ActiveWaypoint.label.StartsWith("Contract: "),
-                      $"Dispatch deploys run #{session.RunId} to Toronto: the {RunDirector.Clock(session.Length)} drill with 1 contract ({firstContract?.repo}: a red beacon " +
-                      $"and the waypoint), memory empty, written ahead to the save; the run panel reads \"{game.RunHudText.Replace('\n', ' ')}\"");
+                Check(session.State == RunState.Active && session.Mission == m1 && session.City == "Toronto" && session.Drill && session.RunId == lastRun + 1 &&
+                      session.Integrity == 100 && session.Memory.Count == 0 && store.Data.activeRunId == session.RunId && session.Contracts.Count == 1 &&
+                      runs.BeaconCount == 1 && runs.Squad.Graph == null && game.ActiveWaypoint != null && game.ActiveWaypoint.label.StartsWith("Contract: ") &&
+                      game.RunHudText.StartsWith("MISSION 1") && game.RunHudText.Contains(StoryLines.Get("m1.obj.1", ("repo", firstContract?.repo))),
+                      $"the Story tab deploys mission 1 as run #{session.RunId} to Toronto: the {RunDirector.Clock(session.Length)} drill with 1 contract ({firstContract?.repo}: " +
+                      $"a red beacon and the waypoint), no Overwriters, memory empty, written ahead to the save; the run panel reads \"{game.RunHudText.Replace('\n', ' ')}\"");
                 GameViewShot("run-contract.png");
                 yield return 0.6f;
+                // Mission 1's first dome gets Contribution Man's warning (once ever).
+                var domeAt = player.transform.position + player.transform.forward * 40f;
+                runs.Field.Spawn(domeAt, 5f);
+                yield return 0.2f;
+                Check(runs.Said.Contains("m1.dome"), $"the first dome of mission 1 gets its warning: \"{StoryLines.Get("m1.dome")}\"");
+                runs.Field.Clear();
                 float before = session.Remaining;
                 yield return 1.2f;
                 Check(session.Remaining < before - 0.5f, $"its clock counts down: {RunDirector.Clock(before)} to {RunDirector.Clock(session.Remaining)}");
@@ -1198,6 +1538,7 @@ namespace RepoCity.EditorTools
                         for (int i = 0; i < 60 && (!runBug.bug.Fixed || player.Frozen); i++) yield return 0.25f;
                         var away = runs.ExtractionPoint - runDoor.position;
                         away.y = 0f;
+                        Check(runs.Said.Contains("m1.fixed"), $"the fix gets mission 1's line: \"{StoryLines.Get("m1.fixed")}\"");
                         Check(session.ExtractionOpen && session.Repairs == 1 && session.ContractsDone == 1 && runs.BeaconCount == 0 && runs.MarkerShown &&
                               game.ActiveWaypoint?.label == "Extraction point" &&
                               session.Memory.Count == 1 && session.Memory.Used == 2 && session.Memory.Carried[0].kind == ItemKind.CommitFragment,
@@ -1240,6 +1581,11 @@ namespace RepoCity.EditorTools
                     Check(session.State == RunState.Hub && session.End == RunEnd.Extracted && !game.InRealCity && homeOffset.magnitude < 3f && runs.ScreenOpen &&
                           runs.ScreenText.Contains("fix(toronto): stabilized 1 repository") && runs.ScreenText.Contains("+ Commit Fragment"),
                           "after 20 s in the ring: back on Repo City's plaza with the fictional commit, \"fix(toronto): stabilized 1 repository\", + Commit Fragment");
+                    Check(runs.ScreenText.Contains("MISSION 1 COMPLETE: First patch") && runs.ScreenText.Contains(StoryLines.Get("m1.debrief")) &&
+                          runs.ScreenText.Contains("Mission 2 (Root access)") && runs.ScreenText.Contains("Dispatch's Travel tab") &&
+                          store.Data.missionsDone.Contains("m1") && MissionBook.Unlocked(store.Data, "contracts") && MissionBook.Unlocked(store.Data, "travel") &&
+                          MissionBook.Next(store.Data)?.id == "m2" && store.Data.history[store.Data.history.Count - 1].mission == "m1",
+                          "the commit screen says mission 1 is complete, with its debrief and what it opened (mission 2, Contracts, Travel); the save has it");
                     GameViewShot("run-commit.png");
                     yield return 0.6f;
                     var bankedData = store.Data;
@@ -1403,6 +1749,9 @@ namespace RepoCity.EditorTools
 
                 // The Overwriters: a run with them, from a patrol to a loss.
                 yield return OverwriterRun(game, player, drillCity, interiorField);
+
+                // The story missions: Travel, missions 2 to 4, the Upgrade terminal.
+                yield return MissionChain(game, player, interiorField);
 
                 // The board camera: riding Repo City's ring road and two dense real cities' streets.
                 yield return CameraChecks(game, player);

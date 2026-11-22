@@ -27,6 +27,12 @@ namespace RepoCity.Run
         public List<RunRecord> history = new List<RunRecord>();
         /// <summary>One-time lines already shown (story ids: "ow.first", "revert.tutorial", "patch.tutorial").</summary>
         public List<string> seen = new List<string>();
+        /// <summary>Story missions extracted (MissionBook ids), and what they opened ("contracts", "travel", "upgrade" ...).</summary>
+        public List<string> missionsDone = new List<string>();
+        public List<string> unlocked = new List<string>();
+        /// <summary>Upgrade terminal tiers bought, and the score spent on them (score stays the lifetime total).</summary>
+        public List<UpgradeTier> upgrades = new List<UpgradeTier>();
+        public int spent;
     }
 
     [Serializable]
@@ -49,6 +55,8 @@ namespace RepoCity.Run
         /// <summary>The ids of the contracts completed, of contractsTaken.</summary>
         public List<string> contracts = new List<string>();
         public int contractsTaken;
+        /// <summary>The story mission it was (empty: a contract run).</summary>
+        public string mission = "";
     }
 
     /// <summary>
@@ -98,6 +106,12 @@ namespace RepoCity.Run
                 Data = new SaveData();
                 LoadNote = $"the save couldn't be read ({e.GetType().Name}); kept it as {Key}.bad and started fresh";
             }
+            Data.missionsDone ??= new List<string>();
+            Data.unlocked ??= new List<string>();
+            Data.upgrades ??= new List<UpgradeTier>();
+            Data.seen ??= new List<string>();
+            // Saves from before the missions: the drill extracted is mission 1 done.
+            if (Data.extractions > 0) MissionBook.Complete(Data, MissionBook.Get("m1"));
             if (Data.banked == null || Data.banked.Length != Items.Kinds)
             {
                 var banked = new int[Items.Kinds];

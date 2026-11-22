@@ -24,6 +24,11 @@ namespace RepoCity
         const float CameraHeight = 1500f;
 
         public bool IsOpen { get; private set; }
+        /// <summary>
+        /// Losing signal (a story mission's Critical overwrite): only the streets and the names, no markers at all, not the
+        /// towers, the waypoint or Repo Man himself. Street names and landmark names still read.
+        /// </summary>
+        public bool Dark { get; set; }
         /// <summary>Half the map's height on screen, in meters.</summary>
         public float Zoom => zoom;
         public Vector3 Center => center;
@@ -186,7 +191,8 @@ namespace RepoCity
             if (real)
             {
                 header.text = $"{game.Real.Manifest.name.ToUpperInvariant()}  ·  MAP";
-                subheader.text = $"Real streets from OpenStreetMap, rebuilt in code  ·  {game.Real.Doors.Count} repos live here  ·  north is up";
+                subheader.text = Dark ? "SIGNAL LOST: no markers, not even you. The street names and landmarks still read."
+                                      : $"Real streets from OpenStreetMap, rebuilt in code  ·  {game.Real.Doors.Count} repos live here  ·  north is up";
                 credit.text = $"Map data {game.Real.Manifest.attribution}";
             }
             else
@@ -576,7 +582,7 @@ namespace RepoCity
                 foreach (int i in visible) positions.Add(game.Real.Doors[i].position);
                 NearestLabeled(positions);
                 FilterMarks = 0;
-                for (int k = 0; k < visible.Count; k++)
+                for (int k = 0; k < visible.Count && !Dark; k++)
                 {
                     var d = game.Real.Doors[visible[k]];
                     var repo = city.City.repos[d.repoIndex];
@@ -591,20 +597,21 @@ namespace RepoCity
                 if (landmarks != null)
                     foreach (var l in landmarks.Landmarks)
                     {
-                        specs.Add(new Spec { world = l.position, sprite = circle, color = LandmarkColor, size = 9f, priority = 4,
+                        specs.Add(new Spec { world = l.position, sprite = Dark ? null : circle, color = LandmarkColor, size = 9f, priority = 4, centered = Dark,
                                              label = $"<color=#ffe6a8>{l.name}</color>" });
                         LandmarkMarks++;
                     }
             }
-            RepoMarks = visible.Count;
-            var wp = game.ActiveWaypoint;
-            if (wp != null)
+            RepoMarks = Dark ? 0 : visible.Count;
+            var wp = game.ShownWaypoint;
+            if (wp != null && !Dark)
                 specs.Add(new Spec { world = wp.position, sprite = ring, color = WaypointColor, size = 30f, priority = 9, keepOnScreen = true,
                                      label = $"<color=#ffd65c>{wp.label}</color>\n<size=15>{FromRepoMan(wp.position)}</size>" });
             if (hoverRepo >= 0)
                 specs.Add(new Spec { world = hoverAt, sprite = ring, color = Color.white, size = Mathf.Clamp(hoverSize, 22f, 90f), priority = 8 });
             var f = game.Player.transform.forward;
-            specs.Add(new Spec { world = me, sprite = arrow, color = new Color(0.6f, 1f, 0.7f), size = 30f, priority = 10, keepOnScreen = true,
+            if (!Dark || !game.InRealCity)
+                specs.Add(new Spec { world = me, sprite = arrow, color = new Color(0.6f, 1f, 0.7f), size = 30f, priority = 10, keepOnScreen = true,
                                  rotation = -Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg, label = "<color=#a6ffb8>Repo Man</color>" });
 
             // Place labels by priority, each on the free side of its mark (or not at all), then draw low to high.

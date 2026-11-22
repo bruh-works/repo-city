@@ -1,0 +1,444 @@
+using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace RepoCity.Run
+{
+    /// <summary>The kinds of uplink (extraction point): the plain one, and mission 4's two with conditions.</summary>
+    public enum ExitKind { Uplink, Far, LastChance }
+
+    // The run's way out, and what mission 4 adds: uplinks with conditions (a far one that closes in Critical overwrite, a
+    // last-chance one that opens only in the Final window with a 30 s push), report pages to recover from towers before
+    // any uplink opens, and losing signal stage by stage (the compass jitters, then the map goes dark and the waypoint
+    // off, then the compass goes and only the nearest uplink's edge marker flickers).
+    public partial class RunDirector
+    {
+        /// <summary>A last-chance uplink's push (the plan: it opens only in the Final window, and it's a long push).</summary>
+        public const float LastChanceHold = 30f;
+        const float FarDistance = 420f, FarMin = 300f, LastDistance = 170f, LastMin = 100f;
+        static readonly Color FarColor = new Color(0.35f, 0.85f, 1f), LastColor = new Color(1f, 0.5f, 0.28f);
+        static readonly Color PageColor = new Color(0.78f, 0.9f, 1f);
+
+        public sealed class Exit
+        {
+            public ExitKind kind;
+            public Vector3 at;
+            public bool open;
+            /// <summary>Its push, before the hold upgrade.</summary>
+            public float hold;
+            public GameObject marker;
+            public string Name => kind == ExitKind.Far ? "Far uplink" : kind == ExitKind.LastChance ? "Last-chance uplink" : "Uplink";
+            public Color Color => kind == ExitKind.Far ? FarColor : kind == ExitKind.LastChance ? LastColor : Gold;
+        }
+
+        readonly List<Exit> exits = new List<Exit>();
+        /// <summary>This run's uplinks, once the exit has opened (one, or mission 4's two).</summary>
+        public IReadOnlyList<Exit> Exits => exits;
+        /// <summary>Repo Man is standing in an uplink's ring.</summary>
+        public bool InRing { get; private set; }
+        Exit pushing;
+
+        sealed class Page { public int n; public Vector3 at; public int repoIndex; public GameObject marker; public bool taken; }
+        readonly List<Page> pages = new List<Page>();
+        /// <summary>Report pages out on this run's towers, and how many are still there.</summary>
+        public int PagesPlaced => pages.Count;
+        public int PagesLeft { get { int n = 0; foreach (var p in pages) if (!p.taken) n++; return n; } }
+
+        /// <summary>Losing signal: 0 none, then the stage (1 compass jitters, 2 map dark and waypoint off, 3 compass off).</summary>
+        public int SignalLevel { get; private set; }
+        public EdgeMarkers Edges => edges;
+        EdgeMarkers edges;
+        readonly List<EdgeMarkers.Target> edgeTargets = new List<EdgeMarkers.Target>();
+
+        static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
+
+        // ---------- uplinks ----------
+
+        void PlaceExits(Vector3 from)
+        {
+            RemoveExits();
+            var doors = game.Real.Doors;
+            if (doors.Count == 0) return;
+            var m = Session.Mission;
+            if (m != null && m.ExitsWithConditions)
+            {
+                AddExit(ExitKind.Far, doors[DoorAt(from, FarDistance, FarMin, null)], RunSession.HoldSeconds);
+                AddExit(ExitKind.LastChance, doors[DoorAt(from, LastDistance, LastMin, exits[0].at)], LastChanceHold);
+            }
+            else AddExit(ExitKind.Uplink, doors[DoorAt(from, PreferredDistance, MinDistance, null)], RunSession.HoldSeconds);
+            ExtractionPoint = exits[0].at;
+            foreach (var e in exits)
+            {
+                Field.KeepClear(e.at, Radius + 4f); // no dome ever covers the way out (until a push draws one)
+                Squad.AddAnchor(e.at);
+            }
+            PointWaypoint();
+        }
+
+        // A tower's front door about "preferred" meters away (never under "min"), and not next to "avoid": validated open
+        // ground at street level (the bake keeps 8 m clear in front of it). Never inside a building.
+        int DoorAt(Vector3 from, float preferred, float min, Vector3? avoid)
+        {
+            var doors = game.Real.Doors;
+            int best = 0;
+            float bestScore = float.MaxValue;
+            for (int i = 0; i < doors.Count; i++)
+            {
+                float dist = Flat(doors[i].position - from);
+                float score = Mathf.Abs(dist - preferred) + (dist < min ? 1000f : 0f);
+                if (avoid.HasValue && Flat(doors[i].position - avoid.Value) < 140f) score += 2000f;
+                foreach (var p in pages) if (Flat(doors[i].position - p.at) < 20f) score += 500f; // not a page's own tower
+                if (score < bestScore) { bestScore = score; best = i; }
+            }
+            return best;
+        }
+
+        Exit AddExit(ExitKind kind, CityDoors.Door door, float hold)
+        {
+            var e = new Exit { kind = kind, at = door.position + door.outward * 5f, hold = hold };
+            e.open = ShouldBeOpen(e);
+            exits.Add(e);
+            BuildExitMarker(e);
+            return e;
+        }
+
+        bool ShouldBeOpen(Exit e) => e.kind == ExitKind.Far ? Session.Stage < 2 : e.kind != ExitKind.LastChance || Session.Stage >= 3;
+
+        // A ring on the ground with a beam above it, in the glow material the bug beacons use: gold for the plain uplink,
+        // blue for the far one, orange for the last chance. A closed one is a dim, broken ring with no beam; the ones with
+        // conditions carry their name.
+        void BuildExitMarker(Exit e)
+        {
+            if (e.marker != null) Destroy(e.marker);
+            var kit = new MeshKit();
+            var glow = e.Color.linear * (e.open ? 3f : 0.7f);
+            const int segments = 28;
+            for (int i = 0; i < segments; i++)
+            {
+                if (!e.open && i % 2 == 1) continue;
+                float a = i * Mathf.PI * 2f / segments;
+                var p = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * Radius;
+                kit.Box(p + Vector3.up * 0.06f, new Vector3(Radius * 2f * Mathf.PI / segments * 0.8f, 0.12f, 0.22f),
+                        Quaternion.LookRotation(new Vector3(-Mathf.Sin(a), 0f, Mathf.Cos(a))), glow);
+            }
+            // The beam starts above head height, so it marks the spot from afar without hiding Repo Man in the ring.
+            if (e.open) kit.Box(new Vector3(0f, 64f, 0f), new Vector3(0.3f, 120f, 0.3f), glow);
+            else kit.Box(new Vector3(0f, 4.5f, 0f), new Vector3(0.2f, 3f, 0.2f), glow);
+            e.marker = kit.Spawn(e.kind == ExitKind.Uplink ? "Extraction point" : e.Name, null, game.glowMaterial);
+            e.marker.transform.position = e.at;
+            if (e.kind != ExitKind.Uplink)
+            {
+                string state = e.open ? "" : e.kind == ExitKind.Far ? "\n(closed)" : "\n(opens in the Final window)";
+                var label = InteriorBuilder.Label(e.marker.transform, e.Name.ToUpperInvariant() + state, new Vector3(0f, 8f, 0f), Quaternion.identity, 1.1f,
+                                                  Color.Lerp(e.Color, Color.white, 0.35f), TextAnchor.MiddleCenter);
+                label.gameObject.AddComponent<FaceCamera>();
+            }
+        }
+
+        void RemoveExits()
+        {
+            foreach (var e in exits) if (e.marker != null) Destroy(e.marker);
+            exits.Clear();
+            pushing = null;
+            InRing = false;
+            var wp = game != null ? game.ActiveWaypoint : null;
+            if (wp != null && (wp.label == "Extraction point" || wp.label.Contains("uplink"))) game.ClearWaypoint();
+        }
+
+        /// <summary>The uplinks' conditions against the stage. The lines for the ones that just changed (for the stage's toast).</summary>
+        List<string> UpdateExitStates()
+        {
+            var said = new List<string>();
+            foreach (var e in exits)
+            {
+                bool open = ShouldBeOpen(e);
+                if (open == e.open) continue;
+                e.open = open;
+                BuildExitMarker(e);
+                GameSounds.Play("uplink");
+                if (!open && pushing == e && Session.State == RunState.Extracting) Session.ExtractCancel();
+                said.Add(e.kind == ExitKind.Far ? "exit.far.closed" : "exit.last.open");
+            }
+            if (said.Count > 0) PointWaypoint();
+            return said;
+        }
+
+        // The waypoint: the nearest open uplink; with none open, the last-chance one (it will open).
+        void PointWaypoint()
+        {
+            if (exits.Count == 0) return;
+            Exit best = null;
+            float bestDist = float.MaxValue;
+            var from = game.OutdoorPosition;
+            foreach (var e in exits)
+            {
+                if (!e.open) continue;
+                float d = Flat(e.at - from);
+                if (d < bestDist) { bestDist = d; best = e; }
+            }
+            best ??= exits.Find(e => e.kind == ExitKind.LastChance) ?? exits[0];
+            string label = best.kind == ExitKind.Uplink ? "Extraction point" : best.open ? best.Name : $"{best.Name} (opens in the Final window)";
+            game.SetWaypoint(best.at, label, -1, sticky: true); // stays when he reaches it
+        }
+
+        Exit NearestOpenExit(Vector3 from, out float dist)
+        {
+            Exit best = null;
+            dist = float.MaxValue;
+            foreach (var e in exits)
+            {
+                if (!e.open) continue;
+                float d = Flat(e.at - from);
+                if (d < dist) { dist = d; best = e; }
+            }
+            return best;
+        }
+
+        bool Inside(Exit e)
+        {
+            var to = game.Player.transform.position - e.at;
+            return !game.Inside && Mathf.Abs(to.y) < 4f && new Vector2(to.x, to.z).sqrMagnitude <= Radius * Radius;
+        }
+
+        void UpdateExtraction()
+        {
+            Prompt = null;
+            InRing = false;
+            if (!Session.ClockRunning || !Session.ExtractionOpen || exits.Count == 0) return;
+            // The open rings pulse, and the one being pushed spins up.
+            foreach (var e in exits)
+            {
+                if (e.marker == null) continue;
+                float pulse = !e.open ? 1f : 1f + 0.06f * Mathf.Sin(Time.time * (Session.State == RunState.Extracting && pushing == e ? 9f : 3f));
+                e.marker.transform.localScale = new Vector3(pulse, 1f, pulse);
+            }
+            Exit here = null;
+            foreach (var e in exits) if (Inside(e)) { here = e; break; }
+            InRing = here != null;
+            var kb = Keyboard.current;
+            var pad = Gamepad.current;
+            bool mapOpen = game.Map != null && game.Map.IsOpen; // E typed in the map's search box isn't a hold
+            bool held = TestHold || (!mapOpen && ((kb != null && kb.eKey.isPressed) || (pad != null && pad.buttonWest.isPressed)));
+
+            if (Session.State == RunState.Active)
+            {
+                if (here == null || OfferOpen) return;
+                if (!here.open)
+                {
+                    float toFinal = Session.Length * (16f / 18f) - Session.Elapsed;
+                    Prompt = here.kind == ExitKind.Far ? "This uplink is closed: the overwrite took it."
+                                                       : $"The last-chance uplink opens in the Final window, in {Clock(toFinal)}.";
+                    return;
+                }
+                float seconds = Session.HoldFor(here.hold);
+                Prompt = Time.time < pushLockUntil ? "Push rejected. Start again in a moment." : $"Hold E  Extract: {seconds:0} seconds in the ring";
+                if (held && Time.time >= pushLockUntil && !game.Busy && !game.Paused && !game.Player.Frozen)
+                {
+                    pushing = here;
+                    Session.ExtractStart(here.hold);
+                    // The push is loud: every Overwriter in the Echo heads for the ring.
+                    if (Session.State == RunState.Extracting && Squad.Agents.Count > 0)
+                    {
+                        Squad.Alert(here.at);
+                        GameSounds.Play("push");
+                        Say("push.start", 3f, 6f);
+                    }
+                }
+            }
+            else if (Session.State == RunState.Extracting)
+            {
+                if (pushing == null || here != pushing || !held || !pushing.open) { Session.ExtractCancel(); return; }
+                Prompt = $"Extracting... {Mathf.CeilToInt(Session.HoldTarget - Session.Hold)} s   Stay in the ring and keep holding E";
+            }
+        }
+
+        // ---------- report pages (mission 4) ----------
+
+        // The pages go on towers about 200, 300 and 400 m from where he came out, at least 140 m apart, each under a pale
+        // beam in front of its door.
+        void PlacePages(int count, Vector3 from)
+        {
+            ClearPages();
+            var doors = game.Real.Doors;
+            var picked = new List<int>();
+            for (int k = 0; k < count; k++)
+            {
+                float want = 200f + 100f * k;
+                int best = -1;
+                float bestScore = float.MaxValue;
+                for (int i = 0; i < doors.Count; i++)
+                {
+                    if (picked.Contains(i)) continue;
+                    float dist = Flat(doors[i].position - from);
+                    if (dist < 120f) continue;
+                    float score = Mathf.Abs(dist - want);
+                    foreach (int j in picked) if (Flat(doors[i].position - doors[j].position) < 140f) score += 1000f;
+                    if (score < bestScore) { bestScore = score; best = i; }
+                }
+                if (best < 0) break;
+                picked.Add(best);
+                var door = doors[best];
+                var at = door.position + door.outward * 4.5f;
+                pages.Add(new Page { n = k + 1, at = at, repoIndex = door.repoIndex, marker = BuildPageMarker(at) });
+                Field.KeepClear(at, 6f);
+            }
+            PointAtPage();
+        }
+
+        GameObject BuildPageMarker(Vector3 at)
+        {
+            var kit = new MeshKit();
+            var glow = PageColor.linear * 2.6f;
+            kit.Box(new Vector3(0f, 64f, 0f), new Vector3(0.3f, 120f, 0.3f), glow * 0.8f);
+            kit.Box(new Vector3(0f, 1.3f, 0f), new Vector3(0.62f, 0.82f, 0.04f), Quaternion.Euler(0f, 0f, 8f), glow); // the page
+            kit.Box(new Vector3(0f, 0.06f, 0f), new Vector3(2f, 0.12f, 2f), Quaternion.Euler(0f, 45f, 0f), glow * 0.6f);
+            var go = kit.Spawn("Report page", null, game.glowMaterial);
+            go.transform.position = at;
+            return go;
+        }
+
+        void ClearPages()
+        {
+            foreach (var p in pages) if (p.marker != null) Destroy(p.marker);
+            pages.Clear();
+        }
+
+        Page NearestPage(out float dist)
+        {
+            Page best = null;
+            dist = float.MaxValue;
+            var from = game.OutdoorPosition;
+            foreach (var p in pages)
+            {
+                if (p.taken) continue;
+                float d = Flat(p.at - from);
+                if (d < dist) { dist = d; best = p; }
+            }
+            return best;
+        }
+
+        void PointAtPage()
+        {
+            var p = NearestPage(out _);
+            if (p != null) game.SetWaypoint(p.at, $"Report page {p.n}", p.repoIndex);
+        }
+
+        /// <summary>Where a report page lies (for tests).</summary>
+        public bool PageSpot(int index, out Vector3 at)
+        {
+            bool ok = index >= 0 && index < pages.Count && !pages[index].taken;
+            at = ok ? pages[index].at : default;
+            return ok;
+        }
+
+        /// <summary>E by a report page in front of its tower: take it.</summary>
+        public Interaction PageInteraction(Vector3 position)
+        {
+            if (!Session.ClockRunning) return null;
+            foreach (var p in pages)
+            {
+                if (p.taken || Flat(p.at - position) > 2.4f) continue;
+                var page = p;
+                return new Interaction { prompt = $"E  Recover report page {p.n} of {pages.Count}   (Assessment 35-014)", run = () => TakePage(page) };
+            }
+            return null;
+        }
+
+        /// <summary>Takes a report page (tests call it too).</summary>
+        public bool TakePage(int index) => index >= 0 && index < pages.Count && TakePage(pages[index]);
+
+        bool TakePage(Page p)
+        {
+            if (p.taken || !Session.TakePage(p.n)) return false;
+            p.taken = true;
+            if (p.marker != null) Destroy(p.marker);
+            GameSounds.Play("page");
+            Flash(0.15f);
+            string doc = StoryLines.Has($"doc.35014.p{p.n}") ? $"\"{Wrap(StoryLines.Get($"doc.35014.p{p.n}"), 72)}\"\n" : "";
+            int left = PagesLeft;
+            hud.Toast($"REPORT PAGE {p.n} OF {pages.Count}\n{doc}" +
+                      (left > 0 ? $"{left} more to find: the pale beams." : "That's all three. Pick your uplink."), left > 0 ? 6f : 7f);
+            LastLine = $"doc.35014.p{p.n}";
+            if (left > 0) PointAtPage();
+            return true;
+        }
+
+        // Breaks a long line into lines of about this many characters (the HUD's toast doesn't wrap).
+        static string Wrap(string text, int width)
+        {
+            var sb = new StringBuilder();
+            int line = 0;
+            foreach (var word in text.Split(' '))
+            {
+                if (line > 0 && line + 1 + word.Length > width) { sb.Append('\n'); line = 0; }
+                else if (line > 0) { sb.Append(' '); line++; }
+                sb.Append(word);
+                line += word.Length;
+            }
+            return sb.ToString();
+        }
+
+        // ---------- losing signal, and the edge markers ----------
+
+        void UpdateSignal()
+        {
+            var s = Session;
+            int level = s.ClockRunning && game.InRealCity && s.Mission != null && s.Mission.signal ? s.Stage : 0;
+            if (level == SignalLevel) return;
+            SignalLevel = level;
+            game.SetSignal(level);
+        }
+
+        // The uplinks on the HUD's edge: each one, open bright, closed dim; with the signal almost gone, only the nearest
+        // open one, flickering.
+        void UpdateMarkers()
+        {
+            edgeTargets.Clear();
+            var s = Session;
+            bool on = s.ClockRunning && s.ExtractionOpen && game.InRealCity && !game.Inside && game.Started && !game.Paused &&
+                      !(game.Map != null && game.Map.IsOpen) && hud.Fade < 0.05f;
+            if (on)
+            {
+                var from = game.OutdoorPosition;
+                if (SignalLevel >= 3)
+                {
+                    var e = NearestOpenExit(from, out float dist);
+                    if (e != null)
+                    {
+                        float flicker = Mathf.PerlinNoise(Time.time * 7f, 0.3f) > 0.42f ? 1f : 0.12f;
+                        edgeTargets.Add(new EdgeMarkers.Target { world = e.at, color = e.Color, label = $"{e.Name.ToUpperInvariant()}  {dist:N0} m", alpha = flicker });
+                    }
+                }
+                else
+                    foreach (var e in exits)
+                    {
+                        float dist = Flat(e.at - from);
+                        string state = e.open ? "" : e.kind == ExitKind.Far ? "  closed" : "  opens in the Final window";
+                        edgeTargets.Add(new EdgeMarkers.Target { world = e.at, color = e.Color, label = $"{e.Name.ToUpperInvariant()}  {dist:N0} m{state}", alpha = e.open ? 1f : 0.45f });
+                    }
+            }
+            if (edges != null) edges.Set(edgeTargets);
+        }
+
+        /// <summary>For the run panel: the uplinks with what each one's waiting on.</summary>
+        string ExitLines(string head)
+        {
+            var from = game.OutdoorPosition;
+            if (exits.Count == 1)
+            {
+                var only = exits[0];
+                return $"{head}: {Flat(only.at - from):N0} m" + (Session.Mission == null ? " (gold marker)" : "");
+            }
+            var sb = new StringBuilder(head);
+            float toFinal = Session.Length * (16f / 18f) - Session.Elapsed;
+            foreach (var e in exits)
+            {
+                string state = e.kind == ExitKind.Far ? (e.open ? "closes in Critical overwrite" : "closed")
+                             : e.open ? $"{Session.HoldFor(e.hold):0} s push" : $"opens in {Clock(toFinal)}";
+                sb.Append($"\n  {e.Name}: {Flat(e.at - from):N0} m, {state}");
+            }
+            return sb.ToString();
+        }
+    }
+}

@@ -105,8 +105,9 @@ namespace RepoCity
                 }
             if (repo < 0) { RunLog("DONE", "{\"error\":\"no Toronto repo with a door\"}"); benchRunning = false; yield break; }
 
-            // 1. The drill: deploy, the first repair opens the exit, 20 s in the ring (at 4x), home.
-            yield return game.Deploy(toronto); // missions start at the Dispatch terminal
+            // 1. Mission 1, the drill, as a new save's Story tab deploys it: the first repair opens the exit, 20 s in the
+            // ring (at 4x), home, and the mission is done.
+            yield return game.Deploy(toronto, Run.MissionBook.Next(runs.Store.Data)); // missions start at the Dispatch terminal
             float r0 = s.Remaining;
             yield return new WaitForSecondsRealtime(1f);
             RunLog("DEPLOYED", $"{{\"run\":{s.RunId},\"state\":\"{s.State}\",\"length\":{F(s.Length)},\"clockMoved\":{(s.Remaining < r0 ? "true" : "false")},\"panel\":\"{Esc(game.RunHudText.Replace("\n", " / "))}\"}}");
@@ -131,7 +132,8 @@ namespace RepoCity
             reread.Load();
             RunLog("EXTRACTED", $"{{\"prompt\":\"{Esc(prompt)}\",\"end\":\"{s.End}\",\"inRealCity\":{(game.InRealCity ? "true" : "false")},\"report\":\"{Esc(runs.LastReport.Split('\n')[0])}\"," +
                                 $"\"commitScreen\":{(runs.ScreenText.Contains("+ Commit Fragment") ? "true" : "false")},\"banked\":{runs.Store.Data.banked[0]}," +
-                                $"\"savedBanked\":{reread.Data.banked[0]},\"savedExtractions\":{reread.Data.extractions},\"saveWritten\":{(runs.Store.LastWriteOk ? "true" : "false")}}}");
+                                $"\"savedBanked\":{reread.Data.banked[0]},\"savedExtractions\":{reread.Data.extractions},\"saveWritten\":{(runs.Store.LastWriteOk ? "true" : "false")}," +
+                                $"\"mission\":\"{s.LastRecord?.mission}\",\"missionDone\":{B(reread.Data.missionsDone.Contains("m1"))},\"debrief\":{B(runs.ScreenText.Contains("MISSION 1 COMPLETE"))}}}");
             yield return new WaitForSecondsRealtime(0.8f);
             runs.DismissScreen();
             yield return new WaitForSecondsRealtime(0.5f);
@@ -189,6 +191,7 @@ namespace RepoCity
             yield return new WaitForSecondsRealtime(0.5f);
             runs.Squad.enabled = true;
             yield return OverwriterTest(game, toronto);
+            yield return MissionTest(game);
             RunLog("DONE", "{}");
             benchRunning = false;
         }
@@ -359,6 +362,103 @@ namespace RepoCity
             while ((s.State != Run.RunState.Hub || game.Busy || !runs.ScreenOpen) && Time.realtimeSinceStartup - t0 < 20f) yield return null;
             yield return new WaitForSecondsRealtime(0.8f);
             runs.DismissScreen();
+        }
+
+        // 6. The story missions' new screens in the browser: Dispatch's Story tab, the merge console (its board and
+        // cursor), and mission 4 in New York City: the report pages, the uplinks with conditions, and losing signal stage
+        // by stage (the compass jitters, the map goes dark, the compass goes, one edge marker flickers), then a 30 s push.
+        IEnumerator MissionTest(RepoCityGame game)
+        {
+            var runs = game.Runs;
+            var s = runs.Session;
+            var d = runs.Store.Data;
+            var player = game.Player;
+            foreach (var id in new[] { "m1", "m2", "m3" }) Run.MissionBook.Complete(d, Run.MissionBook.Get(id));
+            runs.Store.Save();
+            runs.RefreshTerminals();
+            player.Teleport(runs.DispatchSpot + Vector3.up * 0.1f, Quaternion.identity);
+            yield return new WaitForSecondsRealtime(0.5f);
+            player.Current?.run?.Invoke();
+            yield return new WaitForSecondsRealtime(0.6f);
+            RunLog("M_DISPATCH", $"{{\"open\":{B(runs.DispatchOpen)},\"tab\":\"{runs.Tab}\",\"m4\":{B(runs.ScreenText.Contains("MISSION 4: NETWORK INCIDENT"))},\"upgradeTerminal\":{B(runs.UpgradeShown)}}}");
+            yield return new WaitForSecondsRealtime(1.5f);
+            runs.DispatchClose();
+            yield return new WaitForSecondsRealtime(0.5f);
+
+            // The console on its own, solved with its layout's presses.
+            bool solved = false, closed = false;
+            var board = new Run.LightsOutBoard(1);
+            StartCoroutine(runs.Console.Play(board, "MERGE CONFLICT   web test", null, r => { solved = r; closed = true; }));
+            yield return new WaitForSecondsRealtime(0.5f);
+            RunLog("M_CONSOLE", $"{{\"open\":{B(runs.Console.IsOpen)},\"lit\":{board.Lit}}}");
+            yield return new WaitForSecondsRealtime(1.5f);
+            foreach (var p in board.Solution) { runs.Console.TestPress(p.x, p.y); yield return new WaitForSecondsRealtime(0.2f); }
+            float t0 = Time.realtimeSinceStartup;
+            while (!closed && Time.realtimeSinceStartup - t0 < 4f) yield return null;
+            RunLog("M_SOLVED", $"{{\"solved\":{B(solved)},\"moves\":{board.Moves},\"open\":{B(runs.Console.IsOpen)}}}");
+            player.Frozen = false;
+
+            // Mission 4.
+            var nyc = Array.Find(game.Real.Index.cities, c => c.slug == "new-york-city");
+            if (nyc == null) { RunLog("M4_DONE", "{\"error\":\"no New York City\"}"); yield break; }
+            yield return game.Deploy(nyc, Run.MissionBook.Get("m4"));
+            runs.Squad.Clear();
+            runs.Squad.enabled = false;
+            runs.Field.enabled = false; // the pages, the uplinks and the signal on their own
+            yield return new WaitForSecondsRealtime(1f);
+            int placed = runs.PagesPlaced;
+            for (int i = 0; i < placed; i++) runs.TakePage(i);
+            yield return new WaitForSecondsRealtime(0.5f);
+            var exits = runs.Exits;
+            RunLog("M4_PAGES", $"{{\"mission\":\"{s.Mission?.id}\",\"pages\":{placed},\"found\":{s.PagesFound},\"open\":{B(s.ExtractionOpen)},\"exits\":{exits.Count}," +
+                               $"\"farOpen\":{B(exits.Count > 0 && exits[0].open)},\"lastOpen\":{B(exits.Count > 1 && exits[1].open)},\"waypoint\":\"{Esc(game.ActiveWaypoint?.label)}\"}}");
+            yield return new WaitForSecondsRealtime(1.5f);
+            s.SetRemaining(s.Length * (1f - 7f / 18f) - 1f);
+            yield return new WaitForSecondsRealtime(0.8f);
+            RunLog("M4_SIGNAL1", $"{{\"signal\":{runs.SignalLevel},\"jitter\":{F(game.compass != null ? game.compass.Jitter : -1f)},\"compass\":{B(game.compass != null && game.compass.Shown)}}}");
+            yield return new WaitForSecondsRealtime(1.5f);
+            s.SetRemaining(s.Length * (1f - 12f / 18f) - 1f);
+            yield return new WaitForSecondsRealtime(0.6f);
+            game.OpenMap();
+            yield return new WaitForSecondsRealtime(0.8f);
+            RunLog("M4_SIGNAL2", $"{{\"signal\":{runs.SignalLevel},\"mapDark\":{B(game.Map != null && game.Map.Dark)},\"mapOpen\":{B(game.Map != null && game.Map.IsOpen)}," +
+                                 $"\"repoMarks\":{(game.Map != null ? game.Map.RepoMarks : -1)},\"waypointShown\":{B(game.ShownWaypoint != null)},\"farOpen\":{B(exits.Count > 0 && exits[0].open)}}}");
+            yield return new WaitForSecondsRealtime(1.5f);
+            game.CloseMap();
+            s.SetRemaining(s.Length * (1f - 16f / 18f) - 1f);
+            yield return new WaitForSecondsRealtime(0.6f);
+            // Facing away from the last-chance uplink, so its marker sits on the screen's edge.
+            if (exits.Count > 1)
+            {
+                var away = exits[1].at - player.transform.position;
+                away.y = 0f;
+                var stand = exits[1].at - away.normalized * 40f;
+                player.Teleport(stand + Vector3.up * 0.1f, Quaternion.LookRotation(-away.normalized));
+                if (player.cameraRig != null) player.cameraRig.SnapBehind();
+            }
+            yield return new WaitForSecondsRealtime(0.8f);
+            RunLog("M4_FINAL", $"{{\"signal\":{runs.SignalLevel},\"compass\":{B(game.compass != null && game.compass.Shown)},\"lastOpen\":{B(exits.Count > 1 && exits[1].open)}," +
+                               $"\"edgeShown\":{(runs.Edges != null ? runs.Edges.Shown : -1)},\"onEdge\":{(runs.Edges != null ? runs.Edges.OnEdge : -1)}}}");
+            yield return new WaitForSecondsRealtime(1.5f);
+            if (exits.Count > 1)
+            {
+                player.Teleport(exits[1].at + Vector3.up * 0.1f, Quaternion.identity);
+                yield return new WaitForSecondsRealtime(0.5f);
+                runs.TestHold = true;
+                Time.timeScale = 4f;
+                t0 = Time.realtimeSinceStartup;
+                while (s.State != Run.RunState.Success && s.State != Run.RunState.Hub && Time.realtimeSinceStartup - t0 < 15f) yield return null;
+                Time.timeScale = 1f;
+                runs.TestHold = false;
+                while ((s.State != Run.RunState.Hub || game.Busy || !runs.ScreenOpen) && Time.realtimeSinceStartup - t0 < 30f) yield return null;
+            }
+            runs.Squad.enabled = true;
+            runs.Field.enabled = true;
+            RunLog("M4_DONE", $"{{\"end\":\"{s.End}\",\"hold\":{F(s.HoldTarget)},\"done\":{B(runs.Store.Data.missionsDone.Contains("m4"))},\"screen\":{B(runs.ScreenText.Contains("MISSION 4 COMPLETE"))}," +
+                               $"\"signal\":{runs.SignalLevel},\"mapDark\":{B(game.Map != null && game.Map.Dark)},\"waypointDown\":{B(game.WaypointDown)}}}");
+            yield return new WaitForSecondsRealtime(1.2f);
+            runs.DismissScreen();
+            yield return new WaitForSecondsRealtime(0.5f);
         }
 
         // Frame times over a few seconds: the average, the 95th percentile, the worst, and the garbage collector's runs.

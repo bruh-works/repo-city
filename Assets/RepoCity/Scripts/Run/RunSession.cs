@@ -26,6 +26,7 @@ namespace RepoCity.Run
     public struct RewardLeft : IRunEvent { public int runId; public MemoryItem item; }
     public struct ContractCompleted : IRunEvent { public int runId; public string contractId; public string repo; }
     public struct RunEnded : IRunEvent { public int runId; public RunEnd end; }
+    public struct PageFound : IRunEvent { public int runId; public int page; public int found; public int needed; }
 
     /// <summary>
     /// One Extraction Protocol run, from the team's brief: HUB → DEPLOYING → ACTIVE → EXTRACTING → SUCCESS → HUB,
@@ -88,6 +89,13 @@ namespace RepoCity.Run
         /// <summary>Integrity, 0 to 100 (hazards take it off a little at a time); at 0 Repo Man is decompiled and the run fails.</summary>
         public float IntegrityExact { get; private set; } = FullIntegrity;
         public int Integrity => Mathf.CeilToInt(IntegrityExact);
+        /// <summary>Where Integrity starts this run: 100, more with the Upgrade terminal's Max Integrity.</summary>
+        public float MaxIntegrity { get; private set; } = FullIntegrity;
+        /// <summary>How long the push under way has to be held: 20 s (a last-chance uplink 30 s), less with the hold upgrade.</summary>
+        public float HoldTarget { get; private set; } = HoldSeconds;
+        /// <summary>A mission's report pages: recovered so far, and how many open its exit (0: none to find).</summary>
+        public int PagesFound { get; private set; }
+        public int PagesNeeded => Mission != null ? Mission.pages : 0;
         public bool ExtractionOpen { get; private set; }
         public float Hold { get; private set; }
         public int Stage { get; private set; }
@@ -101,6 +109,9 @@ namespace RepoCity.Run
         /// <summary>Successful extractions so far (saved); until the first one, every run is the 6-minute drill.</summary>
         public int Extractions => Store.Data.extractions;
         public bool Drill => Length <= DrillSeconds;
+        /// <summary>The story mission this run is (null: a contract run), and whether extracting it just completed it.</summary>
+        public MissionDef Mission { get; private set; }
+        public bool MissionCompleted { get; private set; }
 
         public RunState State => fsm.ActiveStateName;
         public bool ClockRunning => State == RunState.Active || State == RunState.Extracting;
@@ -129,7 +140,7 @@ namespace RepoCity.Run
             // Failure is checked before success, so a tie on the same frame always ends the same way.
             fsm.AddTransition(new Transition<RunState>(RunState.Active, RunState.Failed, _ => Remaining <= 0f || IntegrityExact <= 0f));
             fsm.AddTransition(new Transition<RunState>(RunState.Extracting, RunState.Failed, _ => Remaining <= 0f || IntegrityExact <= 0f));
-            fsm.AddTransition(new Transition<RunState>(RunState.Extracting, RunState.Success, _ => Hold >= HoldSeconds));
+            fsm.AddTransition(new Transition<RunState>(RunState.Extracting, RunState.Success, _ => Hold >= HoldTarget));
             Trig(RunTrigger.Abandon, RunState.Active, RunState.Failed);
             Trig(RunTrigger.Abandon, RunState.Extracting, RunState.Failed);
             Trig(RunTrigger.Returned, RunState.Success, RunState.Hub);
@@ -163,7 +174,7 @@ namespace RepoCity.Run
         public void Update() => fsm.OnLogic();
 
         /// <summary>The shift into a real city begins: a new run, with a fresh clock, Integrity and memory. Hub only.</summary>
-        public bool Deploy(string city)
+        public bool Deploy(string city, MissionDef mission = null)
         {
             if (State != RunState.Hub) return false;
             var d = Store.Data;
@@ -171,9 +182,17 @@ namespace RepoCity.Run
             d.activeRunId = RunId; // write-ahead: if the page closes now, the next boot records this run as lost
             Store.Save();
             City = city;
-            Length = d.extractions == 0 ? DrillSeconds : RunSeconds;
+            Mission = mission;
+            MissionCompleted = false;
+            // A story mission sets its own clock; a contract run is 12:00 (the 6:00 drill was mission 1 before missions).
+            Length = mission != null ? mission.length : d.extractions == 0 ? DrillSeconds : RunSeconds;
             Remaining = Length;
-            IntegrityExact = FullIntegrity;
+            // The Upgrade terminal's tiers, as saved: more Integrity, more memory, a shorter push.
+            MaxIntegrity = Upgrades.MaxIntegrity(d);
+            IntegrityExact = MaxIntegrity;
+            Memory.Capacity = Upgrades.MemoryCapacity(d);
+            HoldTarget = HoldFor(HoldSeconds);
+            PagesFound = 0;
             ExtractionOpen = false;
             Hold = 0f;
             Stage = 0;
@@ -198,7 +217,7 @@ namespace RepoCity.Run
             if (contracts != null) foreach (var def in contracts) Contracts.Add(new ContractInstance(def));
             fsm.Trigger(RunTrigger.Arrived);
             Bus.Raise(new RunStarted { runId = RunId, city = City, length = Length });
-            if (Contracts.Count == 0) Open(true);
+            if (Contracts.Count == 0 && PagesNeeded == 0) Open(true); // a mission's pages open it instead
         }
 
         /// <summary>The city didn't load: back to the hub as if nothing happened.</summary>
@@ -210,7 +229,16 @@ namespace RepoCity.Run
             fsm.Trigger(RunTrigger.Cancel);
         }
 
-        public void ExtractStart() => fsm.Trigger(RunTrigger.ExtractStart);
+        /// <summary>The push starts (from ACTIVE, with the exit open), held for this long before the upgrades take some off.</summary>
+        public void ExtractStart(float seconds = HoldSeconds)
+        {
+            if (State != RunState.Active) return;
+            HoldTarget = HoldFor(seconds);
+            fsm.Trigger(RunTrigger.ExtractStart);
+        }
+
+        /// <summary>A push of this many seconds, after the hold upgrade (never under 4 s).</summary>
+        public float HoldFor(float seconds) => Mathf.Max(4f, seconds - Upgrades.HoldCut(Store.Data));
         public void ExtractCancel() => fsm.Trigger(RunTrigger.ExtractCancel);
 
         /// <summary>Shifting back without extracting: the run fails and its uncommitted work is lost.</summary>
@@ -248,7 +276,7 @@ namespace RepoCity.Run
         public void Heal(float amount)
         {
             if (!ClockRunning || amount <= 0f) return;
-            IntegrityExact = Mathf.Min(FullIntegrity, IntegrityExact + amount);
+            IntegrityExact = Mathf.Min(MaxIntegrity, IntegrityExact + amount);
         }
 
         void Tick(bool holding)
@@ -285,6 +313,23 @@ namespace RepoCity.Run
                     Bus.Raise(new ContractCompleted { runId = RunId, contractId = contract.Def.id, repo = contract.Def.repo });
                 }
             if (completed) Open(false);
+        }
+
+        /// <summary>
+        /// A mission's report page, recovered from its tower: Archive Data into memory (or the Replace / Leave offer),
+        /// and the last one needed opens the exit. Each page counts once.
+        /// </summary>
+        public bool TakePage(int page)
+        {
+            if (!ClockRunning || PagesNeeded == 0 || !rewardKeys.Add($"{RunId}:page:{page}")) return false;
+            var item = Items.Of(ItemKind.ArchiveData, $"{RunId}:page:{page}");
+            item.repo = "Assessment 35-014";
+            item.issue = $"page {page}";
+            Offer(item);
+            PagesFound++;
+            Bus.Raise(new PageFound { runId = RunId, page = page, found = PagesFound, needed = PagesNeeded });
+            if (PagesFound >= PagesNeeded) Open(false);
+            return true;
         }
 
         void Offer(MemoryItem item)
@@ -336,7 +381,10 @@ namespace RepoCity.Run
                 runId = RunId, city = City, end = End.ToString(), seconds = Elapsed, length = Length,
                 integrity = Integrity, when = Now(), repairs = new List<string>(repairs),
             };
-            foreach (var item in carried) record.items.Add($"{item.Name} ({item.weight})   {item.repo}");
+            foreach (var item in carried)
+                record.items.Add(item.kind == ItemKind.ArchiveData && !string.IsNullOrEmpty(item.issue)
+                    ? $"{item.Name} ({item.weight})   {item.repo}, {item.issue}"
+                    : $"{item.Name} ({item.weight})   {item.repo}");
             foreach (var contract in Contracts) if (contract.Complete) record.contracts.Add(contract.Def.id);
             record.contractsTaken = Contracts.Count;
             if (extracted)
@@ -345,10 +393,17 @@ namespace RepoCity.Run
                 d.score += record.score;
                 d.extractions++;
                 string slug = City.ToLowerInvariant().Replace(".", "").Replace(' ', '-');
-                record.message = repairs.Count == 0 ? $"chore({slug}): extract with a clean working tree"
-                               : $"fix({slug}): stabilized {repairs.Count} repositor{(repairs.Count == 1 ? "y" : "ies")}";
+                record.message = repairs.Count > 0 ? $"fix({slug}): stabilized {repairs.Count} repositor{(repairs.Count == 1 ? "y" : "ies")}"
+                               : PagesFound > 0 ? $"docs({slug}): recover {PagesFound} report page{(PagesFound == 1 ? "" : "s")}"
+                               : $"chore({slug}): extract with a clean working tree";
                 record.hash = Hash($"{RunId}:{City}:{record.when}");
+                if (Mission != null)
+                {
+                    record.mission = Mission.id;
+                    MissionCompleted = MissionBook.Complete(d, Mission);
+                }
             }
+            else if (Mission != null) record.mission = Mission.id;
             d.history.Add(record);
             d.settledRunIds.Add(RunId);
             d.activeRunId = 0;
