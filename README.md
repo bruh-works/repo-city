@@ -31,7 +31,11 @@ writes `Assets/RepoCity/Data/world.json`, the world outline the in-game maps dra
 A repo's lobby has an origin table. In a city that has been baked, the table shifts Repo Man into
 that real city. Its streets, water, parks and every building at its real height are rebuilt in code
 from OpenStreetMap. Each repo placed in the city adopts a real tower there, with a door, and its own
-table shifts him back.
+table shifts him back. A table's shift is free roam: no clock, no Overwriters, and nothing fixed there counts.
+Missions start at the Dispatch terminal on Repo City's plaza: a clock, contracts, corruption domes, and the
+Overwriters, who patrol the real streets (routes from a graph of the city's own roads), see in a cone, chase, and
+knock what Repo Man carries onto the street. F sends out a Revert pulse that stuns the ones close by, R uses a Patch
+Module, and they can't follow him inside: they wait at the door. Pushing at the extraction point is loud.
 
 ```
 cd Tools/bake
@@ -134,6 +138,12 @@ and run `node Tools/notices/make-notices.mjs`.
 - Map search: `fts_fuzzy_match` from [forrestthewoods/lib_fts](https://github.com/forrestthewoods/lib_fts) (public
   domain), ported to C# in `Assets/RepoCity/ThirdParty/FtsFuzzyMatch`, and
   [DanHarltey/Fastenshtein](https://github.com/DanHarltey/Fastenshtein) (MIT), in `Assets/RepoCity/ThirdParty/Fastenshtein`
+- Overwriters: `FieldOfView.cs` from [SebLague/Field-of-View](https://github.com/SebLague/Field-of-View) (MIT), in
+  `Assets/RepoCity/ThirdParty/FieldOfView`, and [roy-t/AStar](https://github.com/roy-t/AStar) (MIT), in
+  `Assets/RepoCity/ThirdParty/AStar`; their states run on UnityHFSM
+- Warning sounds: our own synth settings in `Tools/sounds/sounds.json`, rendered to WAV by
+  [chr15m/jsfxr](https://github.com/chr15m/jsfxr) (Unlicense; `node Tools/sounds/make-sounds.mjs`), in `Tools/sounds/jsfxr`.
+  Only the WAVs ship.
 - Chinese, Japanese and Korean text: Noto Sans SC from [notofonts/noto-cjk](https://github.com/notofonts/noto-cjk)
   (SIL Open Font License 1.1), cut down by `Tools/bake/cjkfont.mjs` to the characters the game shows and renamed
   Repo City Han, in `Assets/RepoCity/Resources/Fonts` with its license

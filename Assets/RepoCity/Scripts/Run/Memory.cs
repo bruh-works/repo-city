@@ -60,6 +60,12 @@ namespace RepoCity.Run
             value = Value(ItemKind.CommitFragment), repo = repo, issue = issue,
         };
 
+        /// <summary>Any item of a kind (a mission's starting Patch Module, say), keyed by <paramref name="id"/>.</summary>
+        public static MemoryItem Of(ItemKind kind, string id) => new MemoryItem
+        {
+            id = id, kind = kind, weight = Weight(kind), value = Value(kind), repo = "", issue = "",
+        };
+
         public static string Plural(ItemKind kind, int count) => count == 1 ? Name(kind) : Name(kind) + "s";
     }
 
@@ -116,6 +122,29 @@ namespace RepoCity.Run
             items[index] = item;
             Changed?.Invoke();
             return true;
+        }
+
+        /// <summary>Takes out the item at index (an Overwriter knocked it loose, or a Patch Module used up).</summary>
+        public MemoryItem RemoveAt(int index)
+        {
+            var item = items[index];
+            items.RemoveAt(index);
+            Changed?.Invoke();
+            return item;
+        }
+
+        /// <summary>Where the first item of a kind is, or -1.</summary>
+        public int IndexOf(ItemKind kind)
+        {
+            for (int i = 0; i < items.Count; i++) if (items[i].kind == kind) return i;
+            return -1;
+        }
+
+        public int CountOf(ItemKind kind)
+        {
+            int n = 0;
+            foreach (var item in items) if (item.kind == kind) n++;
+            return n;
         }
 
         /// <summary>Everything carried, emptied out (for banking).</summary>

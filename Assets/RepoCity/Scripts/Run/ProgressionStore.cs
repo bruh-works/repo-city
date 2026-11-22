@@ -25,6 +25,8 @@ namespace RepoCity.Run
         public List<int> settledRunIds = new List<int>();
         /// <summary>The latest runs, newest last.</summary>
         public List<RunRecord> history = new List<RunRecord>();
+        /// <summary>One-time lines already shown (story ids: "ow.first", "revert.tutorial", "patch.tutorial").</summary>
+        public List<string> seen = new List<string>();
     }
 
     [Serializable]

@@ -18,6 +18,8 @@ something that does. The full license texts are in [THIRD_PARTY_NOTICES.md](THIR
 | The corruption hazards' red domes | The energy shield Shader Graph and its stripes texture from [daniel-ilett/shaders-stylised-shield](https://github.com/daniel-ilett/shaders-stylised-shield) | MIT |
 | Ranks the map search's suggestions and highlights the matched letters | `fts_fuzzy_match` 0.2.0 from [forrestthewoods/lib_fts](https://github.com/forrestthewoods/lib_fts), by Forrest Smith, ported to C# | Public domain (or a perpetual license to copy, modify, publish and distribute) |
 | Forgives typos in the map search | [DanHarltey/Fastenshtein](https://github.com/DanHarltey/Fastenshtein) (three files, unchanged) | MIT |
+| How the Overwriters see: a 28 m, 90° cone, with buildings in the way | `FieldOfView.cs` from [SebLague/Field-of-View](https://github.com/SebLague/Field-of-View) (Episode 03, unchanged) | MIT |
+| The Overwriters' routes along the real streets | [roy-t/AStar](https://github.com/roy-t/AStar) (the Roy-T.AStar library, unchanged) | MIT |
 
 ## Packages
 
@@ -25,7 +27,7 @@ Installed through Unity's Package Manager at pinned versions.
 
 | What it does | From | License |
 | --- | --- | --- |
-| The run's state machine | [Inspiaaa/UnityHFSM](https://github.com/Inspiaaa/UnityHFSM) v2.3.0 | MIT |
+| The run's and the Overwriters' state machines | [Inspiaaa/UnityHFSM](https://github.com/Inspiaaa/UnityHFSM) v2.3.0 | MIT |
 | Game events, such as rewards paid exactly once | [PeturDarri/GenericEventBus](https://github.com/PeturDarri/GenericEventBus), commit 8246d96 | MIT |
 | UI tweens and text effects | [annulusgames/LitMotion](https://github.com/annulusgames/LitMotion) v2.0.2 | MIT |
 | Screen glitch effect (analog and digital) | [keijiro/KinoGlitchURP](https://github.com/keijiro/KinoGlitchURP) 1.0.0 | Unlicense |
@@ -56,6 +58,12 @@ No code copied; our code follows these designs and says so where it does.
 | What | From | License |
 | --- | --- | --- |
 | Repo Man's and Contribution Man's body and animations | [Mesh2Motion/mesh2motion-app](https://github.com/Mesh2Motion/mesh2motion-app) | CC0 1.0 |
+
+## Sounds
+
+| What | From | License |
+| --- | --- | --- |
+| The warning sounds: spotted, hit, pickup, Revert, Patch, the push, a dome, a new stage | Our own synth settings (`Tools/sounds/sounds.json`), rendered to WAV by [chr15m/jsfxr](https://github.com/chr15m/jsfxr) (the tool doesn't ship) | jsfxr: Unlicense |
 
 ## Data
 

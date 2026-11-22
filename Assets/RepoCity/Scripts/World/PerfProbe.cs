@@ -30,9 +30,10 @@ namespace RepoCity
             (Application.absoluteURL ?? "").Contains("glitch") ||
             Array.Exists(Environment.GetCommandLineArgs(), a => a == "-glitch");
 
-        // index.html?runtest: in Toronto, one run that ends in an extraction, one that runs out of time and one where a
-        // corruption dome decompiles Repo Man, logging REPO_CITY_RUN lines. Checks that the run code (UnityHFSM,
-        // GenericEventBus) and the hazards (the energy-shield Shader Graph, the code skin's dissolve) work in the web build.
+        // index.html?runtest: in Toronto, one run that ends in an extraction, one that runs out of time, one where a
+        // corruption dome decompiles Repo Man, and one lost to the Overwriters (with an escape on the way), logging
+        // REPO_CITY_RUN lines. Checks that the run code (UnityHFSM, GenericEventBus), the hazards (the energy-shield Shader
+        // Graph, the code skin's dissolve) and the Overwriters (roy-t/AStar, SebLague/Field-of-View) work in the web build.
         static bool RunTestRequested =>
             (Application.absoluteURL ?? "").Contains("runtest") ||
             Array.Exists(Environment.GetCommandLineArgs(), a => a == "-runtest");
@@ -96,7 +97,7 @@ namespace RepoCity
             if (repo < 0) { RunLog("DONE", "{\"error\":\"no Toronto repo with a door\"}"); benchRunning = false; yield break; }
 
             // 1. The drill: deploy, the first repair opens the exit, 20 s in the ring (at 4x), home.
-            yield return game.ShiftFromRepo(toronto, repo);
+            yield return game.Deploy(toronto); // missions start at the Dispatch terminal
             float r0 = s.Remaining;
             yield return new WaitForSecondsRealtime(1f);
             RunLog("DEPLOYED", $"{{\"run\":{s.RunId},\"state\":\"{s.State}\",\"length\":{F(s.Length)},\"clockMoved\":{(s.Remaining < r0 ? "true" : "false")},\"panel\":\"{Esc(game.RunHudText.Replace("\n", " / "))}\"}}");
@@ -127,7 +128,7 @@ namespace RepoCity
             yield return new WaitForSecondsRealtime(0.5f);
 
             // 2. The next run: the full 12 minutes, and this one runs out of time.
-            yield return game.ShiftFromRepo(toronto, repo);
+            yield return game.Deploy(toronto); // missions start at the Dispatch terminal
             RunLog("DEPLOYED", $"{{\"run\":{s.RunId},\"state\":\"{s.State}\",\"length\":{F(s.Length)}}}");
             s.SetRemaining(1.5f);
             t0 = Time.realtimeSinceStartup;
@@ -139,7 +140,9 @@ namespace RepoCity
 
             // 3. Corruption: in Critical overwrite a dome comes up ahead (seen from the street); then one on Repo Man takes
             // his Integrity to 0 and the run fails, decompiled.
-            yield return game.ShiftFromRepo(toronto, repo);
+            yield return game.Deploy(toronto); // missions start at the Dispatch terminal
+            runs.Squad.Clear(); // the domes on their own: no Overwriters in this run (theirs is next)
+            runs.Squad.enabled = false;
             var field = runs.Field;
             var player = game.Player;
             s.SetRemaining(s.Length / 3f - 1f);
@@ -174,9 +177,208 @@ namespace RepoCity
                                  $"\"skinHome\":{F(player.character.Body.sharedMaterial.GetFloat("_Integrity") * 100f)},\"bankedStill\":{runs.Store.Data.banked[0]}}}");
             yield return new WaitForSecondsRealtime(0.8f);
             runs.DismissScreen();
+            yield return new WaitForSecondsRealtime(0.5f);
+            runs.Squad.enabled = true;
+            yield return OverwriterTest(game, toronto);
             RunLog("DONE", "{}");
             benchRunning = false;
         }
+
+        // 4. The Overwriters, as the smoke test runs them: one on its beat sees him, chases and touches him (Integrity,
+        // the Patch Module knocked out and picked back up); the Revert pulse and the patch; an escape into a tower (it
+        // waits at the door, then gives up); the loud push, reset by a touch; and a run lost to them. Checks that the
+        // street graph (roy-t/AStar), the sight (SebLague/Field-of-View) and the states (UnityHFSM) work in the web build.
+        IEnumerator OverwriterTest(RepoCityGame game, RealCityEntry toronto)
+        {
+            var runs = game.Runs;
+            var s = runs.Session;
+            var squad = runs.Squad;
+            var player = game.Player;
+            int touched = 0; // every touch as it lands (the squad's own count resets with the run)
+            Action<Run.Overwriter> onTouch = _ => touched++;
+            squad.HitRepoMan += onTouch;
+            yield return game.Deploy(toronto);
+            yield return new WaitForSecondsRealtime(1f);
+            var arrival = player.transform.position;
+            var first = squad.Agents.Count > 0 ? squad.Agents[0] : null;
+            var graph = squad.Graph;
+            RunLog("OW_ARRIVED", $"{{\"run\":{s.RunId},\"drill\":{B(s.Drill)},\"nodes\":{graph?.NodeCount ?? 0},\"reachable\":{(graph != null ? graph.Reachable(arrival) : 0)}," +
+                                 $"\"deadEndsJoined\":{graph?.DeadEndsJoined ?? 0},\"crossingsJoined\":{graph?.CrossingsJoined ?? 0},\"pieces\":{graph?.Pieces ?? 0},\"dropped\":{graph?.Dropped ?? 0}," +
+                                 $"\"agents\":{squad.Agents.Count},\"state\":\"{first?.Current}\",\"away\":{F(first != null ? Flat(first.transform.position - arrival) : 0f)}," +
+                                 $"\"patches\":{s.Memory.CountOf(Run.ItemKind.PatchModule)},\"panel\":\"{Esc(game.RunHudText.Replace("\n", " / "))}\"}}");
+
+            // One on its beat, walking his way.
+            var him = player.transform.position;
+            Run.OverwriterSquad.SightSpot(him, player.transform.forward, 15f, out var beat);
+            var face = beat - him;
+            face.y = 0f;
+            player.Teleport(him + Vector3.up * 0.1f, Quaternion.LookRotation(face.normalized));
+            yield return new WaitForSecondsRealtime(0.4f);
+            var walker = squad.Spawn(beat, new List<Vector3> { beat, him });
+            if (walker == null) { RunLog("OW_HIT", "{\"error\":\"no Overwriter spawned\"}"); yield break; }
+            int hits0 = squad.Hits, integrity0 = s.Integrity;
+            var states = new List<string>();
+            bool seenLogged = false, spotted = false;
+            float t0 = Time.realtimeSinceStartup;
+            while (squad.Hits == hits0 && Time.realtimeSinceStartup - t0 < 10f)
+            {
+                string now = walker.Current.ToString();
+                if (states.Count == 0 || states[states.Count - 1] != now) states.Add(now);
+                spotted |= game.RunHudText.Contains("SPOTTED");
+                if (!seenLogged && walker.Current == Run.Overwriter.State.Suspicious && walker.Detection > 0.3f)
+                {
+                    seenLogged = true;
+                    RunLog("OW_SEEN", $"{{\"distance\":{F(Flat(walker.transform.position - him))},\"detection\":{F(walker.Detection)}}}");
+                }
+                yield return null;
+            }
+            RunLog("OW_HIT", $"{{\"states\":\"{string.Join(">", states)}\",\"hits\":{squad.Hits - hits0},\"integrity\":\"{integrity0}>{s.Integrity}\",\"spottedHud\":{B(spotted)}," +
+                             $"\"dropped\":{runs.DroppedCount},\"patches\":{s.Memory.CountOf(Run.ItemKind.PatchModule)},\"line\":\"{Esc(runs.LastLine)}\",\"sound\":\"{GameSounds.Last}\"}}");
+
+            // F, E by the dropped item, R.
+            bool reverted = runs.Revert();
+            yield return null;
+            var stunned = walker.Current;
+            bool again = runs.Revert();
+            runs.DroppedSpot(0, out var dropAt);
+            player.Teleport(dropAt + Vector3.up * 0.1f, player.transform.rotation);
+            yield return new WaitForSecondsRealtime(0.4f);
+            string pick = player.Current?.prompt ?? "";
+            player.Current?.run?.Invoke();
+            yield return null;
+            int hurt = s.Integrity;
+            bool patched = runs.UsePatch();
+            RunLog("OW_TOOLS", $"{{\"reverted\":{B(reverted)},\"stunned\":\"{stunned}\",\"again\":{B(again)},\"cooldown\":{F(runs.RevertWait)},\"pickPrompt\":\"{Esc(pick)}\"," +
+                               $"\"picked\":{B(runs.DroppedCount == 0)},\"patched\":{B(patched)},\"integrity\":\"{hurt}>{s.Integrity}\",\"patchesLeft\":{s.Memory.CountOf(Run.ItemKind.PatchModule)}}}");
+
+            // The escape: chased into a tower, it waits at the door, then gives up.
+            var doors = game.Real.Doors;
+            int nearest = CityDoors.Nearest(doors, player.transform.position, 600f);
+            if (nearest >= 0)
+            {
+                var door = doors[nearest];
+                var atDoor = door.position + door.outward * 1.4f;
+                player.Teleport(atDoor + Vector3.up * 0.1f, Quaternion.LookRotation(-door.outward));
+                yield return new WaitForSecondsRealtime(0.3f);
+                Run.OverwriterSquad.SightSpot(atDoor, door.outward, 20f, out var from);
+                walker.transform.position = new Vector3(from.x, squad.Ground, from.z);
+                walker.Force(Run.Overwriter.State.Chase, atDoor);
+                int hitsDoor = squad.Hits;
+                yield return new WaitForSecondsRealtime(0.3f);
+                var chasing = walker.Current;
+                string enter = player.Current?.prompt ?? "";
+                player.Current?.run?.Invoke();
+                t0 = Time.realtimeSinceStartup;
+                while ((!game.Inside || player.Frozen) && Time.realtimeSinceStartup - t0 < 10f) yield return null;
+                yield return new WaitForSecondsRealtime(0.3f);
+                bool headed = walker.AtDoor && walker.Current == Run.Overwriter.State.Search;
+                Time.timeScale = 4f;
+                bool waited = false;
+                t0 = Time.realtimeSinceStartup;
+                while (walker.Current == Run.Overwriter.State.Search && Time.realtimeSinceStartup - t0 < 12f) { waited |= runs.LastLine == "ow.door"; yield return null; }
+                Time.timeScale = 1f;
+                RunLog("OW_ESCAPE", $"{{\"chasing\":\"{chasing}\",\"from\":{F(Flat(from - atDoor))},\"enter\":\"{Esc(enter)}\",\"inside\":{B(game.Inside)},\"headedForDoor\":{B(headed)}," +
+                                    $"\"waited\":{B(waited)},\"lost\":{B(runs.LastLine == "ow.lost")},\"state\":\"{walker.Current}\",\"hitsWhileHiding\":{squad.Hits - hitsDoor}}}");
+                yield return game.LeaveBuilding();
+                yield return new WaitForSecondsRealtime(0.5f);
+            }
+
+            // The push: loud; a touch resets it.
+            var contract = s.Contracts.Count > 0 ? s.Contracts[0].Def : null;
+            s.Bus.Raise(new Run.BugFixed { runId = s.RunId, repoId = contract?.repo ?? "web-test", issue = contract?.issue ?? "#0 web test" });
+            yield return null;
+            var ring = runs.ExtractionPoint;
+            player.Teleport(ring + Vector3.up * 0.1f, Quaternion.identity);
+            yield return new WaitForSecondsRealtime(0.4f);
+            runs.TestHold = true;
+            yield return new WaitForSecondsRealtime(0.3f);
+            bool pushing = s.State == Run.RunState.Extracting;
+            string pushLine = runs.LastLine;
+            int coming = squad.Agents.FindAll(a => a.Current == Run.Overwriter.State.Alerted || a.Current == Run.Overwriter.State.Suspicious || a.Current == Run.Overwriter.State.Chase).Count;
+            var side = ring + new Vector3(3f, 0f, 0f);
+            Run.CorruptionField.OpenGround(ref side);
+            walker.transform.position = new Vector3(side.x, squad.Ground, side.z);
+            walker.Force(Run.Overwriter.State.Chase, ring);
+            int hitsPush = squad.Hits;
+            float held = s.Hold;
+            t0 = Time.realtimeSinceStartup;
+            while (squad.Hits == hitsPush && Time.realtimeSinceStartup - t0 < 5f) { held = s.Hold; yield return null; }
+            yield return null;
+            RunLog("OW_PUSH", $"{{\"pushing\":{B(pushing)},\"line\":\"{Esc(pushLine)}\",\"agents\":{squad.Agents.Count},\"coming\":{coming},\"reset\":{B(s.State == Run.RunState.Active && s.Hold == 0f)}," +
+                              $"\"held\":{F(held)},\"prompt\":\"{Esc(runs.Prompt)}\",\"dropped\":{runs.DroppedCount}}}");
+
+            // And a run lost to them.
+            runs.TestHold = false;
+            int touchedBefore = touched;
+            Time.timeScale = 3f;
+            t0 = Time.realtimeSinceStartup;
+            while (s.State != Run.RunState.Failed && s.State != Run.RunState.Hub && Time.realtimeSinceStartup - t0 < 15f) yield return null;
+            Time.timeScale = 1f;
+            while ((s.State != Run.RunState.Hub || game.Busy || !runs.ScreenOpen) && Time.realtimeSinceStartup - t0 < 30f) yield return null;
+            yield return new WaitForSecondsRealtime(1.6f);
+            squad.HitRepoMan -= onTouch;
+            RunLog("OW_LOST", $"{{\"end\":\"{s.End}\",\"touches\":{touched},\"afterPush\":{touched - touchedBefore},\"agentsLeft\":{squad.Agents.Count},\"droppedLeft\":{runs.DroppedCount},\"inRealCity\":{B(game.InRealCity)}," +
+                              $"\"lossScreen\":{B(runs.ScreenText.Contains(Run.StoryLines.Get("end.decompiled")))},\"bankedStill\":{runs.Store.Data.banked[0]}," +
+                              $"\"skinHome\":{F(player.character.Body.sharedMaterial.GetFloat("_Integrity") * 100f)}}}");
+            yield return new WaitForSecondsRealtime(0.8f);
+            runs.DismissScreen();
+            yield return new WaitForSecondsRealtime(0.5f);
+
+            // 5. The load: the Final window's 6 Overwriters, all chasing (their cones drawn, routes searched), with its
+            // domes up, against the same street with none (3 s each), and against the 59-60 fps the city tour holds. The
+            // garbage collector's runs count too: on the web each one stops the game. Then the clock runs out.
+            yield return game.Deploy(toronto);
+            squad.enabled = false; // the baseline first: no more Overwriters yet
+            s.SetRemaining(s.Length * (2f / 18f) - 2f); // into the Final window
+            yield return new WaitForSecondsRealtime(1.5f);
+            var quiet = new FrameWindow();
+            yield return quiet.Measure(3f);
+            squad.enabled = true;
+            t0 = Time.realtimeSinceStartup;
+            while (squad.Agents.Count < Run.OverwriterSquad.PerStage[3] && Time.realtimeSinceStartup - t0 < 6f) yield return null;
+            yield return new WaitForSecondsRealtime(1.5f);
+            var at = player.transform.position;
+            foreach (var a in squad.Agents) a.Force(Run.Overwriter.State.Chase, at);
+            int searches0 = squad.Graph?.Searches ?? 0;
+            var load = new FrameWindow();
+            yield return load.Measure(3f);
+            RunLog("OW_PERF", $"{{\"stage\":{s.Stage},\"agents\":{squad.Agents.Count},\"coneDrawing\":{squad.Agents.FindAll(a => a.Current != Run.Overwriter.State.Patrol && a.Current != Run.Overwriter.State.Return).Count}," +
+                              $"\"domes\":{runs.Field.Hazards.Count},\"searches\":{(squad.Graph?.Searches ?? 0) - searches0},\"integrity\":{s.Integrity}," +
+                              $"\"without\":{quiet.Json()},\"with\":{load.Json()}}}");
+            s.SetRemaining(1.5f);
+            t0 = Time.realtimeSinceStartup;
+            while ((s.State != Run.RunState.Hub || game.Busy || !runs.ScreenOpen) && Time.realtimeSinceStartup - t0 < 20f) yield return null;
+            yield return new WaitForSecondsRealtime(0.8f);
+            runs.DismissScreen();
+        }
+
+        // Frame times over a few seconds: the average, the 95th percentile, the worst, and the garbage collector's runs.
+        class FrameWindow
+        {
+            readonly List<float> frames = new List<float>();
+            int collections;
+
+            public IEnumerator Measure(float seconds)
+            {
+                int gc0 = GC.CollectionCount(0);
+                float t0 = Time.realtimeSinceStartup;
+                while (Time.realtimeSinceStartup - t0 < seconds) { yield return null; frames.Add(Time.unscaledDeltaTime); }
+                collections = GC.CollectionCount(0) - gc0;
+                frames.Sort();
+            }
+
+            public string Json()
+            {
+                float total = 0f;
+                foreach (var f in frames) total += f;
+                float p95 = frames.Count > 0 ? frames[Mathf.Min(frames.Count - 1, (int)(frames.Count * 0.95f))] : 0f;
+                float worst = frames.Count > 0 ? frames[frames.Count - 1] : 0f;
+                return $"{{\"frames\":{frames.Count},\"fps\":{F(frames.Count / Mathf.Max(total, 0.001f))},\"p95ms\":{F(p95 * 1000f)},\"worstMs\":{F(worst * 1000f)},\"gc\":{collections}}}";
+            }
+        }
+
+        static string B(bool v) => v ? "true" : "false";
+        static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
 
         static void RunLog(string kind, string json) => Debug.Log($"REPO_CITY_RUN {kind} {json}");
 

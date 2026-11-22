@@ -59,6 +59,7 @@ namespace RepoCity.EditorTools
             }
             if (steps == null)
             {
+                inner.Clear();
                 steps = Steps();
                 wakeAt = 0;
                 passed = failed = 0;
@@ -69,10 +70,26 @@ namespace RepoCity.EditorTools
             if (EditorApplication.timeSinceStartup < wakeAt) return;
 
             bool more;
-            try { more = steps.MoveNext(); }
+            try { more = Step(); }
             catch (Exception e) { Check(false, $"the test itself crashed: {e.GetType().Name}: {e.Message}"); more = false; }
             if (!more) { Finish(); return; }
-            wakeAt = EditorApplication.timeSinceStartup + (steps.Current is float seconds ? seconds : 0f);
+            var current = inner.Count > 0 ? inner.Peek().Current : steps.Current;
+            wakeAt = EditorApplication.timeSinceStartup + (current is float seconds ? seconds : 0f);
+        }
+
+        // One step. A step that yields another list of steps (an IEnumerator) runs that one to its end first.
+        static readonly Stack<IEnumerator> inner = new Stack<IEnumerator>();
+
+        static bool Step()
+        {
+            while (true)
+            {
+                var top = inner.Count > 0 ? inner.Peek() : steps;
+                bool more = top.MoveNext();
+                if (!more && inner.Count > 0) { inner.Pop(); continue; }
+                if (more && top.Current is IEnumerator nested) { inner.Push(nested); continue; }
+                return more;
+            }
         }
 
         static void OnLog(string message, string stack, LogType type)
@@ -97,6 +114,7 @@ namespace RepoCity.EditorTools
             Directory.CreateDirectory(Path.GetDirectoryName(ResultPath));
             File.WriteAllText(ResultPath, report.ToString());
             steps = null;
+            inner.Clear();
             SessionState.SetBool(Flag, false);
             if (EditorApplication.isPlaying) EditorApplication.ExitPlaymode();
         }
@@ -125,6 +143,214 @@ namespace RepoCity.EditorTools
         static bool OpenGround(Vector3 p) => CorruptionField.OpenGround(ref p);
 
         static Vector3 Origin(Vector3 local) => InteriorBuilder.Origin + local;
+
+        static bool SightLine(Vector3 him, Vector3 toward, float distance, out Vector3 spot) => OverwriterSquad.SightSpot(him, toward, distance, out spot);
+
+        static string LineWith(string text, string part)
+        {
+            foreach (var line in text.Split('\n')) if (line.Contains(part)) return line;
+            return "";
+        }
+
+        // The Overwriters, in a mission after the drill (Scripts/Run/Overwriter.cs, OverwriterSquad.cs). Patrols on the
+        // real streets; one on its beat sees Repo Man, its meter fills, it chases and touches him: Integrity, and his Patch
+        // Module knocked onto the street (E picks it back up). The Revert pulse stuns it; R patches him up. The escape:
+        // chased into a tower, it waits at the door and gives up. The push is loud (they all head for the ring), a touch
+        // resets it, and then they wear him down until the run is lost.
+        static IEnumerator OverwriterRun(RepoCityGame game, PlayerController player, RealCityEntry toronto, FieldInfo interiorField)
+        {
+            var runs = game.Runs;
+            var session = runs.Session;
+            var squad = runs.Squad;
+            var store = runs.Store;
+            int bankedBefore = store.Data.banked[0], runBefore = session.RunId;
+            int touched = 0; // every touch, counted as it lands (the squad's own count resets with the run)
+            System.Action<Overwriter> onTouch = _ => touched++;
+            squad.HitRepoMan += onTouch;
+            game.StartCoroutine(game.Deploy(toronto));
+            for (int i = 0; i < 200 && (session.State != RunState.Active || player.Frozen); i++) yield return 0.25f;
+            yield return 0.8f;
+            var arrival = player.transform.position;
+            var graph = squad.Graph;
+            int reach = graph != null ? graph.Reachable(arrival) : 0;
+            var patroller = squad.Agents.Count > 0 ? squad.Agents[0] : null;
+            float patrolAway = patroller != null ? Flat(patroller.transform.position - arrival) : 0f;
+            Check(session.State == RunState.Active && session.RunId == runBefore + 1 && !session.Drill && graph != null && graph.NodeCount > 1000 && reach == graph.NodeCount &&
+                  squad.Agents.Count == OverwriterSquad.PerStage[session.Stage] && patroller != null && patroller.Current == Overwriter.State.Patrol && patrolAway > 55f &&
+                  game.RunHudText.Contains("Revert (F) ready   Patch (R) x1"),
+                  $"run #{session.RunId}, a mission: Overwriters patrol the real streets, a graph of {graph?.NodeCount} street nodes within {OverwriterSquad.GraphRadius:0} m, " +
+                  $"all reachable from where he came out ({graph?.DeadEndsJoined} dead ends and {graph?.CrossingsJoined} crossings joined; {graph?.Pieces} pieces, " +
+                  $"{graph?.Dropped} stray points dropped); {squad.Agents.Count} in the stable window, walking its beat {patrolAway:0} m away; " +
+                  $"the panel adds \"{LineWith(game.RunHudText, "Revert")}\"");
+            if (patroller != null)
+            {
+                var cam = Camera.main;
+                var rig = cam.GetComponent<ThirdPersonCamera>();
+                if (rig != null) rig.enabled = false;
+                var pp = patroller.transform.position;
+                cam.transform.position = pp - patroller.transform.forward * 9f + Vector3.up * 6f;
+                cam.transform.LookAt(pp + Vector3.up * 1.2f);
+                yield return 0.3f;
+                Shot("ow-patrol.png");
+                if (rig != null) rig.enabled = true;
+            }
+
+            // One on its beat, walking his way: it sees him, its meter fills, it chases and touches him.
+            var him = player.transform.position;
+            bool lined = SightLine(him, player.transform.forward, 15f, out var beat);
+            var toBeat = beat - him;
+            toBeat.y = 0f;
+            player.Teleport(him + Vector3.up * 0.1f, Quaternion.LookRotation(toBeat.normalized)); // facing it, the camera behind him
+            yield return 0.4f;
+            var walker = squad.Spawn(beat, new List<Vector3> { beat, him });
+            if (walker == null) { Check(false, "an Overwriter can be put on the street"); yield break; }
+            int integrityBefore = session.Integrity, carriedBefore = session.Memory.Count, hitsBefore = squad.Hits;
+            var states = new List<string>();
+            var heard = new List<string>();
+            string sound = GameSounds.Last;
+            bool saidFirst = false, spottedHud = false, shot = false;
+            for (int i = 0; i < 160 && squad.Hits == hitsBefore; i++)
+            {
+                string now = walker.Current.ToString();
+                if (states.Count == 0 || states[states.Count - 1] != now) states.Add(now);
+                if (GameSounds.Last != sound) heard.Add(sound = GameSounds.Last);
+                saidFirst |= runs.LastLine == "ow.first";
+                spottedHud |= game.RunHudText.Contains("SPOTTED");
+                if (!shot && walker.Current == Overwriter.State.Suspicious && walker.Detection > 0.3f) { shot = true; GameViewShot("ow-suspicious.png"); }
+                yield return 0.05f;
+            }
+            if (GameSounds.Last != sound) heard.Add(GameSounds.Last);
+            Check(lined && states.Contains("Suspicious") && states.Contains("Chase") && squad.Hits == hitsBefore + 1 && saidFirst && spottedHud &&
+                  session.Integrity == integrityBefore - (int)OverwriterSquad.HitDamage && session.Memory.Count == carriedBefore - 1 &&
+                  session.Memory.CountOf(ItemKind.PatchModule) == 0 && runs.DroppedCount == 1 && heard.Contains("spotted") && heard.Contains("hit") &&
+                  runs.LastLine.StartsWith(StoryLines.Get("ow.hit")),
+                  $"one walking its beat {Flat(toBeat):0} m from him sees him ({string.Join(" > ", states)}), Dispatch warns about the first, the panel says SPOTTED; " +
+                  $"its touch takes {OverwriterSquad.HitDamage:0} Integrity ({integrityBefore} to {session.Integrity}) and knocks his Patch Module onto the street " +
+                  $"(sounds: {string.Join(", ", heard)})");
+            GameViewShot("ow-hit.png");
+            yield return 0.2f;
+
+            // F: the Revert pulse. The one on him forgets him for 4 s; pressed again, it's recharging.
+            bool reverted = runs.Revert();
+            yield return 0.1f;
+            var afterRevert = walker.Current;
+            bool again = runs.Revert();
+            yield return 0.1f;
+            Check(reverted && afterRevert == Overwriter.State.Stunned && !again && runs.RevertWait > RunDirector.RevertCooldown - 2f && GameSounds.Last == "revert" &&
+                  runs.LastLine == "revert.cooldown" && game.RunHudText.Contains($"Revert (F) {Mathf.CeilToInt(runs.RevertWait)} s"),
+                  $"F sends out the Revert pulse: the Overwriter on him is {afterRevert} for {Overwriter.StunSeconds:0} s; pressed again it's recharging " +
+                  $"(\"{LineWith(game.RunHudText, "Revert")}\")");
+
+            // By the dropped Patch Module, E picks it back up.
+            runs.DroppedSpot(0, out var dropAt);
+            player.Teleport(dropAt + Vector3.up * 0.1f, player.transform.rotation);
+            yield return 0.4f;
+            string pickPrompt = Prompt(player);
+            player.Current?.run?.Invoke();
+            yield return 0.2f;
+            Check(pickPrompt.StartsWith($"E  Pick up the {Items.Name(ItemKind.PatchModule)}") && runs.DroppedCount == 0 &&
+                  session.Memory.CountOf(ItemKind.PatchModule) == 1 && GameSounds.Last == "pickup",
+                  $"by it the prompt reads \"{pickPrompt}\"; E puts it back in memory ({session.Memory.Used}/{session.Memory.Capacity})");
+
+            // R: the Patch Module puts 40 Integrity back; with none left, R does nothing.
+            int hurt = session.Integrity;
+            bool patched = runs.UsePatch();
+            bool none = !runs.UsePatch();
+            Check(patched && none && session.Integrity == Mathf.Min(RunSession.FullIntegrity, hurt + (int)RunDirector.PatchHeal) &&
+                  session.Memory.CountOf(ItemKind.PatchModule) == 0 && GameSounds.Last == "patch" && runs.LastLine == "patch.used",
+                  $"R uses the Patch Module: Integrity {hurt} to {session.Integrity}; with none left, R does nothing");
+
+            // The escape: chased, he ducks into a tower. It can't follow: it waits at the door, then gives up.
+            var doors = game.Real.Doors;
+            int nearest = CityDoors.Nearest(doors, player.transform.position, 600f);
+            if (nearest < 0) { Check(false, "a tower near him to duck into"); yield break; }
+            var towerDoor = doors[nearest];
+            var atDoor = towerDoor.position + towerDoor.outward * 1.4f;
+            player.Teleport(atDoor + Vector3.up * 0.1f, Quaternion.LookRotation(-towerDoor.outward));
+            yield return 0.3f;
+            bool behind = SightLine(atDoor, towerDoor.outward, 20f, out var chaseFrom);
+            walker.transform.position = new Vector3(chaseFrom.x, squad.Ground, chaseFrom.z);
+            walker.Force(Overwriter.State.Chase, atDoor);
+            int hitsDoor = squad.Hits;
+            yield return 0.3f;
+            var chasing = walker.Current;
+            string enterPrompt = Prompt(player);
+            player.Current?.run?.Invoke();
+            Interior hideout = null;
+            for (int i = 0; i < 60 && (hideout == null || player.Frozen); i++) { yield return 0.25f; hideout = interiorField.GetValue(game) as Interior; }
+            yield return 0.3f;
+            bool toDoor = walker.AtDoor && walker.Current == Overwriter.State.Search;
+            Check(behind && chasing == Overwriter.State.Chase && enterPrompt.StartsWith("E  Enter") && hideout != null && toDoor && squad.Hits == hitsDoor,
+                  $"chased from {Flat(chaseFrom - atDoor):0} m, he ducks into {game.city.City.repos[towerDoor.repoIndex].id}'s tower; it can't follow, " +
+                  $"so it heads for the door ({walker.Current}, at the door: {walker.AtDoor})");
+            if (hideout == null) yield break;
+            Time.timeScale = 4f; // its 14 s at the door
+            bool saidDoor = false;
+            for (int i = 0; i < 100 && walker.Current == Overwriter.State.Search; i++)
+            {
+                saidDoor |= runs.LastLine == "ow.door";
+                yield return 0.1f;
+            }
+            Time.timeScale = 1f;
+            Check(saidDoor && runs.LastLine == "ow.lost" && (walker.Current == Overwriter.State.Return || walker.Current == Overwriter.State.Patrol) &&
+                  !walker.AtDoor && squad.Hits == hitsDoor,
+                  $"the escape: it waits at the door for {Overwriter.DoorSeconds:0} s (\"{StoryLines.Get("ow.door")}\"), then gives up and goes back to its beat " +
+                  $"({walker.Current}): \"{StoryLines.Get("ow.lost")}\"");
+            player.Teleport(hideout.exit.position + Vector3.up * 0.1f, hideout.spawnRotation);
+            yield return 0.5f;
+            player.Current?.run?.Invoke();
+            for (int i = 0; i < 40 && (interiorField.GetValue(game) != null || player.Frozen); i++) yield return 0.25f;
+
+            // The push is loud: every Overwriter heads for the ring.
+            var contract = session.Contracts.Count > 0 ? session.Contracts[0].Def : null;
+            session.Bus.Raise(new BugFixed { runId = session.RunId, repoId = contract?.repo ?? "smoke/test", issue = contract?.issue ?? "#ow" });
+            yield return 0.3f;
+            if (!runs.MarkerShown) { Check(false, "the contract's repair opens the extraction point"); yield break; }
+            var ring = runs.ExtractionPoint;
+            player.Teleport(ring + Vector3.up * 0.1f, Quaternion.identity);
+            yield return 0.4f;
+            runs.TestHold = true;
+            yield return 0.3f;
+            int coming = squad.Agents.FindAll(a => a.Current == Overwriter.State.Alerted || a.Current == Overwriter.State.Suspicious || a.Current == Overwriter.State.Chase).Count;
+            Check(session.State == RunState.Extracting && squad.Agents.Count > 0 && coming == squad.Agents.Count && GameSounds.Last == "push" && runs.LastLine == "push.start",
+                  $"the push is loud: all {squad.Agents.Count} Overwriters in the city head for the ring ({coming} on their way): \"{StoryLines.Get("push.start")}\"");
+
+            // One reaches him there: the push resets, and the Commit Fragment he just earned hits the street.
+            var side = ring + new Vector3(3f, 0f, 0f);
+            CorruptionField.OpenGround(ref side);
+            walker.transform.position = new Vector3(side.x, squad.Ground, side.z);
+            walker.Force(Overwriter.State.Chase, ring);
+            int hitsPush = squad.Hits;
+            float held = session.Hold;
+            for (int i = 0; i < 60 && squad.Hits == hitsPush; i++) { held = session.Hold; yield return 0.05f; }
+            yield return 0.1f;
+            Check(squad.Hits == hitsPush + 1 && session.State == RunState.Active && session.Hold == 0f && runs.Prompt == "Push rejected. Start again in a moment." &&
+                  runs.LastLine.Contains(StoryLines.Get("push.reset")) && runs.DroppedCount == 1 && session.Memory.Count == 0,
+                  $"one reaching him in the ring resets the push ({held:0.0} s of {RunSession.HoldSeconds:0} lost) and knocks the Commit Fragment out of his memory; " +
+                  $"the prompt reads \"{runs.Prompt}\"");
+            GameViewShot("ow-push-reset.png");
+            yield return 0.3f;
+
+            // Then they wear him down: touch after touch, until his Integrity is gone and the run with it.
+            runs.TestHold = false;
+            int touchedBefore = touched;
+            Time.timeScale = 3f;
+            for (int i = 0; i < 120 && session.State != RunState.Failed && session.State != RunState.Hub; i++) yield return 0.1f;
+            Time.timeScale = 1f;
+            for (int i = 0; i < 80 && (session.State != RunState.Hub || !runs.ScreenOpen); i++) yield return 0.25f;
+            yield return 1.6f; // his code recompiles once he's home
+            squad.HitRepoMan -= onTouch;
+            // From 100 after the patch: the push's touch took 30, three more take the rest.
+            Check(session.State == RunState.Hub && session.End == RunEnd.IntegrityLost && touched - touchedBefore >= 3 && squad.Agents.Count == 0 && runs.DroppedCount == 0 &&
+                  !game.InRealCity && runs.ScreenOpen && runs.ScreenText.Contains(StoryLines.Get("end.decompiled")) && store.Data.banked[0] == bankedBefore &&
+                  player.character.Body.sharedMaterial.GetFloat("_Integrity") == 1f,
+                  $"a run lost to the Overwriters: {touched} touches in all ({touched - touchedBefore} after the push), Integrity 0, \"{runs.LastReport.Split('\n')[0]}\"; " +
+                  $"they and what he dropped are gone, banked progress is unchanged, and the loss screen ends \"{StoryLines.Get("end.decompiled")}\"");
+            GameViewShot("ow-lost.png");
+            yield return 0.6f;
+            runs.DismissScreen();
+            for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
+        }
 
         static IEnumerator Steps()
         {
@@ -550,6 +776,7 @@ namespace RepoCity.EditorTools
             }
             Check(liveIn >= 0, $"a repo that lives in {entry.name}: {(liveIn >= 0 ? city.City.repos[liveIn].id : "none")}");
             if (liveIn < 0) yield break;
+            int runsBefore = game.Runs.Session.RunId;
             player.Teleport(liveDoor.position + liveDoor.outward * 1.4f + Vector3.up * 0.1f, Quaternion.LookRotation(-liveDoor.outward));
             yield return 0.5f;
             player.Current?.run?.Invoke();
@@ -564,6 +791,10 @@ namespace RepoCity.EditorTools
             Check(game.InRealCity && real.Built && real.BuildingCount > 2000,
                   $"shifted into {entry.name}: {real.BuildingCount:N0} real buildings, {real.StreetCount:N0} streets, {real.Doors.Count} repo towers, {real.Size.x / 1000f:0.0} x {real.Size.y / 1000f:0.0} km");
             yield return 1.2f;
+            // A table's shift is free roam: no run, no clock, no Overwriters; only the Dispatch terminal starts a mission.
+            Check(!game.Runs.Session.InRun && !game.Runs.Session.ClockRunning && game.Runs.Session.RunId == runsBefore &&
+                  game.Runs.Squad.Agents.Count == 0 && game.RunHudText == StoryLines.Get("free.hud", ("city", entry.name)),
+                  $"a table's shift is free roam: no run, no clock, no Overwriters; the panel reads \"{game.RunHudText}\"");
             var standing = player.transform.position;
             Check(standing.z > RealCity.Origin.z - 10000f && Mathf.Abs(standing.y) < 1.5f, $"Repo Man stands on {entry.name}'s ground (y = {standing.y:0.00}), outside his repo's tower");
             float minClear = real.DoorClearance.Count > 0 ? Mathf.Min(real.DoorClearance.ToArray()) : 0f;
@@ -642,15 +873,14 @@ namespace RepoCity.EditorTools
             if (interior == null) yield break;
             player.Teleport(interior.origin.position + Vector3.up * 0.1f, Quaternion.identity);
             yield return 0.5f;
-            // Shifting into a real city deploys Repo Man on a run, so the way back warns that leaving without extracting fails it.
-            Check(Prompt(player) == "E  Shift back to Repo City without extracting (the run fails)",
-                  $"its origin table offers the way back, warning that the run fails without an extraction: \"{Prompt(player)}\"");
+            // Free roam: the way back costs nothing, and he comes out of the same repo's building in Repo City.
+            Check(Prompt(player) == "E  Shift back to Repo City", $"its origin table offers the way back, free: \"{Prompt(player)}\"");
             player.Current?.run?.Invoke();
             for (int i = 0; i < 80 && (game.InRealCity || player.Frozen); i++) yield return 0.25f;
-            var plaza = player.transform.position - game.PlazaSpawn;
-            plaza.y = 0f;
-            Check(!game.InRealCity && !player.Frozen && plaza.magnitude < 3f && game.Runs.Session.End == RunEnd.Abandoned,
-                  "shifted back to Repo City: the run is abandoned, and Repo Man is back on the plaza");
+            int towerHome = city.Doors.FindIndex(dd => dd.repoIndex == tower.repoIndex);
+            float fromHome = towerHome >= 0 ? Flat(player.transform.position - city.Doors[towerHome].position) : -1f;
+            Check(!game.InRealCity && !player.Frozen && towerHome >= 0 && fromHome < 6f && !game.Runs.Session.InRun && game.Runs.Session.RunId == runsBefore,
+                  $"shifted back to Repo City out of {city.City.repos[tower.repoIndex].id}'s door ({fromHome:0.0} m from it): no run was started or lost");
 
             // Every other baked city: in through one of its repos, its real streets and street names, and back.
             foreach (var other in real.Index.cities)
@@ -773,8 +1003,8 @@ namespace RepoCity.EditorTools
                     player.Current?.run?.Invoke();
                     for (int i = 0; i < 80 && (game.InRealCity || player.Frozen); i++) yield return 0.25f;
                 }
-                Check(!game.InRealCity && !player.Frozen && game.Runs.Session.End == RunEnd.Abandoned,
-                      $"and back from {other.name} to Repo City through one of its towers' tables: its run is abandoned, working tree discarded");
+                Check(!game.InRealCity && !player.Frozen && !game.Runs.Session.InRun && game.Runs.Session.RunId == runsBefore,
+                      $"and back from {other.name} to Repo City through one of its towers' tables: free roam, no run");
             }
 
             // The Extraction Protocol (the team's brief): runs, Uncommitted Memory, banking, and the save.
@@ -814,7 +1044,7 @@ namespace RepoCity.EditorTools
                       $"contracts are baked for {ContractBook.Manifest.cities.Length} cities, {bakedContracts} in all (Toronto {torontoContracts?.contracts.Length})");
 
                 // The Dispatch terminal on the plaza: Toronto for the drill.
-                int lastRun = session.RunId; // the city visits above started (and abandoned) runs of their own
+                int lastRun = session.RunId; // the city visits above were free roam: no runs
                 player.Teleport(runs.DispatchSpot + Vector3.up * 0.1f, Quaternion.identity);
                 yield return 0.5f;
                 Check(Prompt(player).StartsWith("E  Dispatch"), $"at the Dispatch terminal on the plaza the prompt reads \"{Prompt(player)}\"");
@@ -944,13 +1174,16 @@ namespace RepoCity.EditorTools
 
                 // The next run gets the full 12 minutes. Memory fills up, and then the clock runs out.
                 int doneRun = session.RunId;
-                game.StartCoroutine(game.ShiftFromRepo(drillCity, drillRepo));
+                game.StartCoroutine(game.Deploy(drillCity));
                 for (int i = 0; i < 200 && (session.State != RunState.Active || player.Frozen); i++) yield return 0.25f;
+                bool loadout = session.Memory.Count == 1 && session.Memory.Carried[0].kind == ItemKind.PatchModule && session.Memory.Carried[0].value == 0;
                 Check(session.State == RunState.Active && session.RunId == doneRun + 1 && session.Length == RunSession.RunSeconds && !session.ExtractionOpen &&
-                      session.Repairs == 0 && session.Memory.Count == 0 && session.Contracts.Count >= 1 && session.Contracts.Count <= ContractBook.RunContracts,
+                      session.Repairs == 0 && loadout && session.Memory.Used == 3 &&
+                      session.Contracts.Count >= 1 && session.Contracts.Count <= ContractBook.RunContracts,
                       $"after a first extraction the next run (#{session.RunId}) gets the full {RunDirector.Clock(session.Length)} and {session.Contracts.Count} contracts, " +
-                      "with a fresh clock, empty memory and the exit shut again");
+                      "with a fresh clock and the exit shut again; memory holds only the Patch Module every mission brings (3 units, scores nothing)");
                 Check(!session.Deploy("Elsewhere") && session.City == "Toronto" && session.State == RunState.Active, "a second deploy during a run does nothing");
+                session.Memory.RemoveAt(0); // the memory test below counts from empty
                 for (int i = 1; i <= 6; i++) session.Bus.Raise(new BugFixed { runId = session.RunId, repoId = "smoke/test", issue = $"#{i}" });
                 yield return 0.5f;
                 Check(session.Memory.Used == 10 && session.PendingOffer.HasValue && runs.OfferOpen && runs.ScreenText.StartsWith("MEMORY FULL") &&
@@ -986,8 +1219,10 @@ namespace RepoCity.EditorTools
                 // on a contract's door or where he came out), and standing in one takes Integrity until he's decompiled.
                 var field = runs.Field;
                 int hazardRun = session.RunId;
-                game.StartCoroutine(game.ShiftFromRepo(drillCity, drillRepo));
+                game.StartCoroutine(game.Deploy(drillCity));
                 for (int i = 0; i < 200 && (session.State != RunState.Active || player.Frozen); i++) yield return 0.25f;
+                runs.Squad.Clear(); // the domes on their own: no Overwriters in this run (their own run is next)
+                runs.Squad.enabled = false;
                 var arrival = player.transform.position;
                 yield return 1.0f;
                 Check(session.State == RunState.Active && session.RunId == hazardRun + 1 && session.Stage == 0 && field.Hazards.Count == 0 && session.Integrity == 100,
@@ -1070,6 +1305,10 @@ namespace RepoCity.EditorTools
                 yield return 0.6f;
                 runs.DismissScreen();
                 for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
+                runs.Squad.enabled = true;
+
+                // The Overwriters: a run with them, from a patrol to a loss.
+                yield return OverwriterRun(game, player, drillCity, interiorField);
 
                 // A run still open in the save (the page closed mid-run) is recorded as lost on the next load, once.
                 int ghost = store.Data.nextRunId++;

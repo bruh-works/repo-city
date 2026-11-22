@@ -51,6 +51,22 @@ namespace RepoCity.Run
         /// <summary>How strongly the Integrity look (URP effects in Resources/IntegrityProfile) is on, 0 to 1.</summary>
         public float IntegrityLook => integrityVolume != null ? integrityVolume.weight : 0f;
 
+        /// <summary>The mission's Overwriters (free roam has none).</summary>
+        public OverwriterSquad Squad { get; private set; }
+        public const float RevertCooldown = 30f, PatchHeal = 40f, PushDomeAfter = 8f;
+        /// <summary>Seconds until the Revert pulse is ready again (0: ready).</summary>
+        public float RevertWait => Mathf.Max(0f, revertReady - Time.time);
+        /// <summary>Items knocked out of his memory onto the street, waiting to be picked up.</summary>
+        public int DroppedCount => dropped.Count;
+        public string LastLine { get; private set; } = "";
+        public int RepoManLayer { get; private set; }
+
+        class Dropped { public MemoryItem item; public GameObject marker; public Vector3 at; }
+        readonly List<Dropped> dropped = new List<Dropped>();
+        float revertReady, flashUntil, flashLength = 1f, pushLockUntil;
+        bool pushDome;
+        readonly Dictionary<string, float> lastSaid = new Dictionary<string, float>();
+
         UnityEngine.Rendering.Volume integrityVolume;
         float skinShown = 1f;
         bool wasHurting;
@@ -87,6 +103,16 @@ namespace RepoCity.Run
             BuildTerminal();
             Field = gameObject.AddComponent<CorruptionField>();
             Field.Init(game, this);
+            // Repo Man stands on his own layer, the one the Overwriters' sight looks for (Set Up City Scene names it).
+            RepoManLayer = LayerMask.NameToLayer("Repo Man");
+            if (RepoManLayer < 0) RepoManLayer = 2; // Ignore Raycast, if the project's layer is missing
+            Squad = gameObject.AddComponent<OverwriterSquad>();
+            Squad.Init(game, this, RepoManLayer);
+            Squad.HitRepoMan += OnOverwriterHit;
+            Squad.Noticing += _ => Say("ow.suspicious", 3f, 12f);
+            Squad.Spotting += OnSpotted;
+            Squad.Losing += _ => Say("ow.lost", 2.5f, 10f);
+            Squad.Waiting += _ => Say("ow.door", 3.5f, 15f);
             // The Integrity look: URP's own vignette, desaturation, color fringes and grain, stronger as Integrity falls.
             var profile = Resources.Load<UnityEngine.Rendering.VolumeProfile>("IntegrityProfile");
             if (profile != null)
@@ -168,6 +194,10 @@ namespace RepoCity.Run
         {
             RemoveBeacons();
             Field.Clear();
+            Squad.Clear();
+            ClearDropped();
+            pushDome = false;
+            revertReady = 0f;
             if (e.runId != Session.RunId || !game.InRealCity) return;
             Field.KeepClear(game.Player.transform.position, 8f); // where he came out
             foreach (var contract in Session.Contracts)
@@ -179,6 +209,31 @@ namespace RepoCity.Run
                 }
             var next = NextContract(out var at);
             if (next != null) game.SetWaypoint(at, $"Contract: {next.Def.repo}", RepoIndex(next.Def.repo));
+            // After the drill (mission 1's only pressure is the clock), the Overwriters patrol near the contracts (and the
+            // exit, once it opens), and Repo Man brings a Patch Module: until the Dispatch loadout exists, every mission
+            // after the drill starts with one. It takes memory, is lost if the run fails, and scores nothing.
+            if (Session.Drill) return;
+            EnsureSightTarget();
+            Squad.Begin(game.Player.transform.position, contractDoors.Values, Session.RunId);
+            var patch = Items.Of(ItemKind.PatchModule, $"{Session.RunId}:loadout:patch");
+            patch.value = 0;
+            if (Session.Memory.TryAdd(patch)) SayOnce("patch.tutorial", 6f);
+        }
+
+        // What the Overwriters' eyes look for: Repo Man on the "Repo Man" layer (RepoCityMenu adds it), and a small trigger
+        // at his chest, so a line of sight runs above the street instead of along it to his feet. His body leaves the
+        // Default layer, which is what blocks their view: the buildings and the ground.
+        void EnsureSightTarget()
+        {
+            var root = game.Player.gameObject;
+            if (root.layer != RepoManLayer) root.layer = RepoManLayer;
+            if (root.transform.Find("Sight target") != null) return;
+            var target = new GameObject("Sight target") { layer = RepoManLayer };
+            target.transform.SetParent(root.transform, false);
+            target.transform.localPosition = new Vector3(0f, 1.2f, 0f);
+            var box = target.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            box.size = new Vector3(0.4f, 0.4f, 0.4f);
         }
 
         void OnContractCompleted(ref ContractCompleted e)
@@ -366,6 +421,8 @@ namespace RepoCity.Run
             RemoveMarker();
             RemoveBeacons();
             Field.Clear();
+            Squad.Clear();
+            ClearDropped();
             SetGlitch(0f);
             Prompt = null;
             ScreenOpen = OfferOpen = DispatchOpen = false;
@@ -382,9 +439,203 @@ namespace RepoCity.Run
             if (Session.PendingOffer.HasValue && !OfferOpen && Session.ClockRunning && game.Started && !game.Paused && !game.Busy)
                 StartCoroutine(OfferMenu());
             UpdateExtraction();
+            UpdateTools();
             UpdateIntegrity();
             UpdateGlitch();
             UpdateHud();
+        }
+
+        // ---------- the Overwriters ----------
+
+        void OnSpotted(Overwriter who)
+        {
+            GameSounds.Play("spotted");
+            Flash(0.3f); // a glitch burst: he's been seen
+            if (!SayOnce("ow.first", 6f, $"\n{StoryLines.Get("revert.tutorial")}")) Say("ow.spotted", 3f, 8f);
+        }
+
+        // Touched by one: Integrity, one carried item knocked onto the street (E picks it back up), and the push resets.
+        void OnOverwriterHit(Overwriter who)
+        {
+            var s = Session;
+            s.Damage(OverwriterSquad.HitDamage);
+            GameSounds.Play("hit");
+            Flash(0.4f);
+            pushLockUntil = Time.time + OverwriterSquad.Grace; // the push can't restart until the grace runs out
+            string line;
+            if (s.Memory.Count > 0)
+            {
+                var item = s.Memory.RemoveAt(Random.Range(0, s.Memory.Count));
+                Drop(item, game.Player.transform.position);
+                line = StoryLines.Get("ow.hit");
+            }
+            else line = StoryLines.Get("ow.hit.empty");
+            if (s.State == RunState.Extracting)
+            {
+                s.ExtractCancel();
+                line += "\n" + StoryLines.Get("push.reset");
+            }
+            Say(line, 3.5f);
+        }
+
+        void Drop(MemoryItem item, Vector3 near)
+        {
+            // Beside him, on open ground if there's some.
+            var at = near;
+            for (int i = 0; i < 8; i++)
+            {
+                float a = Random.Range(0f, Mathf.PI * 2f);
+                var p = near + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * Random.Range(1.5f, 3f);
+                if (CorruptionField.OpenGround(ref p)) { at = p; break; }
+            }
+            var kit = new MeshKit();
+            var glow = new Color(0.4f, 1.6f, 1f) * 1.8f;
+            kit.Box(new Vector3(0f, 0.45f, 0f), new Vector3(0.45f, 0.45f, 0.45f), Quaternion.Euler(45f, 0f, 45f), glow);
+            kit.Box(new Vector3(0f, 2.2f, 0f), new Vector3(0.08f, 3.4f, 0.08f), glow * 0.6f);
+            var marker = kit.Spawn($"Dropped {item.Name}", null, game.glowMaterial);
+            marker.transform.position = at;
+            dropped.Add(new Dropped { item = item, marker = marker, at = at });
+        }
+
+        void ClearDropped()
+        {
+            foreach (var d in dropped) if (d.marker != null) Destroy(d.marker);
+            dropped.Clear();
+        }
+
+        /// <summary>E by something knocked out of his memory: pick it back up (if it fits).</summary>
+        public Interaction PickupInteraction(Vector3 position)
+        {
+            if (!Session.ClockRunning) return null;
+            foreach (var d in dropped)
+            {
+                var to = d.at - position;
+                to.y = 0f;
+                if (to.magnitude > 2.4f) continue;
+                var drop = d;
+                bool fits = Session.Memory.CanFit(d.item.weight);
+                return new Interaction
+                {
+                    prompt = fits ? $"E  Pick up the {d.item.Name} ({d.item.weight})" : $"No room for the {d.item.Name} ({d.item.weight}): memory {Session.Memory.Used}/{Session.Memory.Capacity}",
+                    run = () => PickUp(drop),
+                };
+            }
+            return null;
+        }
+
+        /// <summary>Where a dropped item lies (for tests).</summary>
+        public bool DroppedSpot(int index, out Vector3 at)
+        {
+            bool ok = index >= 0 && index < dropped.Count;
+            at = ok ? dropped[index].at : default;
+            return ok;
+        }
+
+        /// <summary>Picks a dropped item back up (tests call it too).</summary>
+        public bool PickUp(int index) => index >= 0 && index < dropped.Count && PickUp(dropped[index]);
+
+        bool PickUp(Dropped d)
+        {
+            if (!dropped.Contains(d) || !Session.Memory.TryAdd(d.item)) return false;
+            if (d.marker != null) Destroy(d.marker);
+            dropped.Remove(d);
+            GameSounds.Play("pickup");
+            hud.Toast($"Picked up the {d.item.Name}.   Memory {Session.Memory.Used}/{Session.Memory.Capacity}", 2.5f);
+            return true;
+        }
+
+        // F: the Revert pulse. R: a Patch Module. (Gamepad: the right and left shoulder buttons.) Mission only.
+        void UpdateTools()
+        {
+            var s = Session;
+            if (!s.ClockRunning || !game.Started || game.Paused || game.Busy || game.Inside) return;
+            if (game.Map != null && game.Map.IsOpen) return;
+            var kb = Keyboard.current;
+            var pad = Gamepad.current;
+            if ((kb != null && kb.fKey.wasPressedThisFrame) || (pad != null && pad.rightShoulder.wasPressedThisFrame)) Revert();
+            if ((kb != null && kb.rKey.wasPressedThisFrame) || (pad != null && pad.leftShoulder.wasPressedThisFrame)) UsePatch();
+            // In Critical overwrite, 8 s into a push, a dome lands by the ring.
+            if (s.State == RunState.Extracting && s.Stage >= 2 && s.Hold >= PushDomeAfter && !pushDome)
+            {
+                pushDome = true;
+                var side = Random.insideUnitCircle.normalized * (Radius + 2f);
+                Field.Spawn(ExtractionPoint + new Vector3(side.x, 0f, side.y), 7.5f, warning: true);
+                GameSounds.Play("dome");
+                Say("push.dome", 3.5f);
+            }
+            if (s.State != RunState.Extracting) pushDome = false;
+        }
+
+        /// <summary>The Revert pulse: Overwriters within 8 m forget him for 4 s. 30 s to recharge. False if it wasn't ready.</summary>
+        public bool Revert()
+        {
+            if (Time.time < revertReady) { Say("revert.cooldown", 2f, 3f); return false; }
+            revertReady = Time.time + RevertCooldown;
+            int caught = Squad.Revert(game.Player.transform.position, OverwriterSquad.RevertRange);
+            GameSounds.Play("revert");
+            StartCoroutine(RevertRing(game.Player.transform.position));
+            Flash(0.25f);
+            if (caught > 0) hud.Toast($"Reverted: {caught} Overwriter{(caught == 1 ? "" : "s")} forgot you for {Overwriter.StunSeconds:0} s.", 2.5f);
+            return true;
+        }
+
+        // A ring of light sweeping out to the pulse's reach.
+        IEnumerator RevertRing(Vector3 at)
+        {
+            var kit = new MeshKit();
+            var glow = new Color(1.2f, 1.1f, 0.6f) * 2.2f;
+            const int segments = 40;
+            for (int i = 0; i < segments; i++)
+            {
+                float a = i * Mathf.PI * 2f / segments;
+                kit.Box(new Vector3(Mathf.Cos(a), 0.06f, Mathf.Sin(a)), new Vector3(Mathf.PI * 2f / segments * 0.9f, 0.1f, 0.05f),
+                        Quaternion.LookRotation(new Vector3(-Mathf.Sin(a), 0f, Mathf.Cos(a))), glow);
+            }
+            var ring = kit.Spawn("Revert pulse", null, game.glowMaterial);
+            ring.transform.position = at;
+            for (float t = 0f; t < 0.45f; t += Time.deltaTime)
+            {
+                float r = Mathf.Lerp(0.5f, OverwriterSquad.RevertRange, t / 0.45f);
+                ring.transform.localScale = new Vector3(r, 1f, r);
+                yield return null;
+            }
+            Destroy(ring);
+        }
+
+        /// <summary>R: a Patch Module puts 40 Integrity back. False if there's none, or Integrity is full.</summary>
+        public bool UsePatch()
+        {
+            var s = Session;
+            int index = s.Memory.IndexOf(ItemKind.PatchModule);
+            if (index < 0) { hud.Toast("No Patch Module in memory.", 2f); return false; }
+            if (s.Integrity >= RunSession.FullIntegrity) { hud.Toast("Integrity is full. Save the Patch Module.", 2f); return false; }
+            s.Memory.RemoveAt(index);
+            s.Heal(PatchHeal);
+            GameSounds.Play("patch");
+            Say("patch.used", 2.5f);
+            return true;
+        }
+
+        // A story line as a toast (or plain text), not again within <paramref name="quiet"/> seconds.
+        void Say(string idOrText, float seconds, float quiet = 0f)
+        {
+            string text = StoryLines.Has(idOrText) ? StoryLines.Get(idOrText) : idOrText;
+            if (quiet > 0f && lastSaid.TryGetValue(idOrText, out float at) && Time.time - at < quiet) return;
+            lastSaid[idOrText] = Time.time;
+            LastLine = idOrText;
+            hud.Toast(text, seconds);
+        }
+
+        // A line shown once ever (it's saved): the first Overwriter, the tutorials. True if it was shown now.
+        bool SayOnce(string id, float seconds, string more = "")
+        {
+            var seen = Store.Data.seen;
+            if (seen.Contains(id)) return false;
+            seen.Add(id);
+            Store.Save();
+            LastLine = id;
+            hud.Toast(StoryLines.Get(id) + more, seconds);
+            return true;
         }
 
         // Integrity on screen: Repo Man's code skin decompiles from the feet up (CodeSkin's _Integrity), the Integrity
@@ -440,7 +691,8 @@ namespace RepoCity.Run
             var door = doors[best];
             ExtractionPoint = door.position + door.outward * 5f;
             marker = BuildMarker(ExtractionPoint);
-            Field.KeepClear(ExtractionPoint, Radius + 4f); // no dome ever covers the way out
+            Field.KeepClear(ExtractionPoint, Radius + 4f); // no dome ever covers the way out (until a push draws one)
+            Squad.AddAnchor(ExtractionPoint);
             game.SetWaypoint(ExtractionPoint, "Extraction point", -1, sticky: true); // stays when he reaches it
         }
 
@@ -489,8 +741,18 @@ namespace RepoCity.Run
             if (Session.State == RunState.Active)
             {
                 if (!inRing || OfferOpen) return;
-                Prompt = "Hold E  Extract: 20 seconds in the ring";
-                if (held && !game.Busy && !game.Paused && !game.Player.Frozen) Session.ExtractStart();
+                Prompt = Time.time < pushLockUntil ? "Push rejected. Start again in a moment." : "Hold E  Extract: 20 seconds in the ring";
+                if (held && Time.time >= pushLockUntil && !game.Busy && !game.Paused && !game.Player.Frozen)
+                {
+                    Session.ExtractStart();
+                    // The push is loud: every Overwriter in the Echo heads for the ring.
+                    if (Session.State == RunState.Extracting && Squad.Agents.Count > 0)
+                    {
+                        Squad.Alert(ExtractionPoint);
+                        GameSounds.Play("push");
+                        Say("push.start", 3f, 6f);
+                    }
+                }
             }
             else if (Session.State == RunState.Extracting)
             {
@@ -580,6 +842,8 @@ namespace RepoCity.Run
             RemoveMarker();
             RemoveBeacons();
             Field.Clear();
+            Squad.Clear();
+            ClearDropped();
             Prompt = null;
             if (OfferOpen) { hud.SetScreen(""); OfferOpen = false; }
             SetGlitch(extracted ? 0f : 0.35f); // a last burst as the world rewrites him
@@ -602,6 +866,7 @@ namespace RepoCity.Run
             foreach (var line in Grouped(r.items)) sb.Append($"      + {Cut(line, 62)}\n");
             sb.Append($"\nRun {Clock(r.seconds)} of {Clock(r.length)}   Integrity {r.integrity}   +{r.score} score\n");
             sb.Append($"Banked: {Banked(d)}   Score {d.score:N0}   {d.extractions} extraction{(d.extractions == 1 ? "" : "s")}\n\n");
+            sb.Append($"\"{StoryLines.Get("end.success")}\"\n\n");
             sb.Append("E  Continue");
             return sb.ToString();
         }
@@ -620,6 +885,8 @@ namespace RepoCity.Run
                 foreach (var line in Short(r.repairs, 3, "repair  ")) sb.Append($"      {Cut(line, 64)}\n");
             }
             sb.Append($"\nBanked progress is safe: {Banked(d)}, score {d.score:N0}.\n\n");
+            string ending = Session.End == RunEnd.OutOfTime ? "end.time" : Session.End == RunEnd.IntegrityLost ? "end.decompiled" : "end.abandoned";
+            sb.Append($"\"{StoryLines.Get(ending)}\"\n\n");
             sb.Append("E  Continue");
             return sb.ToString();
         }
@@ -697,13 +964,12 @@ namespace RepoCity.Run
         void OnStageChanged(ref StageChanged e)
         {
             if (e.runId != Session.RunId) return;
+            // The story's stage warnings (story/Mission script.md: stage.1 to stage.3), with the stage's name above.
             string left = Clock(Session.Remaining);
-            hud.Toast(e.stage switch
-            {
-                1 => $"Network degradation: the city is starting to glitch.\n{left} left.",
-                2 => $"Critical overwrite: get to the extraction point.\n{left} left.",
-                _ => $"Final window: extract now or lose everything.\n{left} left.",
-            }, 4f);
+            int stage = Mathf.Clamp(e.stage, 1, 3);
+            hud.Toast($"{RunSession.StageNames[stage].ToUpperInvariant()}\n{StoryLines.Get($"stage.{stage}", ("left", left))}", 4.5f);
+            LastLine = $"stage.{stage}";
+            GameSounds.Play("stage");
         }
 
         // Short glitch bursts, more often in each later stage (none in the stable window).
@@ -723,7 +989,15 @@ namespace RepoCity.Run
             }
             // Inside a dome the picture jitters, with a sharper tear every 0.6 s: the hits.
             if (Field.Hurting) amount = Mathf.Max(amount, Mathf.Repeat(Time.time, 0.6f) < 0.1f ? 0.2f : 0.05f);
+            // Spotted, hit, or a Revert pulse: a burst that tears hard for a moment, then settles.
+            if (Time.time < flashUntil) amount = Mathf.Max(amount, 0.3f * (flashUntil - Time.time) / flashLength);
             SetGlitch(amount);
+        }
+
+        void Flash(float seconds)
+        {
+            flashUntil = Time.time + seconds;
+            flashLength = seconds;
         }
 
         void SetGlitch(float amount)
@@ -741,7 +1015,9 @@ namespace RepoCity.Run
             var s = Session;
             if (!game.Started || game.Paused || !s.ClockRunning)
             {
-                hud.SetRun("", Calm);
+                // Free roam (a table's shift, no mission): no clock, just where he is.
+                bool free = game.Started && !game.Paused && game.InRealCity && !s.InRun && game.Real.Manifest != null;
+                hud.SetRun(free ? StoryLines.Get("free.hud", ("city", game.Real.Manifest.name)) : "", Calm);
                 return;
             }
             string objective;
@@ -766,8 +1042,16 @@ namespace RepoCity.Run
             var color = s.Remaining <= 60f || s.Integrity <= 30 ? Danger : s.Stage >= 2 || s.Integrity <= 60 ? Warning : Calm;
             var memory = s.Memory;
             string carried = memory.Count == 0 ? "" : $": {MemoryInventory.Describe(memory.Carried)}";
+            // The tools, on a mission with Overwriters: the Revert pulse (F) and Patch Modules (R); and if one's chasing.
+            string tools = "";
+            if (Squad.Graph != null)
+            {
+                float wait = RevertWait;
+                tools = $"\nRevert (F) {(wait <= 0f ? "ready" : $"{Mathf.CeilToInt(wait)} s")}   Patch (R) x{memory.CountOf(ItemKind.PatchModule)}" +
+                        (Squad.Chasing > 0 ? "   <color=#ff6b63>SPOTTED</color>" : "");
+            }
             hud.SetRun($"{(s.Drill ? "DRILL" : "RUN")}  {Clock(s.Remaining)}   {s.City}\n{RunSession.StageNames[s.Stage]}   Integrity {s.Integrity}\n" +
-                       $"Memory {memory.Used}/{memory.Capacity}{carried}\n{objective}", color);
+                       $"Memory {memory.Used}/{memory.Capacity}{carried}\n{objective}{tools}", color);
         }
 
         /// <summary>The run's clock, as m:ss.</summary>

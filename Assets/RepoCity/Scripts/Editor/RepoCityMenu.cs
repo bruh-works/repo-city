@@ -87,6 +87,7 @@ namespace RepoCity.EditorTools
         [MenuItem("Repo City/Set Up City Scene", priority = 0)]
         public static void SetUpCityScene()
         {
+            EnsureLayer("Repo Man");
             EnsureFolder(Root, "Materials");
             EnsureFolder(Root, "Scenes");
             EnsureFolder(Root, "Settings");
@@ -176,6 +177,7 @@ namespace RepoCity.EditorTools
             if (cam.GetComponent<FlyCamera>() == null) cam.gameObject.AddComponent<FlyCamera>();
             EnsureGlitch(cam);
             EnsureHazards();
+            EnsureSightCone();
             float r = builder.Layout != null ? builder.Layout.outerRadius : 800f;
             cam.transform.SetPositionAndRotation(new Vector3(0f, r * 0.2f, -r * 0.62f), Quaternion.Euler(16f, 0f, 0f));
 
@@ -189,6 +191,30 @@ namespace RepoCity.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuild(ScenePath);
             Debug.Log($"Repo City: scene ready at {ScenePath}. Press Play and fly with WASD + right mouse.");
+        }
+
+        // A user layer by this name, in the first free slot. The Overwriters' eyes (Scripts/Run/Overwriter.cs) look for
+        // what's on "Repo Man": his body, and a trigger at his chest. Layers live in ProjectSettings/TagManager.asset.
+        static int EnsureLayer(string name)
+        {
+            int existing = LayerMask.NameToLayer(name);
+            if (existing >= 0) return existing;
+            var assets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset");
+            if (assets == null || assets.Length == 0) { Debug.LogError("Repo City: can't open ProjectSettings/TagManager.asset."); return -1; }
+            var tags = new SerializedObject(assets[0]);
+            var layers = tags.FindProperty("layers");
+            for (int i = 8; i < layers.arraySize; i++)
+            {
+                var slot = layers.GetArrayElementAtIndex(i);
+                if (!string.IsNullOrEmpty(slot.stringValue)) continue;
+                slot.stringValue = name;
+                tags.ApplyModifiedPropertiesWithoutUndo();
+                AssetDatabase.SaveAssets();
+                Debug.Log($"Repo City: added the layer \"{name}\" (layer {i}).");
+                return i;
+            }
+            Debug.LogError($"Repo City: no free layer for \"{name}\".");
+            return -1;
         }
 
         const string CompassRoot = Root + "/ThirdParty/HorizontalCompass";
@@ -291,6 +317,29 @@ namespace RepoCity.EditorTools
             vignette.color.Override(new Color(0.55f, 0f, 0.06f));
             Get<LensDistortion>(profile).intensity.Override(-0.35f);
             EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssets();
+        }
+
+        const string SightConePath = Root + "/Resources/SightCone.mat";
+
+        // An Overwriter's sight on the street (Shaders/SightCone.shader, our own): a faint red fan fading out toward the end
+        // of its 28 m, with rings sweeping out. In Resources, so web builds keep the shader.
+        static void EnsureSightCone()
+        {
+            EnsureFolder(Root, "Resources");
+            var shader = Shader.Find("RepoCity/SightCone");
+            if (shader == null) { Debug.LogError("Repo City: the RepoCity/SightCone shader is missing (Shaders/SightCone.shader)."); return; }
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(SightConePath);
+            if (mat == null)
+            {
+                mat = new Material(shader) { name = "SightCone" };
+                AssetDatabase.CreateAsset(mat, SightConePath);
+            }
+            mat.shader = shader;
+            mat.SetFloat("_Range", 28f); // Overwriter.SightRange
+            // Faint: on a night street in linear color, a little added red already reads strongly. The rings carry it.
+            mat.SetFloat("_Strength", 0.06f);
+            EditorUtility.SetDirty(mat);
             AssetDatabase.SaveAssets();
         }
 

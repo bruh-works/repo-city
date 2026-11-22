@@ -1,0 +1,265 @@
+{
+ "source": "story/Mission script.md (batch 1), written in the planning session",
+ "lines": [
+  {
+   "id": "free.enter",
+   "text": "Just reading? The Noise ignores readers. Look around all you like."
+  },
+  {
+   "id": "free.hud",
+   "text": "Free roam: {city}. No clock. Nothing you fix here goes to Main."
+  },
+  {
+   "id": "free.fix",
+   "text": "Nice patch. It'll hold for a while, but it isn't a commit. Missions are where fixes count."
+  },
+  {
+   "id": "free.leave",
+   "text": "Back to Repo City. Nothing lost."
+  },
+  {
+   "id": "stage.1",
+   "text": "The Relay's thinning here. Expect glitches. {left} left."
+  },
+  {
+   "id": "stage.2",
+   "text": "Forged copies are writing over the city. Get to an uplink. {left} left."
+  },
+  {
+   "id": "stage.3",
+   "text": "Final window. Push now or lose everything. {left} left."
+  },
+  {
+   "id": "ow.first",
+   "text": "Red one, up ahead. That's an Overwriter: the Noise's copy of one of us. Stay out of its line of sight."
+  },
+  {
+   "id": "ow.suspicious",
+   "text": "It's noticed something. Keep moving."
+  },
+  {
+   "id": "ow.spotted",
+   "text": "It's seen you. Break the line: a corner, a doorway, the board."
+  },
+  {
+   "id": "ow.lost",
+   "text": "Lost you. Good."
+  },
+  {
+   "id": "ow.door",
+   "text": "It's waiting at the door. They can't come inside, but they're patient."
+  },
+  {
+   "id": "ow.hit",
+   "text": "It forked your memory. Something's on the street. Grab it or let it go."
+  },
+  {
+   "id": "ow.hit.empty",
+   "text": "It hit you, but you weren't carrying anything. Small mercies."
+  },
+  {
+   "id": "revert.tutorial",
+   "text": "Press F to revert. It won't hurt them, but anything close forgets you for a few seconds."
+  },
+  {
+   "id": "revert.cooldown",
+   "text": "Revert's recharging."
+  },
+  {
+   "id": "patch.tutorial",
+   "text": "You've got a Patch Module. Press R when your Integrity's low. There's no other way to heal out here."
+  },
+  {
+   "id": "patch.used",
+   "text": "Patched. Integrity +40."
+  },
+  {
+   "id": "push.start",
+   "text": "Pushing. That's loud. Everything in the Echo just heard you."
+  },
+  {
+   "id": "push.reset",
+   "text": "Push rejected. Start again."
+  },
+  {
+   "id": "push.dome",
+   "text": "They're overwriting the uplink. Move or patch."
+  },
+  {
+   "id": "exit.far.closed",
+   "text": "The far uplink just closed."
+  },
+  {
+   "id": "exit.key.locked",
+   "text": "This uplink needs a Dependency Key."
+  },
+  {
+   "id": "exit.last.open",
+   "text": "Last-chance uplink is open. It's a long push. Make it count."
+  },
+  {
+   "id": "end.success",
+   "text": "That's in Main now. Nothing Earthside can take it back."
+  },
+  {
+   "id": "end.time",
+   "text": "The window closed with you in it. The Noise keeps what you carried."
+  },
+  {
+   "id": "end.decompiled",
+   "text": "You came apart. You'll recompile at home, but what you carried is gone."
+  },
+  {
+   "id": "end.abandoned",
+   "text": "You left without a push. Nothing you carried comes with you."
+  },
+  {
+   "id": "m1.brief.1",
+   "text": "You're compiled. Mostly. Your edges are still loading, so don't sprint into anything."
+  },
+  {
+   "id": "m1.brief.2",
+   "text": "I can see every crack in the Commons, but I was built from notes, not code. I point. You fix."
+  },
+  {
+   "id": "m1.brief.3",
+   "text": "Toronto's window is open for six minutes. One crack, one fix, then get to the ring before the Noise gets in."
+  },
+  {
+   "id": "m1.obj.1",
+   "text": "Fix the crack in {repo}"
+  },
+  {
+   "id": "m1.obj.2",
+   "text": "Reach the uplink (gold ring)"
+  },
+  {
+   "id": "m1.obj.3",
+   "text": "Hold E to push: 20 s"
+  },
+  {
+   "id": "m1.dome",
+   "text": "Red dome. That's a forged copy of the street. Go around it."
+  },
+  {
+   "id": "m1.fixed",
+   "text": "Patched. Now get that home before the window closes."
+  },
+  {
+   "id": "m1.debrief",
+   "text": "Welcome to Main. That was the easy one."
+  },
+  {
+   "id": "m2.brief.1",
+   "text": "Something followed you out of Toronto. The Noise has started writing copies of us. We call them Overwriters."
+  },
+  {
+   "id": "m2.brief.2",
+   "text": "They look like you, in red. They can't fix anything, but they can take things from you."
+  },
+  {
+   "id": "m2.brief.3",
+   "text": "If one sees you, break its line of sight. If it's close, revert."
+  },
+  {
+   "id": "m2.brief.4",
+   "text": "Palo Alto has an old crack at {repo}. Patch it and come home."
+  },
+  {
+   "id": "m2.obj.1",
+   "text": "Fix the crack in {repo}"
+  },
+  {
+   "id": "m2.obj.2",
+   "text": "Reach an uplink and push"
+  },
+  {
+   "id": "m2.debrief",
+   "text": "Two of them, and you still made it home. There'll be more next time."
+  },
+  {
+   "id": "upgrade.intro",
+   "text": "You've banked enough to patch yourself. The terminal by the plaza takes score."
+  },
+  {
+   "id": "m3.brief.1",
+   "text": "San Francisco's crack is a merge conflict: two versions of the same building, both sure they're the real one."
+  },
+  {
+   "id": "m3.brief.2",
+   "text": "At the console, make every light match. All on or all off. Either one is a clean merge."
+  },
+  {
+   "id": "m3.brief.3",
+   "text": "Every bad merge makes noise, and noise brings Overwriters."
+  },
+  {
+   "id": "m3.obj.1",
+   "text": "Resolve the merge conflict in {repo}"
+  },
+  {
+   "id": "m3.obj.2",
+   "text": "Reach an uplink and push"
+  },
+  {
+   "id": "m3.puzzle.fail",
+   "text": "Bad merge. They heard that."
+  },
+  {
+   "id": "m3.puzzle.done",
+   "text": "Clean merge."
+  },
+  {
+   "id": "m3.debrief",
+   "text": "The city's quieter for it. Not quiet. Quieter."
+  },
+  {
+   "id": "archive.intro",
+   "text": "I've started keeping what you bring back. The Archive's by the Dispatch desk."
+  },
+  {
+   "id": "m4.brief.1",
+   "text": "New York's Echo is coming apart. Not a crack this time. An incident."
+  },
+  {
+   "id": "m4.brief.2",
+   "text": "Three towers are holding pages of a report someone Earthside badly wants forgotten: Assessment 35-014."
+  },
+  {
+   "id": "m4.brief.3",
+   "text": "Get the pages, then pick your uplink. The far one closes when the overwrite starts. The last one only opens at the very end, and it's a long push."
+  },
+  {
+   "id": "m4.obj.1",
+   "text": "Recover report pages ({n}/3)"
+  },
+  {
+   "id": "m4.obj.2",
+   "text": "Reach an uplink and push"
+  },
+  {
+   "id": "m4.signal.1",
+   "text": "Your compass is going to start lying. Read the street signs. They're the oldest thing here."
+  },
+  {
+   "id": "m4.signal.2",
+   "text": "Map's gone dark. Street names and landmarks still work."
+  },
+  {
+   "id": "m4.debrief",
+   "text": "Three pages. Page 14 isn't one of them. Someone took it out."
+  },
+  {
+   "id": "doc.35014.p1",
+   "text": "Assessment 35-014. Persistent Signal in Shared Code. Office of Persistent Signal Analysis. Key judgment 1: Identical copies of widely shared public code, relayed between nearby devices, produce a stable, structured signal in dense cities. (Moderate confidence.)"
+  },
+  {
+   "id": "doc.35014.p2",
+   "text": "Key judgment 2: The signal keeps information beyond the code itself. Field teams report [REDACTED] in signal-dense neighborhoods after midnight local time. (Low confidence.)"
+  },
+  {
+   "id": "doc.35014.p3",
+   "text": "Key judgment 3: The 2038 clock rollover may [CONTINUED ON PAGE 14]"
+  }
+ ]
+}

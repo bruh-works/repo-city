@@ -47,6 +47,8 @@ namespace RepoCity
         public RealLandmarks Landmarks { get; private set; }
         /// <summary>Latitude and longitude to the city's local meters (add Origin for the world).</summary>
         public RealProjection Projection { get; private set; }
+        /// <summary>Its roads as lines (local meters), for routes along the streets (StreetGraph).</summary>
+        public List<RealLine> Roads { get; private set; } = new List<RealLine>();
         public Vector2 Size { get; private set; }
         /// <summary>The ground the baked tiles cover, in world X and Z (the map pans within it).</summary>
         public Rect Area { get; private set; }
@@ -117,6 +119,7 @@ namespace RepoCity
                 yield return null;
             }
 
+            Roads = streets;
             var towers = Adopt(manifest, city, proj, buildings, streets);
 
             root = new GameObject($"Real city: {manifest.name}");

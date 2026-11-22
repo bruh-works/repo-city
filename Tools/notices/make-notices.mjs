@@ -94,6 +94,33 @@ https://github.com/DanHarltey/Fastenshtein at commit 4083e7423c058e28ab1a5177295
 
 ${block(await local('Assets/RepoCity/ThirdParty/Fastenshtein/LICENSE.txt'))}
 
+### SebLague/Field-of-View (MIT)
+
+How the Overwriters see: a 28 m, 90° cone with buildings in the way, drawn on the street while one is suspicious or
+chasing. \`Episode 03/FieldOfView.cs\` copied unchanged into \`Assets/RepoCity/ThirdParty/FieldOfView\`, from
+https://github.com/SebLague/Field-of-View at commit 43bc951cf78fc7eda9e62d280a153fe905e02e2a.
+
+${block(await local('Assets/RepoCity/ThirdParty/FieldOfView/LICENSE.md'))}
+
+### roy-t/AStar (MIT)
+
+The Overwriters' routes along the real streets. The \`Roy-T.AStar\` library (its \`Collections\`, \`Graphs\`, \`Grids\`,
+\`Paths\` and \`Primitives\` folders) copied unchanged into \`Assets/RepoCity/ThirdParty/AStar\`, from
+https://github.com/roy-t/AStar at commit 3d57efaa83c8cd217e4973fd4738c57e2f694bd2.
+
+${block(await local('Assets/RepoCity/ThirdParty/AStar/LICENSE.txt'))}
+
+## Sounds
+
+### chr15m/jsfxr (Unlicense)
+
+Renders the game's warning sounds (WAVs in \`Assets/RepoCity/Resources/Sounds\`) from our own synth settings in
+\`Tools/sounds/sounds.json\`. The tool itself doesn't ship: \`sfxr.js\`, \`riffwave.js\` and \`sfxr-to-wav\` are copied
+unchanged into \`Tools/sounds/jsfxr\`, from https://github.com/chr15m/jsfxr at commit
+b7b6aa27d62f8f356db267276bf54b451555c49d.
+
+${block(await local('Tools/sounds/jsfxr/UNLICENSE'))}
+
 ## Patterns we followed
 
 No code was copied from these; Repo City's own code follows their designs and names them where it does.
@@ -118,7 +145,7 @@ project and goes into web builds.
 
 ### Inspiaaa/UnityHFSM v2.3.0 (MIT)
 
-The run's state machine. https://github.com/Inspiaaa/UnityHFSM
+The run's and the Overwriters' state machines. https://github.com/Inspiaaa/UnityHFSM
 
 ${block(await pkg('com.inspiaaa.unityhfsm', 'LICENSE.md'))}
 

@@ -528,7 +528,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::net.pixeldepth.horizontal_compass.Compass_Controller
   panelRenderer: {fileID: 1842912364}
-  compassWidth: 799.87317
+  compassWidth: 800.0084
   compassFOV: 130
   distanceUnit: 1
   editorPreviewHeading: 0

@@ -244,6 +244,13 @@ namespace RepoCity.Run
             IntegrityExact = Mathf.Max(0f, IntegrityExact - amount);
         }
 
+        /// <summary>A Patch Module puts Integrity back (Integrity never comes back by itself), up to full.</summary>
+        public void Heal(float amount)
+        {
+            if (!ClockRunning || amount <= 0f) return;
+            IntegrityExact = Mathf.Min(FullIntegrity, IntegrityExact + amount);
+        }
+
         void Tick(bool holding)
         {
             Remaining = Mathf.Max(0f, Remaining - Time.deltaTime);

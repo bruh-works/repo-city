@@ -413,6 +413,8 @@ namespace RepoCity
             if (player.Riding) return null; // step off the board (H) to go in
             var dispatch = runs.DispatchInteraction(position); // the Dispatch terminal on the plaza
             if (dispatch != null) return dispatch;
+            var pickup = runs.PickupInteraction(position); // something an Overwriter knocked out of his memory
+            if (pickup != null) return pickup;
             var doors = inRealCity ? realCity.Doors : city.Doors;
             int door = CityDoors.Nearest(doors, position, 2.6f);
             if (door < 0) return null;
@@ -434,6 +436,8 @@ namespace RepoCity
         /// <summary>
         /// The SHIFT between worlds, from a repo's origin table: into its real city (real OpenStreetMap streets rebuilt
         /// in code, walked out of the same repo's tower there), or back to Repo City (out of its building's door).
+        /// A table's shift is free roam: no clock, no Overwriters, nothing paid, and going back costs nothing. Only the
+        /// Dispatch terminal deploys a mission (dispatched), with its clock, contracts and obstacles.
         /// </summary>
         IEnumerator Shift(RealCityEntry to, bool dispatched = false)
         {
@@ -449,8 +453,8 @@ namespace RepoCity
             player.Frozen = true;
             int repo = insideRepo;
             yield return FadeTo(1f, 0.45f);
-            // Shifting into a real city deploys Repo Man there: a run starts (the clock waits until he's standing in it).
-            bool deploying = to != null && runs.Session.Deploy(to.name);
+            // The Dispatch terminal deploys Repo Man on a mission: a run starts (the clock waits until he's standing in it).
+            bool deploying = to != null && dispatched && runs.Session.Deploy(to.name);
             if (to != null)
             {
                 hud.SetTitle($"Shifting to {to.name}...");
@@ -471,14 +475,10 @@ namespace RepoCity
             List<Run.ContractDef> contracts = null;
             if (deploying)
             {
-                if (dispatched)
-                {
-                    contracts = runs.PickContracts(null);
-                    door = runs.PickArrival(contracts);
-                    found = true;
-                    borrowed = false;
-                }
-                else contracts = runs.PickContracts(door.position);
+                contracts = runs.PickContracts(null);
+                door = runs.PickArrival(contracts);
+                found = true;
+                borrowed = false;
             }
             else if (dispatched && !toReal) door = new CityDoors.Door { position = PlayerStart, outward = Vector3.forward };
 
@@ -511,8 +511,8 @@ namespace RepoCity
                 yield break;
             }
             hud.Toast(toReal
-                ? $"{realCity.Manifest.name}, its real streets rebuilt in code.\n{realCity.Doors.Count} repos live here: follow the lights. Their map tables shift you back." + cameOut
-                : (to != null ? $"{to.name} isn't ready yet. Back in Repo City." : "Back in Repo City."), 6f);
+                ? $"{Run.StoryLines.Get("free.enter")}\n{realCity.Manifest.name}: {realCity.Doors.Count} repos live here. Their map tables shift you back." + cameOut
+                : (to != null ? $"{to.name} isn't ready yet. Back in Repo City." : Run.StoryLines.Get("free.leave")), 6f);
         }
 
         /// <summary>
@@ -565,6 +565,13 @@ namespace RepoCity
             CloseMap();
             insideRepo = -1;
             yield return Shift(to, dispatched: true);
+        }
+
+        /// <summary>For the web build's run test: out of the building he's in, by its door, as E at the exit does it.</summary>
+        public IEnumerator LeaveBuilding()
+        {
+            if (interior == null || busy) yield break;
+            yield return Leave();
         }
 
         bool TryCodeDoor(int repo, out CityDoors.Door door)
@@ -770,6 +777,7 @@ namespace RepoCity
                 string contract = run.ContractsDone > done ? $"Contract complete ({run.ContractsDone} of {run.Contracts.Count}). " : "";
                 hud.Toast($"Fixed {issue}\n{contract}{reward}" + (!wasOpen && run.ExtractionOpen ? "\nThe extraction point is open: follow the gold marker." : ""), 5f);
             }
+            else if (inRealCity) hud.Toast($"Fixed {issue}\n{Run.StoryLines.Get("free.fix")}", 4.5f); // free roam: it heals, but pays nothing
             else hud.Toast($"Fixed {issue}\n+1 contribution{(city.Bugs.AllClear(insideRepo) ? "   (that's every bug here)" : "")}", 3.5f);
             yield return new WaitForSeconds(2.6f); // let the kneeling animation finish before walking off
             player.Frozen = false;

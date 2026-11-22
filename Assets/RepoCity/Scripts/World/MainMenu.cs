@@ -94,7 +94,9 @@ namespace RepoCity
                 { "Walk slowly", "Ctrl", "" },
                 { "Jump", "Space", "A" },
                 { "Hoverboard", "H", "Y" },
-                { "Enter, fix, elevator", "E", "X" },
+                { "Enter, fix, pick up", "E", "X" },
+                { "Revert pulse (missions)", "F", "RB" },
+                { "Patch Module (missions)", "R", "LB" },
                 { "Pick a floor", "W/S or 0-9, then E", "D-pad, then A" },
                 { "Map, set a waypoint", "M or Tab, then click", "View, then A" },
                 { "Search the map", "/ on the map, then type", "View, then D-pad and X" },
@@ -103,7 +105,7 @@ namespace RepoCity
             };
             for (int r = 0; r < rows.GetLength(0); r++)
                 for (int c = 0; c < 3; c++)
-                    Label(controls.transform, rows[r, c], 26, r == 0 ? Dim : (c == 0 ? Ink : Green), new Vector2(156 + c * 280, 270 - r * 42));
+                    Label(controls.transform, rows[r, c], 26, r == 0 ? Dim : (c == 0 ? Ink : Green), new Vector2(156 + c * 280, 270 - r * 38));
             Label(controls.transform, "Red beacons mark buildings with a flagged bug. Go in, find it, press E.", 22, Dim, new Vector2(156, -300));
             controlsBack = Button(controls.transform, "Back", new Vector2(156, -400), () => { if (controlsFromPause) ShowPause(); else ShowTitle(); });
 
@@ -127,11 +129,13 @@ namespace RepoCity
                 { "Runs, effects", "Inspiaaa/UnityHFSM, PeturDarri/GenericEventBus, annulusgames/LitMotion (MIT), keijiro/KinoGlitchURP (Unlicense)" },
                 { "Hazards", "daniel-ilett/shaders-stylised-shield, dissolve after daniel-ilett/dissolve-urp (MIT)" },
                 { "Map search", "forrestthewoods/lib_fts fuzzy match (public domain), DanHarltey/Fastenshtein (MIT)" },
+                { "Overwriters", "SebLague/Field-of-View, roy-t/AStar (MIT)" },
+                { "Sounds", "Our own, rendered with chr15m/jsfxr (Unlicense)" },
             };
             for (int r = 0; r < credit.GetLength(0); r++)
             {
-                Label(credits.transform, credit[r, 0], 24, Dim, new Vector2(156, 164 - r * 38));
-                Label(credits.transform, credit[r, 1], 24, Ink, new Vector2(400, 164 - r * 38));
+                Label(credits.transform, credit[r, 0], 24, Dim, new Vector2(156, 164 - r * 34));
+                Label(credits.transform, credit[r, 1], 24, Ink, new Vector2(400, 164 - r * 34));
             }
             Label(credits.transform, "Made with Unity 6 for GitHub Game Off 2026. Full license texts: THIRD_PARTY_NOTICES.txt, next to the game.",
                   24, Dim, new Vector2(156, -342));
