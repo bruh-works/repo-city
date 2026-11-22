@@ -414,6 +414,7 @@ namespace RepoCity
                 yield return game.ShiftFromRepo(entry, repo);
                 yield return new WaitForSecondsRealtime(1f);
                 var route = CameraRide.CityRoute(real, player.transform.position, out var door);
+                yield return new WaitForSecondsRealtime(1f); // the street graph's garbage collected before riding
                 CamLog("CITY", $"{{\"slug\":\"{slug}\",\"points\":{route.Count},\"to\":\"{Esc(game.city.City.repos[door.repoIndex].id)}\"}}");
                 if (route.Count > 5)
                 {
@@ -437,6 +438,7 @@ namespace RepoCity
         }
 
         static void CamLog(string kind, string json) => Debug.Log($"REPO_CITY_CAM {kind} {json}");
+
 
         // The map's filter, as a player would use it: a district toggle, then typing a repo with a typo and taking it.
         IEnumerator MapFilterTest(RepoCityGame game)

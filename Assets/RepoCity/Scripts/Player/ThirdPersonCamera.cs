@@ -67,6 +67,19 @@ namespace RepoCity
 
         /// <summary>Set by the player while he's on the board: the camera blends back and up.</summary>
         public bool Riding { get; set; }
+        /// <summary>
+        /// False while another camera handles the board (BoardCamera): it then stays the walking camera behind him, for
+        /// that camera to blend from and back to. True, it pulls back on the board itself (the fallback).
+        /// </summary>
+        public bool BoardMode { get; set; } = true;
+        /// <summary>
+        /// Where it puts its pose: the camera itself (null, the default), or a stand-in while Cinemachine drives the
+        /// camera. Then it leaves the camera's near plane alone and only reports the one it wants (NearPlane).
+        /// </summary>
+        public Transform Output { get; set; }
+        public float NearPlane { get; private set; } = 0.5f;
+        /// <summary>Raised by SnapBehind (after a teleport): a camera following along should cut, not blend.</summary>
+        public event System.Action Snapped;
         public float Yaw { get; private set; }
         /// <summary>For tests: turn the camera, as the mouse would.</summary>
         public void SetYaw(float degrees) => Yaw = degrees;
@@ -109,13 +122,13 @@ namespace RepoCity
                 lastTarget = target.position;
             }
             lastYaw = Yaw;
-            ride = Riding ? 1f : 0f;
+            ride = Riding && BoardMode ? 1f : 0f;
         }
 
         // Other views (the fix cam, the map, the tours) use the camera too: give them its own near plane back.
         void OnDisable()
         {
-            if (cam != null && baseNear > 0f) cam.nearClipPlane = baseNear;
+            if (Output == null && cam != null && baseNear > 0f) cam.nearClipPlane = baseNear;
         }
 
         // Its near plane at a distance: as set up (0.5 m) from about 4 m out, closer in when it's squeezed in close (by
@@ -133,7 +146,7 @@ namespace RepoCity
             pitch = 12f;
             held = 0f;
             clearFor = 0f;
-            ride = Riding ? 1f : 0f;
+            ride = Riding && BoardMode ? 1f : 0f;
             zoomWalk = distance;
             zoomBoard = boardDistance;
             lastTarget = target.position;
@@ -141,6 +154,7 @@ namespace RepoCity
             lastYaw = Yaw;
             yawRate = 0f;
             LateUpdate();
+            Snapped?.Invoke();
         }
 
         void LateUpdate()
@@ -173,7 +187,7 @@ namespace RepoCity
 
             float dt = Mathf.Max(Time.unscaledDeltaTime, 0.0001f);
             // Stepping on or off the board: distance and height blend over boardBlendSeconds (smoothstep, no snap).
-            ride = Mathf.MoveTowards(ride, Riding ? 1f : 0f, dt / Mathf.Max(0.01f, boardBlendSeconds));
+            ride = Mathf.MoveTowards(ride, Riding && BoardMode ? 1f : 0f, dt / Mathf.Max(0.01f, boardBlendSeconds));
             float s = ride * ride * (3f - 2f * ride);
             float zoomRate = 1f - Mathf.Exp(-10f * dt);
             zoomWalk = Mathf.Lerp(zoomWalk, distance, zoomRate);
@@ -273,8 +287,10 @@ namespace RepoCity
                 held = Mathf.Max(held, want - CurrentDistance); // and from there it eases back out like any other wall
                 nearNow = NearAt(CurrentDistance);
             }
-            if (cam != null && baseNear > 0f) cam.nearClipPlane = nearNow;
-            transform.SetPositionAndRotation(focus - rot * Vector3.forward * CurrentDistance, rot);
+            NearPlane = nearNow;
+            var pose = Output != null ? Output : transform;
+            if (Output == null && cam != null && baseNear > 0f) cam.nearClipPlane = nearNow;
+            pose.SetPositionAndRotation(focus - rot * Vector3.forward * CurrentDistance, rot);
         }
 
         // How far back from the focus the camera can sit (up to want) with nothing between it and the focus: a sphere

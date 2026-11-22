@@ -420,6 +420,7 @@ namespace RepoCity.EditorTools
                 if (!game.InRealCity) { Check(false, $"shifted into {entry.name} to ride"); continue; }
                 yield return 1.0f;
                 var route = CameraRide.CityRoute(real, player.transform.position, out var door);
+                yield return 1.0f; // the street graph's garbage collected before riding
                 float length = 0f;
                 for (int k = 1; k < route.Count; k++) length += Flat(route[k] - route[k - 1]);
                 Check(route.Count > 5 && length > 250f, $"{entry.name}: a street route of {length:0} m ({route.Count} points) to {game.city.City.repos[door.repoIndex].id}'s tower");

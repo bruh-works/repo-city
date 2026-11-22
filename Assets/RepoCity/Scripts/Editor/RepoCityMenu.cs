@@ -157,6 +157,9 @@ namespace RepoCity.EditorTools
             game.worldData = AssetDatabase.LoadAssetAtPath<TextAsset>(WorldJsonPath);
             game.realFacadeMaterial = realFacade;
             game.compass = EnsureCompass();
+            // The hoverboard camera's shake: a noise profile that ships in the Cinemachine package (Unity Companion License).
+            game.boardShake = AssetDatabase.LoadAssetAtPath<Unity.Cinemachine.NoiseSettings>("Packages/com.unity.cinemachine/Presets/Noise/Handheld_wideangle_mild.asset");
+            if (game.boardShake == null) Debug.LogWarning("Repo City: Cinemachine's Handheld_wideangle_mild noise profile is missing; the board camera won't shake.");
             if (game.worldData == null) Debug.LogWarning($"Repo City: no world outline at {WorldJsonPath}; run Tools/bake to make one.");
             EditorUtility.SetDirty(game);
             if (game.characterModel == null) Debug.LogError($"Repo City: character model missing at {CharacterModelPath}.");

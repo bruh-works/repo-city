@@ -130,12 +130,13 @@ namespace RepoCity
                 { "Hazards", "daniel-ilett/shaders-stylised-shield, dissolve after daniel-ilett/dissolve-urp (MIT)" },
                 { "Map search", "forrestthewoods/lib_fts fuzzy match (public domain), DanHarltey/Fastenshtein (MIT)" },
                 { "Overwriters", "SebLague/Field-of-View, roy-t/AStar (MIT)" },
+                { "Board camera", "Unity Cinemachine (Companion License), JLPM22/MotionMatching springs (MIT), after Daniel Holden" },
                 { "Sounds", "Our own, rendered with chr15m/jsfxr (Unlicense)" },
             };
             for (int r = 0; r < credit.GetLength(0); r++)
             {
-                Label(credits.transform, credit[r, 0], 24, Dim, new Vector2(156, 164 - r * 34));
-                Label(credits.transform, credit[r, 1], 24, Ink, new Vector2(400, 164 - r * 34));
+                Label(credits.transform, credit[r, 0], 24, Dim, new Vector2(156, 164 - r * 32));
+                Label(credits.transform, credit[r, 1], 24, Ink, new Vector2(400, 164 - r * 32));
             }
             Label(credits.transform, "Made with Unity 6 for GitHub Game Off 2026. Full license texts: THIRD_PARTY_NOTICES.txt, next to the game.",
                   24, Dim, new Vector2(156, -342));

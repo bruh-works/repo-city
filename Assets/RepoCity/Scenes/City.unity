@@ -480,6 +480,7 @@ MonoBehaviour:
   worldData: {fileID: 4900000, guid: 846737ebf11a12c4fbbe231f23baf403, type: 3}
   realFacadeMaterial: {fileID: 2100000, guid: fc9f245dff976e848adbd11d2db88b9c, type: 2}
   compass: {fileID: 1842912362}
+  boardShake: {fileID: 11400000, guid: 8608ec81ee27a15488d33f9dad239e91, type: 2}
 --- !u!1 &1842912361
 GameObject:
   m_ObjectHideFlags: 0
@@ -528,7 +529,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::net.pixeldepth.horizontal_compass.Compass_Controller
   panelRenderer: {fileID: 1842912364}
-  compassWidth: 800.0084
+  compassWidth: 800.1594
   compassFOV: 130
   distanceUnit: 1
   editorPreviewHeading: 0

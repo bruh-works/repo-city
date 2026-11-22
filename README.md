@@ -37,6 +37,12 @@ Overwriters, who patrol the real streets (routes from a graph of the city's own 
 knock what Repo Man carries onto the street. F sends out a Revert pulse that stuns the ones close by, R uses a Patch
 Module, and they can't follow him inside: they wait at the door. Pushing at the extraction point is loud.
 
+On the hoverboard (H) the camera works like a skate game's: low behind the board, looking at his shoulders, a little
+left of center, turning with the board a beat behind it, and pulling back and widening as he speeds up, with a light
+handheld shake and a slight fisheye. Walking keeps the plain follow camera; the two blend over half a second.
+`camtest` (the editor's command watcher) and `index.html?camera` ride Repo City, Toronto and New York City to check it
+never pops, never sits in or behind a wall, and never snaps getting on or off.
+
 ```
 cd Tools/bake
 node realcity.mjs --city "Palo Alto, CA, United States"   # after bake.mjs; no token needed
@@ -141,6 +147,11 @@ and run `node Tools/notices/make-notices.mjs`.
 - Overwriters: `FieldOfView.cs` from [SebLague/Field-of-View](https://github.com/SebLague/Field-of-View) (MIT), in
   `Assets/RepoCity/ThirdParty/FieldOfView`, and [roy-t/AStar](https://github.com/roy-t/AStar) (MIT), in
   `Assets/RepoCity/ThirdParty/AStar`; their states run on UnityHFSM
+- Hoverboard camera: [Cinemachine](https://github.com/Unity-Technologies/com.unity.cinemachine) 6.6.0 (Unity Companion
+  License; a Unity 6.6 core package, with Splines 2.9.1 and Settings Manager 2.1.1 from the editor's own copies), and
+  `Spring.cs` and `MathExtensions.cs` from [JLPM22/MotionMatching](https://github.com/JLPM22/MotionMatching) (MIT), after
+  Daniel Holden's [Spring-It-On](https://theorangeduck.com/page/spring-roll-call), in
+  `Assets/RepoCity/ThirdParty/MotionMatchingSpring`
 - Warning sounds: our own synth settings in `Tools/sounds/sounds.json`, rendered to WAV by
   [chr15m/jsfxr](https://github.com/chr15m/jsfxr) (Unlicense; `node Tools/sounds/make-sounds.mjs`), in `Tools/sounds/jsfxr`.
   Only the WAVs ship.

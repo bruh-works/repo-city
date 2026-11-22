@@ -110,6 +110,17 @@ https://github.com/roy-t/AStar at commit 3d57efaa83c8cd217e4973fd4738c57e2f694bd
 
 ${block(await local('Assets/RepoCity/ThirdParty/AStar/LICENSE.txt'))}
 
+### Spring.cs and MathExtensions.cs, from JLPM22/MotionMatching (MIT)
+
+The hoverboard camera's springs: its heading turns toward the board's through a critically damped spring with a
+half-life, and its speed is smoothed the same way. Two files copied unchanged into
+\`Assets/RepoCity/ThirdParty/MotionMatchingSpring\`, from https://github.com/JLPM22/MotionMatching
+(\`com.jlpm.motionmatching/Runtime/Utils\`) at commit 35fc8ee9a0fd97f12de458ea81eaef7c8219d87a. They follow Daniel
+Holden's article "Spring-It-On: The Game Developer's Spring-Roll-Call", https://theorangeduck.com/page/spring-roll-call,
+which Spring.cs credits.
+
+${block(await local('Assets/RepoCity/ThirdParty/MotionMatchingSpring/LICENSE.txt'))}
+
 ## Sounds
 
 ### chr15m/jsfxr (Unlicense)
@@ -175,6 +186,27 @@ Noise functions for the glitch effect, package \`jp.keijiro.noiseshader\` from t
 https://github.com/keijiro/NoiseShader
 
 ${block(await pkg('jp.keijiro.noiseshader', 'LICENSE'))}
+
+### Cinemachine 6.6.0 (Unity Companion License)
+
+The hoverboard camera: following the board, framing Repo Man, the speed mix, the handheld shake (its
+\`Handheld_wideangle_mild\` noise profile ships in the build), the landing bump and the blends on and off the board.
+A core package of Unity 6.6, from the editor's own copy. https://github.com/Unity-Technologies/com.unity.cinemachine.
+The speed mix follows the idea of its \`MixCamerasBasedOnSpeed\` sample, written anew. Its license and notices:
+
+${block(await pkg('com.unity.cinemachine', 'LICENSE.md'))}
+
+${block(await pkg('com.unity.cinemachine', 'license.txt'))}
+
+${block(await pkg('com.unity.cinemachine', 'Third Party Notices.md'))}
+
+### Splines 2.9.1 and Settings Manager 2.1.1 (Unity Companion License)
+
+Cinemachine's dependencies, installed from the copies that ship with the editor.
+
+${block(await pkg('com.unity.splines', 'LICENSE.md'))}
+
+${block(await pkg('com.unity.settings-manager', 'LICENSE.md'))}
 
 ## Fonts
 

@@ -37,6 +37,8 @@ namespace RepoCity
         [Header("HUD")]
         [Tooltip("The compass strip at the top of the screen (the Compass object; Set Up City Scene makes it).")]
         public RepoCompass compass;
+        [Tooltip("The hoverboard camera's handheld shake (Cinemachine's Handheld_wideangle_mild noise profile).")]
+        public Unity.Cinemachine.NoiseSettings boardShake;
 
         PlayerController player;
         CodeCharacter contributionMan;
@@ -308,6 +310,8 @@ namespace RepoCity
             rig.target = go.transform;
             player.cameraRig = rig;
             rig.SnapBehind();
+            // On the board, the skate-style camera (Cinemachine); walking stays the rig's.
+            BoardCamera.Create(player, rig, boardShake);
         }
 
         void SpawnContributionMan()

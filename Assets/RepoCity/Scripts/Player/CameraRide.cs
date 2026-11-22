@@ -18,12 +18,19 @@ namespace RepoCity
     {
         /// <summary>A change in the camera's distance this big in one frame counts as a pop.</summary>
         public const float PopMeters = 1f;
+        /// <summary>Stepping on or off at a standstill, the camera moving this far in one frame is a snap.</summary>
+        public const float SnapMeters = 1.5f;
 
         public class Result
         {
             public string name;
             public bool done;
-            public int frames, pops, crashPops, blocked, behindWall, inside, clipped, unstuck;
+            public int frames, pops, crashPops, hitchPops, blocked, behindWall, inside, clipped, unstuck;
+            /// <summary>Stepping on and off: the biggest move of the camera in one frame, snaps, and whether the walking
+            /// camera had it back afterwards (and at what distance).</summary>
+            public float onJump, offJump, walkDistance, stepWorstMs;
+            public int snaps, stallSnaps;
+            public bool handedBack = true;
             public float meters, maxJump, minDistance = float.MaxValue, sumDistance, topSpeed;
             public readonly List<float> times = new List<float>();
             /// <summary>What held the camera in (a wall check from his focus hits it, nearer than the camera's distance), by name.</summary>
@@ -44,7 +51,7 @@ namespace RepoCity
 
             public float MeanDistance => frames > 0 ? sumDistance / frames : 0f;
             /// <summary>No pops, never inside anything, its near plane never in a wall, never behind a wall it couldn't see over.</summary>
-            public bool Clean => frames > 0 && pops == 0 && behindWall == 0 && inside == 0 && clipped == 0;
+            public bool Clean => frames > 0 && pops == 0 && behindWall == 0 && inside == 0 && clipped == 0 && snaps == 0 && handedBack;
 
             public float Fps
             {
@@ -67,18 +74,24 @@ namespace RepoCity
             public override string ToString() =>
                 $"{name}: {meters:0} m in {frames} frames, top speed {topSpeed:0} m/s; camera {MeanDistance:0.0} m behind on average " +
                 $"(closest {(frames > 0 ? minDistance : 0f):0.0}); {pops} pops over {PopMeters:0} m riding (biggest {maxJump:0.00} m)" +
-                (crashPops > 0 ? $" and {crashPops} as the board hit a wall" : "") + ", " +
+                (crashPops > 0 ? $" and {crashPops} as the board hit a wall" : "") +
+                (hitchPops > 0 ? $" and {hitchPops} on stalled frames (over 100 ms)" : "") + ", " +
                 $"{inside} frames inside something, {clipped} with its near plane in a wall, {behindWall} behind a wall " +
                 $"({blocked} with something low, like a kiosk roof, briefly between); {Fps:0} fps, p95 {Percentile(0.95f) * 1000f:0} ms" +
                 (unstuck > 0 ? $"; got stuck {unstuck}x" : "") + (heldBy.Count > 0 ? $"; held in by: {HeldBy()}" : "") +
                 (popLog.Count > 0 ? $"; pops: {string.Join(", ", popLog)}" : "") +
-                (blockLog.Count > 0 ? $"; behind: {string.Join(", ", blockLog)}" : "");
+                (blockLog.Count > 0 ? $"; behind: {string.Join(", ", blockLog)}" : "") +
+                $"; stepping on and off it moves at most {onJump:0.00} and {offJump:0.00} m a frame ({snaps} snaps" +
+                (stallSnaps > 0 ? $", {stallSnaps} more on stalled frames, the longest {stepWorstMs:0} ms" : "") + "), " +
+                (handedBack ? $"then the walking camera has it back at {walkDistance:0.0} m" : "and the walking camera does NOT get it back");
 
             public string Json() => string.Format(CultureInfo.InvariantCulture,
                 "{{\"name\":\"{0}\",\"meters\":{1:0},\"frames\":{2},\"topSpeed\":{3:0.0},\"meanDistance\":{4:0.00},\"minDistance\":{5:0.00},\"pops\":{6},\"maxJump\":{7:0.00}," +
-                "\"inside\":{8},\"clipped\":{9},\"behindWall\":{10},\"lowBetween\":{11},\"fps\":{12:0.0},\"p95ms\":{13:0.0},\"worstMs\":{14:0.0},\"unstuck\":{15},\"clean\":{16},\"crashPops\":{17}}}",
+                "\"inside\":{8},\"clipped\":{9},\"behindWall\":{10},\"lowBetween\":{11},\"fps\":{12:0.0},\"p95ms\":{13:0.0},\"worstMs\":{14:0.0},\"unstuck\":{15},\"clean\":{16},\"crashPops\":{17}," +
+                "\"onJump\":{18:0.00},\"offJump\":{19:0.00},\"snaps\":{20},\"handedBack\":{21},\"walkDistance\":{22:0.0},\"stallSnaps\":{23},\"stepWorstMs\":{24:0}}}",
                 name, meters, frames, topSpeed, MeanDistance, frames > 0 ? minDistance : 0f, pops, maxJump, inside, clipped, behindWall, blocked, Fps,
-                Percentile(0.95f) * 1000f, Percentile(1f) * 1000f, unstuck, Clean ? "true" : "false", crashPops);
+                Percentile(0.95f) * 1000f, Percentile(1f) * 1000f, unstuck, Clean ? "true" : "false", crashPops,
+                onJump, offJump, snaps, handedBack ? "true" : "false", walkDistance, stallSnaps, stepWorstMs);
         }
 
         /// <summary>Rides the route (world points along streets), then steps off the board. Sets <c>r.done</c> at the end.</summary>
@@ -99,10 +112,24 @@ namespace RepoCity
             player.TestBoost = boost;
             player.TestMove = Vector2.up;
             var endOfFrame = new WaitForEndOfFrame();
-            for (int i = 0; i < 20; i++) yield return endOfFrame; // the blend onto the board, at a standstill
+            player.TestMove = Vector2.zero;
+            // Stepping on, at a standstill: the blend onto the board camera, watched frame by frame.
+            yield return endOfFrame;
+            var before = cam.transform.position;
+            for (float t = 0f; t < 0.8f; t += Time.unscaledDeltaTime)
+            {
+                yield return endOfFrame;
+                float jump = (cam.transform.position - before).magnitude;
+                bool stall = Time.unscaledDeltaTime > 0.1f; // the machine stalled: the blend jumps with it
+                r.stepWorstMs = Mathf.Max(r.stepWorstMs, Time.unscaledDeltaTime * 1000f);
+                if (!stall) r.onJump = Mathf.Max(r.onJump, jump);
+                if (jump > SnapMeters) { if (stall) r.stallSnaps++; else r.snaps++; }
+                before = cam.transform.position;
+            }
 
             int next = 1;
             float lastDistance = -1f, stuckFor = 0f, speed = 0f, t0 = Time.realtimeSinceStartup, scrapedAt = -10f;
+            bool shotTaken = false;
             var body = player.GetComponent<CharacterController>();
             var last = player.transform.position;
             while (next < route.Count && Time.realtimeSinceStartup - t0 < maxSeconds)
@@ -127,7 +154,8 @@ namespace RepoCity
 
                 yield return endOfFrame;
 
-                var focus = rig.Focus;
+                var board = BoardCamera.Active;
+                var focus = board != null && board.Engaged ? board.Focus : rig.Focus;
                 var at = cam.transform.position;
                 float distance = (at - focus).magnitude;
                 var moved = player.transform.position - last;
@@ -150,8 +178,16 @@ namespace RepoCity
                 // the crash's, counted apart.
                 if (body != null && (body.collisionFlags & CollisionFlags.Sides) != 0) scrapedAt = Time.realtimeSinceStartup;
                 bool crashing = Time.realtimeSinceStartup - scrapedAt < 0.5f;
+                // A stalled frame (the machine busy): everything moves a lot in it, the camera too.
+                bool stalled = Time.unscaledDeltaTime > 0.1f;
                 r.frames++;
                 r.times.Add(Time.unscaledDeltaTime);
+                // camtest: one shot of the ride under way, to look at the framing.
+                if (shotOnPop != null && !shotTaken && Time.realtimeSinceStartup - t0 > 4f && speed > 15f && !crashing)
+                {
+                    shotTaken = true;
+                    ScreenCapture.CaptureScreenshot($"{shotOnPop}-riding.png");
+                }
                 r.meters += moved.magnitude;
                 speed = moved.magnitude / Mathf.Max(Time.deltaTime, 0.0001f);
                 r.topSpeed = Mathf.Max(r.topSpeed, speed);
@@ -160,18 +196,19 @@ namespace RepoCity
                 if (lastDistance >= 0f)
                 {
                     float jump = Mathf.Abs(distance - lastDistance);
-                    if (!crashing) r.maxJump = Mathf.Max(r.maxJump, jump);
+                    if (!crashing && !stalled) r.maxJump = Mathf.Max(r.maxJump, jump);
                     if (jump > PopMeters && crashing) r.crashPops++;
+                    else if (jump > PopMeters && stalled) r.hitchPops++;
                     else if (jump > PopMeters)
                     {
                         r.pops++;
                         if (r.popLog.Count < 6)
                         {
                             var pp = player.transform.position - RealCity.Origin;
-                            string wall = rig.Constraint == "wall" && rig.WallHit != null
-                                ? $", hit {rig.WallHit.name} {rig.WallPoint.y - player.transform.position.y:0.0} m up" : "";
+                            string why = board != null && board.Engaged ? $"board camera, speed {board.Speed01:0.00}"
+                                : rig.Constraint + (rig.Constraint == "wall" && rig.WallHit != null ? $", hit {rig.WallHit.name} {rig.WallPoint.y - player.transform.position.y:0.0} m up" : "");
                             r.popLog.Add($"{Time.realtimeSinceStartup - t0:0.0} s at {speed:0} m/s, {lastDistance:0.0} to {distance:0.0} m " +
-                                         $"({rig.Constraint}{wall}, turning {rig.YawRate:0}/s, {Time.unscaledDeltaTime * 1000f:0} ms frame, at {pp.x:0},{pp.z:0})");
+                                         $"({why}, turning {rig.YawRate:0}/s, {Time.unscaledDeltaTime * 1000f:0} ms frame, at {pp.x:0},{pp.z:0})");
                             if (shotOnPop != null && r.popLog.Count <= 2) ScreenCapture.CaptureScreenshot($"{shotOnPop}-{r.popLog.Count}.png");
                         }
                     }
@@ -192,7 +229,7 @@ namespace RepoCity
                 // The camera itself in something (touching a wall, a roof or the ground).
                 if (Physics.CheckSphere(at, 0.05f, mask, QueryTriggerInteraction.Ignore)) r.inside++;
                 // What's holding it in: the first thing a thin check from his focus back past the camera meets.
-                if (Physics.SphereCast(focus, 0.3f, -cam.transform.forward, out var hit, distance + 0.6f, ~0, QueryTriggerInteraction.Ignore) && hit.distance < distance + 0.5f)
+                if (Physics.SphereCast(focus, 0.3f, (at - focus).normalized, out var hit, distance + 0.6f, mask, QueryTriggerInteraction.Ignore) && hit.distance < distance + 0.5f)
                 {
                     var c = hit.collider;
                     string key = c.transform.parent != null ? $"{c.transform.parent.name}/{c.name}" : c.name;
@@ -200,10 +237,35 @@ namespace RepoCity
                 }
                 if (NearPlaneTouches(cam, mask)) r.clipped++;
             }
-            player.TestDriving = false;
-            player.TestBoost = false;
+            // Stepping off: brake to a stop, step off, watch the blend back to the walking camera.
             player.TestMove = Vector2.zero;
+            player.TestBoost = false;
+            for (float t = 0f; t < 3f; t += Time.unscaledDeltaTime)
+            {
+                yield return endOfFrame;
+                var m = player.transform.position - last;
+                m.y = 0f;
+                last = player.transform.position;
+                if (m.magnitude / Mathf.Max(Time.deltaTime, 0.0001f) < 0.5f) break;
+            }
             player.SetRiding(false);
+            yield return endOfFrame;
+            var prev = cam.transform.position;
+            for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime)
+            {
+                yield return endOfFrame;
+                float jump = (cam.transform.position - prev).magnitude;
+                bool stall = Time.unscaledDeltaTime > 0.1f;
+                r.stepWorstMs = Mathf.Max(r.stepWorstMs, Time.unscaledDeltaTime * 1000f);
+                if (!stall) r.offJump = Mathf.Max(r.offJump, jump);
+                if (jump > SnapMeters) { if (stall) r.stallSnaps++; else r.snaps++; }
+                prev = cam.transform.position;
+            }
+            var after = BoardCamera.Active;
+            r.handedBack = rig.Output == null && (after == null || !after.Engaged) && rig.enabled;
+            r.walkDistance = (cam.transform.position - rig.Focus).magnitude;
+            player.TestDriving = false;
+            player.TestMove = Vector2.zero;
             r.done = true;
         }
 
