@@ -44,6 +44,8 @@ namespace RepoCity.Run
         public string tracked = "";
         /// <summary>Mission 8's choice: "published", "kept", or "" before it.</summary>
         public string ending = "";
+        /// <summary>STREAKFALL, the plaza's arcade machine: the best game's contributions and its best streak.</summary>
+        public int arcadeBest, arcadeBestStreak;
     }
 
     [Serializable]

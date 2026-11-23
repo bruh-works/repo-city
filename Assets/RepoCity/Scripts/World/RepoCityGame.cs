@@ -72,6 +72,9 @@ namespace RepoCity
         /// <summary>The music (the hub's, free roam's or a run's loop).</summary>
         public GameMusic Music => music;
         GameMusic music;
+        /// <summary>STREAKFALL, the arcade cabinet on the plaza.</summary>
+        public global::RepoCity.Arcade.StreakfallMachine Arcade => arcade;
+        global::RepoCity.Arcade.StreakfallMachine arcade;
         /// <summary>The repo whose tower he's inside (its index in the city's repos), or -1 outdoors.</summary>
         public int InsideRepo => interior != null ? insideRepo : -1;
         /// <summary>Where Repo Man is in the city: his own position outdoors, or the door he went in by.</summary>
@@ -182,6 +185,7 @@ namespace RepoCity
             runs = gameObject.AddComponent<Run.RunDirector>();
             runs.Init(this, hud);
             music = GameMusic.Create(this);
+            arcade = global::RepoCity.Arcade.StreakfallMachine.Create(this);
 
             menu = MainMenu.Create(BakedLine());
             menu.onNewGame = () => StartGame();
@@ -454,6 +458,8 @@ namespace RepoCity
             if (dispatch != null) return dispatch;
             var upgrade = runs.UpgradeInteraction(position); // the Upgrade terminal, across the plaza
             if (upgrade != null) return upgrade;
+            var play = arcade != null ? arcade.Use(position) : null; // STREAKFALL, the arcade cabinet on the plaza
+            if (play != null) return play;
             var archive = runs.ArchiveInteraction(position); // the Archive terminal, by the Dispatch desk
             if (archive != null) return archive;
             var page = runs.PageInteraction(position); // a report page in front of its tower

@@ -194,6 +194,7 @@ namespace RepoCity
             yield return MissionTest(game);
             yield return RoamTest(game);
             yield return FilmTest(game);
+            yield return ArcadeTest(game);
             RunLog("DONE", "{}");
             benchRunning = false;
         }
@@ -502,6 +503,24 @@ namespace RepoCity
             while (OpeningFilm.Active && Time.realtimeSinceStartup - t0 < 30f) yield return null;
             RunLog("FILM", $"{{\"started\":{(started ? "true" : "false")},\"time\":{F(at)},\"cues\":{cues},\"subtitle\":\"{Esc(sub.Replace("\n", " / "))}\"," +
                            $"\"musicQuiet\":{(quiet ? "true" : "false")},\"outcome\":\"{OpeningFilm.LastOutcome}\"}}");
+            yield return new WaitForSecondsRealtime(0.5f);
+        }
+
+        // 9. STREAKFALL, the plaza's arcade machine, in the browser: it opens over everything, a few commits drop (the
+        // city's real issues), its frame rate, and it closes.
+        IEnumerator ArcadeTest(RepoCityGame game)
+        {
+            var machine = game.Arcade;
+            if (machine == null) { RunLog("ARCADE", "{\"error\":\"no cabinet\"}"); yield break; }
+            machine.Open();
+            yield return new WaitForSecondsRealtime(0.6f);
+            var play = machine.Game;
+            for (int i = 0; i < 6 && play != null && !play.Over; i++) { play.HardDrop(); yield return new WaitForSecondsRealtime(0.4f); }
+            var window = new FrameWindow();
+            yield return window.Measure(2f);
+            RunLog("ARCADE", $"{{\"open\":{(global::RepoCity.Arcade.StreakfallMachine.IsOpen ? "true" : "false")},\"commits\":{play?.Commits ?? 0}," +
+                             $"\"contributions\":{play?.Contributions ?? 0},\"falling\":\"{Esc(play?.Current?.message)}\",\"frames\":{window.Json()}}}");
+            machine.TestClose();
             yield return new WaitForSecondsRealtime(0.5f);
         }
 

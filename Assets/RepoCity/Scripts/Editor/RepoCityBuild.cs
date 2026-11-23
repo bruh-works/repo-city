@@ -58,7 +58,7 @@ namespace RepoCity.EditorTools
             long bytes = 0;
             if (Directory.Exists(WebGLDir))
                 foreach (var f in Directory.GetFiles(WebGLDir, "*", SearchOption.AllDirectories)) bytes += new FileInfo(f).Length;
-            if (s.result == BuildResult.Succeeded) CopyNotices(WebGLDir);
+            if (s.result == BuildResult.Succeeded) { CopyNotices(WebGLDir); NamePage(WebGLDir); }
             Debug.Log($"Repo City: web build {s.result} in {s.totalTime.TotalMinutes:0.0} min, {bytes / 1048576f:0.0} MB in {WebGLDir} " +
                       $"({s.totalErrors} errors, {s.totalWarnings} warnings)");
 
@@ -70,6 +70,15 @@ namespace RepoCity.EditorTools
         /// The license texts travel with every web build, next to index.html: BSD, MIT, ISC and OFL ask for their
         /// notices in compiled copies too. Also Emscripten's notices, since Unity compiles the web runtime with it.
         /// </summary>
+        // The page's title: just the game's name (Unity's default template puts "Unity Web Player | " before it).
+        static void NamePage(string dir)
+        {
+            var page = Path.Combine(dir, "index.html");
+            if (!File.Exists(page)) return;
+            var html = File.ReadAllText(page);
+            File.WriteAllText(page, html.Replace($"<title>Unity Web Player | {Product}</title>", $"<title>{Product}</title>"));
+        }
+
         public static void CopyNotices(string dir)
         {
             foreach (var (from, to) in new[] { ("CREDITS.md", "CREDITS.txt"), ("THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.txt") })

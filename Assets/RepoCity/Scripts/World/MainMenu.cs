@@ -165,6 +165,7 @@ namespace RepoCity
                 { "Sounds", "Our own, rendered with chr15m/jsfxr (Unlicense)" },
                 { "Music", "Our own songs, rendered with johnnesky/beepbox's synth (MIT)" },
                 { "Opening film", "AI-generated on Higgsfield, except the Hum and two graphics shots (ours)" },
+                { "Arcade", "STREAKFALL: our own game; its commits are the city's real open issues" },
             };
 
         static string MusicLabel => GameMusic.On ? "Music: On" : "Music: Off";

@@ -103,7 +103,9 @@ level near it and a label on the map. English names where the map has them; Chin
    hoverboard and M (or Tab) opens the map: click a building on it to set a waypoint for the compass. On the map,
    / searches: pick districts and real cities, or type a language, a city, a country or a repo (typos forgiven) to
    narrow the map to them; Backspace drops the last filter.
-   Esc pauses; the title screen's Controls page lists everything.
+   Esc pauses; the title screen's Controls page lists everything. New Game plays the opening film first (any key
+   skips it). The plaza's Dispatch console sends Repo Man on the story's eight missions; across from the Archive
+   stands STREAKFALL, an arcade machine whose falling commits are the city's real open issues (our own game).
 4. **Repo City > Save Screenshots** writes an overview and a top-down map to `Screenshots/`.
    **Repo City > Save Aerial Map** writes `Screenshots/aerial-map.png`: north up, with the repos that shift into a
    real city, each with its distance, clock direction and compass bearing from where Repo Man starts.

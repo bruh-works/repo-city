@@ -17,7 +17,9 @@ namespace RepoCity.Run
         string TutorialHint()
         {
             TutorialStep = Step();
-            return TutorialStep.Length > 0 && StoryLines.Has(TutorialStep) ? $"<color=#ffd27a>TIP  {StoryLines.Get(TutorialStep)}</color>" : "";
+            // Two lines at most, so it stays clear of the city's name at the top of the screen.
+            return TutorialStep.Length > 0 && StoryLines.Has(TutorialStep)
+                ? $"<color=#ffd27a>TIP  {Wrap(StoryLines.Get(TutorialStep), 44).Replace("\n", "\n         ")}</color>" : "";
         }
 
         string Step()

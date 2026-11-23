@@ -8,6 +8,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using RepoCity.Run;
+using RepoCity.Arcade;
 using Object = UnityEngine.Object;
 
 namespace RepoCity.EditorTools
@@ -909,7 +910,11 @@ namespace RepoCity.EditorTools
             float before = Flat(dome.center - me);
             yield return 3f;
             float after = Flat(dome.center - player.transform.position);
-            Check(runs.Field.Rolling && before - after > 3f, $"a rolling dome {before:0} m away comes {before - after:0.0} m closer along the streets in 3 s");
+            // It rolls along the streets (first to the nearest one, which can be sideways), so it's moved and is closer,
+            // though not always 3 m closer in a straight line.
+            float rolled = Flat(dome.center - domeAt);
+            Check(runs.Field.Rolling && rolled > 4f && after < before,
+                  $"a rolling dome {before:0} m away rolls {rolled:0.0} m along the streets in 3 s and ends {before - after:0.0} m closer");
             runs.Field.Clear();
             session.SetRemaining(1f);
             yield return WaitScreen(runs);
@@ -1284,6 +1289,43 @@ namespace RepoCity.EditorTools
             old.Wipe();
         }
 
+        // STREAKFALL, the plaza's arcade machine: E at the cabinet plays it (the commits are the city's real open issues), a
+        // full week ships into the year graph, SHIFT stashes once a drop, the quarter fills, and the best goes in the save.
+        static IEnumerator Arcade(RepoCityGame game, PlayerController player)
+        {
+            var machine = game.Arcade;
+            if (machine == null) { Check(false, "the STREAKFALL cabinet is on the plaza"); yield break; }
+            player.Teleport(machine.Spot + Vector3.up * 0.1f, Quaternion.identity);
+            yield return 0.5f;
+            Check(Prompt(player).StartsWith("E  Play STREAKFALL"), $"at the STREAKFALL cabinet the prompt reads \"{Prompt(player)}\"");
+            player.Current?.run?.Invoke();
+            yield return 0.4f;
+            var play = machine.Game;
+            Check(StreakfallMachine.IsOpen && play != null && player.Frozen && game.Runs.MenuOpen && play.Current != null && play.Current.message.Contains("#"),
+                  $"E plays it; the first commit is a real open issue: \"{play?.Current?.hash} {play?.Current?.message}\"");
+            GameViewShot("arcade.png");
+            if (play == null) yield break;
+            // A week ships: the bottom row full but one cell, and a one-cell commit dropped into the gap.
+            play.TestAlmostFull(0, 3);
+            play.Current.cells = new[] { new Streakfall.Cell(0, 0) };
+            play.Current.shades = new byte[] { 4 };
+            for (int i = 0; i < 6 && play.X != 3; i++) play.Move(play.X < 3 ? 1 : -1);
+            play.HardDrop();
+            yield return 0.7f;
+            Check(play.WeeksShipped == 1 && play.Year.Count == 1 && play.Contributions > 0 && play.Streak == 1,
+                  $"a full week ships into the year graph: {play.Contributions} contributions, a streak of {play.Streak}");
+            GameViewShot("arcade-week.png");
+            var held = play.Current;
+            Check(play.Stash() && play.Stashed == held && !play.Stash(), "SHIFT stashes the commit, once a drop");
+            for (int i = 0; i < 400 && !play.Over; i++) { play.HardDrop(); yield return 0.03f; }
+            Check(play.Over, $"dropping without looking fills the quarter: over after {play.Commits} commits");
+            int score = play.Contributions;
+            machine.TestClose();
+            yield return 0.4f;
+            Check(!StreakfallMachine.IsOpen && !player.Frozen && game.Runs.Store.Data.arcadeBest >= score,
+                  $"Esc leaves, and the best game ({game.Runs.Store.Data.arcadeBest} contributions) is in the save");
+        }
+
         static IEnumerator OpenDispatch(RepoCityGame game, PlayerController player)
         {
             player.Teleport(game.Runs.DispatchSpot + Vector3.up * 0.1f, Quaternion.identity);
@@ -1389,6 +1431,7 @@ namespace RepoCity.EditorTools
                 yield return MissionEight(game, player, interiorField);
             }
             else if (part == "four") yield return BlockFour(game, player);
+            else if (part == "arcade") yield return Arcade(game, player);
             else Check(false, $"a part called \"{part}\"");
         }
 
@@ -2173,7 +2216,7 @@ namespace RepoCity.EditorTools
                 // The Dispatch terminal on the plaza, with three tabs. A new save has only the Story tab: mission 1, the drill.
                 int lastRun = session.RunId; // the city visits above were free roam: no runs
                 yield return 0.3f;
-                Check(runs.TutorialStep == "tut.dispatch" && game.RunHudText.Contains(StoryLines.Get("tut.dispatch")),
+                Check(runs.TutorialStep == "tut.dispatch" && game.RunHudText.Contains("TIP  " + StoryLines.Get("tut.dispatch").Substring(0, 20)),
                       $"a new save's first hint points to Dispatch: \"{StoryLines.Get("tut.dispatch")}\"");
                 player.Teleport(runs.DispatchSpot + Vector3.up * 0.1f, Quaternion.identity);
                 yield return 0.5f;
@@ -2480,6 +2523,9 @@ namespace RepoCity.EditorTools
 
                 // The music, the opening film, the page's title, and an old save still loading.
                 yield return BlockFour(game, player);
+
+                // STREAKFALL, the arcade machine on the plaza.
+                yield return Arcade(game, player);
 
                 // The board camera: riding Repo City's ring road and two dense real cities' streets.
                 yield return CameraChecks(game, player);

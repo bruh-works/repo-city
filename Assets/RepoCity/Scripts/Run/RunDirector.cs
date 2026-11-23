@@ -43,7 +43,7 @@ namespace RepoCity.Run
         /// <summary>The Dispatch terminal's city menu is up.</summary>
         public bool DispatchOpen { get; private set; }
         /// <summary>Any run menu or screen is up (the game holds Esc and the map back while one is).</summary>
-        public bool MenuOpen => DispatchOpen || OfferOpen || ScreenOpen || UpgradeOpen || ArchiveOpen || PuzzleOpen;
+        public bool MenuOpen => DispatchOpen || OfferOpen || ScreenOpen || UpgradeOpen || ArchiveOpen || PuzzleOpen || Arcade.StreakfallMachine.IsOpen;
         /// <summary>Mission 3's merge console (Lights Out), on the HUD.</summary>
         public LightsOutConsole Console { get; private set; }
         public bool PuzzleOpen => (Console != null && Console.IsOpen) || (Pipes != null && Pipes.IsOpen);
