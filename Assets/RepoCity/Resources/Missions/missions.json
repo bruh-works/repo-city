@@ -78,6 +78,19 @@
       "ledger": "feat(sydney): carry home the Weaver's Core Shard",
       "unlocks": ["m8", "weight", "shard.weaver", "lead:s15", "lead:s16"],
       "unlockLine": ""
+    },
+    {
+      "id": "m8", "number": 8, "city": "washington-dc", "title": "Page 14",
+      "length": 720, "contracts": 0, "overwriters": true, "patrols": 0,
+      "puzzle": "", "pages": 1, "pageNumber": 14, "pageTower": "Washington Monument",
+      "exits": "conditions", "signal": true, "rolling": true, "ending": true,
+      "news": "m8.new", "arrive": "m8.arrive",
+      "brief": ["m8.brief.1", "m8.brief.2", "m8.brief.3", "m8.brief.4"],
+      "objectives": ["m8.obj.1", "m8.obj.2"],
+      "debrief": ["m8.debrief.1", "m8.debrief.2", "m8.debrief.3"],
+      "ledger": "docs(washington-dc): bring page 14 home",
+      "unlocks": ["pages-14-14", "ending", "credits"],
+      "unlockLine": ""
     }
   ]
 }

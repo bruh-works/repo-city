@@ -94,9 +94,11 @@ namespace RepoCity
                 { "Walk slowly", "Ctrl", "" },
                 { "Jump", "Space", "A" },
                 { "Hoverboard", "H", "Y" },
-                { "Enter, fix, pick up", "E", "X" },
+                { "Enter, fix, pick up, listen", "E", "X" },
+                { "Extract, silence a mast", "Hold E", "Hold X" },
                 { "Revert pulse (missions)", "F", "RB" },
                 { "Patch Module (missions)", "R", "LB" },
+                { "Dispatch: tabs, loadout", "A / D, L", "LB / RB, Y" },
                 { "Pick a floor", "W/S or 0-9, then E", "D-pad, then A" },
                 { "Map, set a waypoint", "M or Tab, then click", "View, then A" },
                 { "Search the map", "/ on the map, then type", "View, then D-pad and X" },
@@ -105,8 +107,9 @@ namespace RepoCity
             };
             for (int r = 0; r < rows.GetLength(0); r++)
                 for (int c = 0; c < 3; c++)
-                    Label(controls.transform, rows[r, c], 26, r == 0 ? Dim : (c == 0 ? Ink : Green), new Vector2(156 + c * 280, 270 - r * 38));
-            Label(controls.transform, "Red beacons mark buildings with a flagged bug. Go in, find it, press E.", 22, Dim, new Vector2(156, -300));
+                    Label(controls.transform, rows[r, c], 24, r == 0 ? Dim : (c == 0 ? Ink : Green), new Vector2(156 + c * 300, 276 - r * 33));
+            Label(controls.transform, "Dispatch, the green console on the plaza, sends you on missions. Fix or find what it asks,", 22, Dim, new Vector2(156, -296));
+            Label(controls.transform, "then hold E in an uplink's ring to extract. Free roam (a map table) has no clock.", 22, Dim, new Vector2(156, -326));
             controlsBack = Button(controls.transform, "Back", new Vector2(156, -400), () => { if (controlsFromPause) ShowPause(); else ShowTitle(); });
 
             // Credits.
@@ -114,7 +117,34 @@ namespace RepoCity
             Label(credits.transform, "CREDITS", 64, Green, new Vector2(150, 360));
             Label(credits.transform, "Every building is a real public repo, from the GitHub API.", 26, Ink, new Vector2(156, 270));
             Label(credits.transform, "Its bugs are its real open \"good first issue\" issues.", 26, Ink, new Vector2(156, 228));
-            string[,] credit =
+            var credit = CreditRows;
+            for (int r = 0; r < credit.GetLength(0); r++)
+            {
+                Label(credits.transform, credit[r, 0], 22, Dim, new Vector2(156, 186 - r * 26));
+                Label(credits.transform, credit[r, 1], 22, Ink, new Vector2(400, 186 - r * 26));
+            }
+            Label(credits.transform, "Made with Unity 6 for GitHub Game Off 2026. Full license texts: THIRD_PARTY_NOTICES.txt, next to the game.",
+                  22, Dim, new Vector2(156, -356));
+            creditsBack = Button(credits.transform, "Back", new Vector2(156, -400), ShowTitle);
+
+            // Pause.
+            pause = Group(backdrop.transform, "Pause");
+            Label(pause.transform, "PAUSED", 72, Green, new Vector2(150, 200));
+            var resume = Button(pause.transform, "Resume", new Vector2(156, 60), () => onResume?.Invoke());
+            var pauseControls = Button(pause.transform, "Controls", new Vector2(156, -30), () => ShowControls(true));
+            Selectable musicToggle = null;
+            musicToggle = Button(pause.transform, MusicLabel, new Vector2(156, -120), () =>
+            {
+                GameMusic.On = !GameMusic.On;
+                musicToggle.GetComponentInChildren<Text>().text = MusicLabel;
+            });
+            var toTitle = Button(pause.transform, "Back to Title", new Vector2(156, -210), () => onBackToTitle?.Invoke());
+            Chain(resume, pauseControls, musicToggle, toTitle);
+            pauseFirst = resume;
+        }
+
+        /// <summary>The credits, for the title screen's Credits page and the roll after the ending: what, and whose.</summary>
+        public static readonly string[,] CreditRows =
             {
                 { "Repo picks", "EvanLi/Github-Ranking (MIT)" },
                 { "Language colors", "github-linguist/linguist (MIT)" },
@@ -133,25 +163,11 @@ namespace RepoCity
                 { "Board camera", "Unity Cinemachine (Companion License), JLPM22/MotionMatching springs (MIT), after Daniel Holden" },
                 { "Consoles", "Lights Out after Firnox/LightsOut (Unlicense), Net after Simon Tatham's Puzzles (MIT); our own code" },
                 { "Sounds", "Our own, rendered with chr15m/jsfxr (Unlicense)" },
+                { "Music", "Our own songs, rendered with johnnesky/beepbox's synth (MIT)" },
+                { "Opening film", "AI-generated on Higgsfield, except the Hum and two graphics shots (ours)" },
             };
-            for (int r = 0; r < credit.GetLength(0); r++)
-            {
-                Label(credits.transform, credit[r, 0], 24, Dim, new Vector2(156, 178 - r * 30));
-                Label(credits.transform, credit[r, 1], 24, Ink, new Vector2(400, 178 - r * 30));
-            }
-            Label(credits.transform, "Made with Unity 6 for GitHub Game Off 2026. Full license texts: THIRD_PARTY_NOTICES.txt, next to the game.",
-                  24, Dim, new Vector2(156, -342));
-            creditsBack = Button(credits.transform, "Back", new Vector2(156, -400), ShowTitle);
 
-            // Pause.
-            pause = Group(backdrop.transform, "Pause");
-            Label(pause.transform, "PAUSED", 72, Green, new Vector2(150, 200));
-            var resume = Button(pause.transform, "Resume", new Vector2(156, 60), () => onResume?.Invoke());
-            var pauseControls = Button(pause.transform, "Controls", new Vector2(156, -30), () => ShowControls(true));
-            var toTitle = Button(pause.transform, "Back to Title", new Vector2(156, -120), () => onBackToTitle?.Invoke());
-            Chain(resume, pauseControls, toTitle);
-            pauseFirst = resume;
-        }
+        static string MusicLabel => GameMusic.On ? "Music: On" : "Music: Off";
 
         public void ShowTitle() => Show(title, titleFirst);
         public void ShowPause() => Show(pause, pauseFirst);

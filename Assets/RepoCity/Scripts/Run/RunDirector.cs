@@ -195,20 +195,39 @@ namespace RepoCity.Run
         public CityDoors.Door PickArrival(List<ContractDef> contracts)
         {
             var doors = game.Real.Doors;
-            if (contracts == null || contracts.Count == 0 || !ContractDoor(contracts[0], out var target)) return doors[0];
+            Vector3 target;
+            float want, tooClose;
+            if (contracts != null && contracts.Count > 0 && ContractDoor(contracts[0], out var first)) { target = first.position; want = 220f; tooClose = 120f; }
+            // A mission whose objective is a landmark (mission 6's mast, 7's shard, 8's tower): a walk from it, never at it.
+            // (The first tower is the city's most-starred repo, and in D.C. and Sydney that's the objective's own.)
+            else if (MissionPlace(out var place)) { target = place; want = 380f; tooClose = 200f; }
+            else return doors[0];
             var taken = new HashSet<int>();
-            foreach (var def in contracts) taken.Add(RepoIndex(def.repo));
+            if (contracts != null) foreach (var def in contracts) taken.Add(RepoIndex(def.repo));
             int best = 0;
             float bestScore = float.MaxValue;
             for (int i = 0; i < doors.Count; i++)
             {
-                var d = doors[i].position - target.position;
+                var d = doors[i].position - target;
                 d.y = 0f;
                 float dist = d.magnitude;
-                float score = Mathf.Abs(dist - 220f) + (dist < 120f ? 1000f : 0f) + (taken.Contains(doors[i].repoIndex) ? 5000f : 0f);
+                float score = Mathf.Abs(dist - want) + (dist < tooClose ? 1000f : 0f) + (taken.Contains(doors[i].repoIndex) ? 5000f : 0f);
                 if (score < bestScore) { bestScore = score; best = i; }
             }
             return doors[best];
+        }
+
+        // The landmark a mission's objective stands at (its tower page, shard or transmitter), if it names one.
+        bool MissionPlace(out Vector3 at)
+        {
+            at = default;
+            var m = Session.Mission;
+            if (m == null) return false;
+            string name = !string.IsNullOrEmpty(m.pageTower) ? m.pageTower : !string.IsNullOrEmpty(m.shard) ? m.shard : m.transmitter;
+            var l = string.IsNullOrEmpty(name) || game.Real.Landmarks == null ? null : game.Real.Landmarks.Landmarks.Find(x => x.name == name);
+            if (l == null) return false;
+            at = l.position;
+            return true;
         }
 
         // The run is under way: a red beacon on each contract's tower, and the waypoint on the nearest one.
@@ -225,6 +244,7 @@ namespace RepoCity.Run
             revertReady = 0f;
             Alarms = 0;
             Said.Clear();
+            ResetTutorialRun();
             if (e.runId != Session.RunId || !game.InRealCity) return;
             var arrival = game.Player.transform.position;
             Field.KeepClear(arrival, 8f); // where he came out
@@ -415,6 +435,7 @@ namespace RepoCity.Run
             if (Session.PendingOffer.HasValue && !OfferOpen && Session.ClockRunning && game.Started && !game.Paused && !game.Busy)
                 StartCoroutine(OfferMenu());
             UpdateExtraction();
+            UpdateTowerPage();
             UpdateTransmitters();
             UpdateTools();
             UpdateIntegrity();
@@ -781,6 +802,9 @@ namespace RepoCity.Run
             s.Returned();
             RefreshTerminals(); // a mission just done may have opened one
             if (screen) yield return ShowScreen(extracted ? CommitLog(record) : LossReport(record, why));
+            // Mission 8: the commit screen's choice, its ending and the credits (RunDirector.Ending.cs).
+            var finale = extracted && record != null ? MissionBook.Get(record.mission) : null;
+            if (finale != null && finale.ending && s.MissionCompleted) yield return Ending(record, finale);
         }
 
         string CommitLog(RunRecord r)
@@ -805,11 +829,16 @@ namespace RepoCity.Run
                 {
                     string id = line == "m6.debrief.1" && WorldBook.Caught(Store.Data, "r4") >= 3 && StoryLines.Has("m6.debrief.alt") ? "m6.debrief.alt" : line;
                     sb.Append($"\"{StoryLines.Get(id)}\"\n");
+                    // (twist), only if it's switched on: after the first debrief line, who wrote the report.
+                    if (id == $"{m.id}.debrief.1")
+                        foreach (var twist in new[] { $"{m.id}.twist.2", $"{m.id}.twist.3" })
+                            if (StoryLines.Has(twist)) sb.Append($"\"{StoryLines.Get(twist)}\"\n");
                 }
                 var opened = Opened(m);
                 if (opened.Count > 0) sb.Append($"<color=#ffd27a>Unlocked: {string.Join(", ", opened)}</color>\n");
                 if (!string.IsNullOrEmpty(m.unlockLine) && Built(m.unlockLine)) sb.Append($"\"{StoryLines.Get(m.unlockLine)}\"\n");
                 sb.Append('\n');
+                if (m.ending) { sb.Append("E  Choose what goes into Main"); return sb.ToString(); }
             }
             else sb.Append($"\"{StoryLines.Get("end.success")}\"\n\n");
             sb.Append("E  Continue");
@@ -917,7 +946,19 @@ namespace RepoCity.Run
             int stage = Mathf.Clamp(e.stage, 1, 3);
             var lines = new List<string> { $"stage.{stage}" };
             var m = Session.Mission;
-            if (m != null && m.signal && StoryLines.Has($"{m.id}.signal.{stage}")) lines.Add($"{m.id}.signal.{stage}");
+            // Losing signal: the mission's own line, else mission 4's (batch 2: mission 8 uses those).
+            if (m != null && m.signal)
+            {
+                if (StoryLines.Has($"{m.id}.signal.{stage}")) lines.Add($"{m.id}.signal.{stage}");
+                else if (StoryLines.Has($"m4.signal.{stage}")) lines.Add($"m4.signal.{stage}");
+            }
+            // Rumor storms (a mission whose domes roll): in Critical overwrite 2-3 streets on his way close behind red
+            // walls (the plan's section 3, item 8); they come down for the Final window's last push.
+            if (Field.Rolling && !Field.Calm && game.InRealCity)
+            {
+                if (stage == 2 && Field.RaiseWalls(Random.Range(2, 4)) > 0) lines.Add("storm.walls");
+                else if (stage == 3) Field.ClearWalls();
+            }
             lines.AddRange(UpdateExitStates());
             var sb = new StringBuilder(RunSession.StageNames[stage].ToUpperInvariant());
             foreach (var id in lines)
@@ -989,6 +1030,9 @@ namespace RepoCity.Run
                                 (Squad.Chasing > 0 ? "   <color=#ff6b63>SPOTTED</color>" : "");
                     }
                 }
+                // The tutorial's hint on the plaza (to Dispatch, then deploying).
+                string hubTip = TutorialHint();
+                if (hubTip.Length > 0) roam = roam.Length > 0 ? $"{roam}\n{hubTip}" : hubTip;
                 hud.SetRun(roam, Squad.Incident ? Warning : Calm);
                 return;
             }
@@ -1007,8 +1051,9 @@ namespace RepoCity.Run
             string kind = s.Mission != null ? $"MISSION {s.Mission.number}" : s.Drill ? "DRILL" : "RUN";
             string heavy = !s.WeightRule ? "" : "   " + (s.Heavy ? "<color=#ffb36b>" : "") +
                            StoryLines.Get("weight.hud", ("weight", memory.Used.ToString())) + (s.Heavy ? "  HEAVY</color>" : "");
+            string tip = TutorialHint(); // mission 1's hints
             hud.SetRun($"{kind}  {Clock(s.Remaining)}   {s.City}\n{RunSession.StageNames[s.Stage]}   Integrity {s.Integrity}\n" +
-                       $"Memory {memory.Used}/{memory.Capacity}{carried}{heavy}\n{objective}{tools}", color);
+                       $"Memory {memory.Used}/{memory.Capacity}{carried}{heavy}\n{objective}{tools}{(tip.Length > 0 ? "\n" + tip : "")}", color);
         }
 
         // What to do next, for the run panel: a story mission's own objective lines (story/Mission script.md), with the
@@ -1062,6 +1107,7 @@ namespace RepoCity.Run
                 bool lines = m.objectives != null && m.objectives.Length > 0;
                 if (s.ShardNeeded) first = $"Take the Core Shard by {m.shard} (the violet beam). It opens the uplinks.";
                 else if (s.TransmitterNeeded) first = $"Silence the transmitter at {m.transmitter} (the red light). It opens the uplinks.";
+                else if (s.PagesNeeded > 0 && m.TowerPage) first = $"Find page {m.pageNumber} inside the {m.pageTower} tower (the pale beam). It opens the uplinks.";
                 else if (s.PagesNeeded > 0) first = $"Recover {s.PagesNeeded} report pages from the towers under the pale beams. They open the uplinks.";
                 else if (s.Contracts.Count > 0)
                     first = (lines ? StoryLines.Get(m.objectives[0], ("repo", s.Contracts[0].Def.repo)) : $"Fix the crack in {s.Contracts[0].Def.repo}") +
@@ -1118,6 +1164,8 @@ namespace RepoCity.Run
                 }
                 else if (u.StartsWith("lead:") && WorldBook.Side(u.Substring(5)) is SideDef side) list.Add($"a lead: {side.title}");
                 else if (u == "shard.weaver") list.Add("the Weaver's memory in the Archive");
+                else if (u == "ending") list.Add("the ending");
+                else if (u == "credits") list.Add("the credits");
             }
             return list;
         }

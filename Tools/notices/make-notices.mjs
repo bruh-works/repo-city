@@ -132,6 +132,23 @@ b7b6aa27d62f8f356db267276bf54b451555c49d.
 
 ${block(await local('Tools/sounds/jsfxr/UNLICENSE'))}
 
+## Music
+
+### johnnesky/beepbox (MIT)
+
+Renders the game's music (WAVs in \`Assets/RepoCity/Resources/Music\`) from our own songs in \`Tools/music/songs.mjs\`.
+The tool itself doesn't ship: its \`synth/\` folder (\`synth.ts\`, \`SynthConfig.ts\`, \`filtering.ts\`, \`FFT.ts\`,
+\`Deque.ts\`, \`index.ts\`) and \`LICENSE.md\` are copied unchanged into \`Tools/music/beepbox\`, from
+https://github.com/johnnesky/beepbox at commit 355e510099d230d066d95074c16d748d59fe054c.
+
+${block(await local('Tools/music/beepbox/LICENSE.md'))}
+
+## Opening film
+
+The film on New Game (\`Assets/StreamingAssets/Video/opening_shift_v1.mp4\` and its \`.srt\`) was made for Repo City.
+AI disclosure: its footage, stills, voice and effects are AI-generated on Higgsfield; the Hum and the two
+motion-graphics shots are our own, made with ffmpeg.
+
 ## Patterns we followed
 
 No code was copied from these; Repo City's own code follows their designs and names them where it does.

@@ -12,9 +12,21 @@ namespace RepoCity.Run
     public static class StoryLines
     {
         [Serializable] class Line { public string id, text; }
-        [Serializable] class Table { public string source; public Line[] lines; }
+        [Serializable] class Table { public string source; public bool twist; public Line[] lines; }
 
         static Dictionary<string, string> lines;
+        static bool twist;
+        static bool? twistSet;
+
+        /// <summary>
+        /// The (twist) lines (ids with ".twist": that Contribution Man is the analyst who opened the report) are in
+        /// lines.json but stay off, as if missing, until it says "twist": true. That's the user's call. Tests can set it.
+        /// </summary>
+        public static bool Twist
+        {
+            get { _ = Lines; return twist; }
+            set { twistSet = value; lines = null; }
+        }
 
         static Dictionary<string, string> Lines
         {
@@ -25,7 +37,10 @@ namespace RepoCity.Run
                 var asset = Resources.Load<TextAsset>("Story/lines");
                 if (asset == null) { Debug.LogWarning("Repo City: Resources/Story/lines.json is missing"); return lines; }
                 var table = JsonUtility.FromJson<Table>(asset.text);
-                if (table?.lines != null) foreach (var l in table.lines) lines[l.id] = l.text;
+                twist = twistSet ?? (table != null && table.twist);
+                if (table?.lines != null)
+                    foreach (var l in table.lines)
+                        if (twist || !l.id.Contains(".twist")) lines[l.id] = l.text;
                 return lines;
             }
         }

@@ -193,6 +193,7 @@ namespace RepoCity
             yield return OverwriterTest(game, toronto);
             yield return MissionTest(game);
             yield return RoamTest(game);
+            yield return FilmTest(game);
             RunLog("DONE", "{}");
             benchRunning = false;
         }
@@ -478,6 +479,30 @@ namespace RepoCity
             RunLog("ROAM", $"{{\"city\":\"{game.Real.Manifest?.slug}\",\"masts\":{runs.MastCount},\"readings\":{runs.ReadingCount},\"ghost\":\"{runs.GhostName}\"," +
                            $"\"packets\":{runs.PacketCount},\"panel\":\"{Esc(game.RunHudText.Replace("\n", " / "))}\",\"frames\":{window.Json()}}}");
             yield return new WaitForSecondsRealtime(1.2f);
+        }
+
+        // 8. The music free roam plays (a browser holds sound until a click, so "sounding" can be false in a headless
+        // tour), then the opening film from StreamingAssets in URL mode: it loads, plays a few seconds with its subtitles
+        // while the music waits, and skips.
+        IEnumerator FilmTest(RepoCityGame game)
+        {
+            var music = game.Music;
+            RunLog("MUSIC", $"{{\"playing\":\"{music?.Playing}\",\"sounding\":{(music != null && music.Sounding ? "true" : "false")}}}");
+            StartCoroutine(OpeningFilm.Play());
+            float t0 = Time.realtimeSinceStartup;
+            while ((OpeningFilm.Current == null || !OpeningFilm.Current.Started) && OpeningFilm.Active && Time.realtimeSinceStartup - t0 < 12f) yield return null;
+            yield return new WaitForSecondsRealtime(3f);
+            var film = OpeningFilm.Current;
+            bool started = film != null && film.Started;
+            float at = film != null ? (float)film.FilmTime : 0f;
+            int cues = film != null ? film.SubtitleCount : 0;
+            string sub = film != null ? film.SubtitleShown : "";
+            bool quiet = music == null || music.Playing == "";
+            if (film != null) film.Skip();
+            while (OpeningFilm.Active && Time.realtimeSinceStartup - t0 < 30f) yield return null;
+            RunLog("FILM", $"{{\"started\":{(started ? "true" : "false")},\"time\":{F(at)},\"cues\":{cues},\"subtitle\":\"{Esc(sub.Replace("\n", " / "))}\"," +
+                           $"\"musicQuiet\":{(quiet ? "true" : "false")},\"outcome\":\"{OpeningFilm.LastOutcome}\"}}");
+            yield return new WaitForSecondsRealtime(0.5f);
         }
 
         // Frame times over a few seconds: the average, the 95th percentile, the worst, and the garbage collector's runs.

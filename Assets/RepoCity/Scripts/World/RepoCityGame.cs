@@ -69,6 +69,11 @@ namespace RepoCity
         /// <summary>Repo Man is in the middle of something (a door, a shift, a fix, the elevator panel).</summary>
         public bool Busy => busy;
         public bool Inside => interior != null;
+        /// <summary>The music (the hub's, free roam's or a run's loop).</summary>
+        public GameMusic Music => music;
+        GameMusic music;
+        /// <summary>The repo whose tower he's inside (its index in the city's repos), or -1 outdoors.</summary>
+        public int InsideRepo => interior != null ? insideRepo : -1;
         /// <summary>Where Repo Man is in the city: his own position outdoors, or the door he went in by.</summary>
         public Vector3 OutdoorPosition => interior != null ? lastDoorInfo.position : player.transform.position;
         /// <summary>Where a new game starts and every run ends: the middle of the plaza.</summary>
@@ -176,6 +181,7 @@ namespace RepoCity
             StartCoroutine(realCity.LoadIndex());
             runs = gameObject.AddComponent<Run.RunDirector>();
             runs.Init(this, hud);
+            music = GameMusic.Create(this);
 
             menu = MainMenu.Create(BakedLine());
             menu.onNewGame = () => StartGame();
@@ -219,10 +225,13 @@ namespace RepoCity
             busy = true;
             menu.Hide();
             yield return FadeTo(1f, 0.4f);
+            yield return OpeningFilm.Play(); // the opening film (any key skips it), then the city
             BeginPlay();
             yield return FadeTo(0f, 0.5f);
             busy = false;
-            hud.Toast("Contribution Man is out finding bugs.\nRed beacons mark them. Go in, find the bug, press E.", 5f);
+            // A new player gets the tutorial's hints instead (RunDirector.Tutorial.cs): to Dispatch first.
+            if (runs.Store.Data.missionsDone.Count > 0)
+                hud.Toast("Contribution Man is out finding bugs.\nRed beacons mark them. Go in, find the bug, press E.", 5f);
         }
 
         void BeginPlay()

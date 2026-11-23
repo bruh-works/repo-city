@@ -33,9 +33,17 @@ namespace RepoCity.EditorTools
         // camtest: only the board camera's checks, quick to run while working on the camera (results in camtest.txt).
         const string CameraFlag = "RepoCity.SmokeTest.CameraOnly";
         static bool CameraOnly => SessionState.GetBool(CameraFlag, false);
+        // camslow: Toronto's two rides only, every riding frame held to at least this many ms (a slow machine).
+        const string SlowKey = "RepoCity.SmokeTest.CameraSlowMs";
+        static int CameraSlowMs => SessionState.GetInt(SlowKey, 0);
+
+        // parttest: one part on a fresh save, quick to rerun ("m8": mission 8 and the ending; "four": music, film, title,
+        // old saves; "arcade": STREAKFALL). Results in parttest.txt.
+        const string PartKey = "RepoCity.SmokeTest.Part";
+        static string Part => SessionState.GetString(PartKey, "");
 
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Library", "RepoCityCommands",
-                                                 CameraOnly ? "camtest.txt" : "smoketest.txt");
+                                                 Part.Length > 0 ? "parttest.txt" : CameraOnly ? "camtest.txt" : "smoketest.txt");
 
         static RepoCitySmokeTest()
         {
@@ -47,14 +55,29 @@ namespace RepoCity.EditorTools
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             SessionState.SetBool(CameraFlag, false);
+            SessionState.SetInt(SlowKey, 0);
+            SessionState.SetString(PartKey, "");
             Start();
         }
 
-        /// <summary>Only the board camera's rides (camtest): Repo City's ring road, then Toronto and New York City.</summary>
-        public static void RunCamera()
+        /// <summary>One part of the smoke test on a fresh save (parttest m8 / four / arcade).</summary>
+        public static void RunPart(string part)
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            SessionState.SetBool(CameraFlag, false);
+            SessionState.SetInt(SlowKey, 0);
+            SessionState.SetString(PartKey, part);
+            Start();
+        }
+
+        /// <summary>Only the board camera's rides (camtest): Repo City's ring road, then Toronto and New York City. With
+        /// slowMs (camslow), only Toronto's, each riding frame held to at least that long, as on a slow machine.</summary>
+        public static void RunCamera(int slowMs = 0)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             SessionState.SetBool(CameraFlag, true);
+            SessionState.SetInt(SlowKey, slowMs);
+            SessionState.SetString(PartKey, "");
             Start();
         }
 
@@ -79,7 +102,7 @@ namespace RepoCity.EditorTools
             if (steps == null)
             {
                 inner.Clear();
-                steps = CameraOnly ? CameraSteps() : Steps();
+                steps = Part.Length > 0 ? PartSteps(Part) : CameraOnly ? CameraSteps() : Steps();
                 wakeAt = 0;
                 passed = failed = 0;
                 errors.Clear();
@@ -134,7 +157,10 @@ namespace RepoCity.EditorTools
             File.WriteAllText(ResultPath, report.ToString());
             steps = null;
             inner.Clear();
+            CameraRide.PadFrameMs = 0;
             SessionState.SetBool(CameraFlag, false);
+            SessionState.SetInt(SlowKey, 0);
+            SessionState.SetString(PartKey, "");
             SessionState.SetBool(Flag, false);
             if (EditorApplication.isPlaying) EditorApplication.ExitPlaymode();
         }
@@ -1056,17 +1082,126 @@ namespace RepoCity.EditorTools
             }
             Check(session.End == RunEnd.Extracted && runs.ScreenText.Contains("MISSION 7 COMPLETE: The quiet") &&
                   runs.ScreenText.Contains("feat(sydney): carry home the Weaver's Core Shard") && ArchiveBook.Has(store.Data, "shard.weaver") &&
-                  MissionBook.Unlocked(store.Data, "weight") && MissionBook.Next(store.Data) == null,
-                  "carried home: mission 7 is done, the Weaver's memory is in the Archive, and weight counts from now on");
+                  MissionBook.Unlocked(store.Data, "weight") && MissionBook.Next(store.Data)?.id == "m8",
+                  "carried home: mission 7 is done, the Weaver's memory is in the Archive, weight counts from now on, and mission 8 is next");
             GameViewShot("m7-commit.png");
             runs.Squad.enabled = true;
             if (session.InRun) { session.SetRemaining(1f); yield return WaitScreen(runs); }
             runs.DismissScreen();
             for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
+            yield return MissionEight(game, player, interiorField);
+        }
+
+        // Mission 8, Page 14 (story/Mission script batch 2.md): page 14 inside the Washington Monument tower, the storms'
+        // red walls in Critical overwrite (down again for the Final window), the last-chance push, then the commit screen's
+        // choice, the ending with its packets, the credits, and what the choice changes (the save, the Ledger, the Archive).
+        static IEnumerator MissionEight(RepoCityGame game, PlayerController player, FieldInfo interiorField)
+        {
+            var runs = game.Runs;
+            var session = runs.Session;
+            var store = runs.Store;
+
+            // The (twist) lines are in lines.json, off until the user says.
+            bool off = !StoryLines.Twist && !StoryLines.Has("m8.twist.1") && !StoryLines.Has("end.twist.a");
+            StoryLines.Twist = true;
+            bool on = StoryLines.Has("m8.twist.1") && StoryLines.Has("m8.twist.3") && StoryLines.Has("end.twist.b");
+            StoryLines.Twist = false;
+            Check(off && on && !StoryLines.Has("m8.twist.2"), "the twist lines stay off; \"twist\": true in lines.json switches all five on");
+
+            yield return OpenDispatch(game, player);
+            bool offered8 = runs.ScreenText.Contains("MISSION 8: PAGE 14");
+            Check(offered8 && runs.ScreenText.Contains(StoryLines.Get("m8.new")) && runs.ScreenText.Contains(StoryLines.Get("m8.brief.1")),
+                  "the Story tab offers mission 8 in Washington, D.C., with its briefing");
+            if (!offered8) { runs.DispatchClose(); yield return 0.5f; yield break; }
+            runs.DispatchStory();
+            yield return WaitActive(session, player);
+            yield return 1.0f;
+            bool tower = runs.TowerPageDoor(out var pageAt, out int pageRepo);
+            string towerRepo = pageRepo >= 0 ? game.city.City.repos[pageRepo].id : "none";
+            Check(session.Mission?.id == "m8" && tower && !session.ExtractionOpen && runs.Field.Rolling && session.Mission.signal &&
+                  game.RunHudText.Contains(StoryLines.Get("m8.obj.1")),
+                  $"mission 8 deploys: page 14 waits inside the Washington Monument's tower ({towerRepo}), no uplink until it's found, the storms roll");
+
+            // Critical overwrite: the storms close streets on his way with solid red walls (routed on the Overwriters'
+            // street graph, so they're sent off only after, keeping the graph).
+            session.SetRemaining(session.Length / 3f - 1f);
+            yield return 1.6f;
+            foreach (var a in new List<Overwriter>(runs.Squad.Agents)) runs.Squad.Remove(a);
+            runs.Squad.enabled = false;
+            var walls = runs.Field.Walls;
+            bool solid = false;
+            if (walls.Count > 0)
+            {
+                var w = walls[0];
+                var along = w.root.transform.forward;
+                solid = Physics.Raycast(w.at + Vector3.up * 1.5f - along * 4f, along, out var hit, 8f, ~0, QueryTriggerInteraction.Ignore) && hit.collider.gameObject == w.root;
+                player.Teleport(w.at - along * 14f + Vector3.up * 0.1f, Quaternion.LookRotation(along));
+                yield return 0.8f;
+                GameViewShot("m8-walls.png");
+            }
+            Check(walls.Count >= 2 && solid && runs.Said.Contains("storm.walls") && session.Stage == 2,
+                  $"Critical overwrite: {walls.Count} red walls close streets on his way, and they're solid: \"{StoryLines.Get("storm.walls")}\" ({runs.Field.WallReport})");
+
+            // In through the tower's door: the page, the alarm, and Contribution Man reading it out.
+            if (tower)
+            {
+                yield return EnterTower(game, player, interiorField, pageRepo);
+                yield return 0.5f;
+                Check(session.PagesFound == 1 && session.ExtractionOpen && runs.Said.Contains("m8.found") && runs.ScreenText.Length == 0,
+                      $"inside {towerRepo}: page 14 is found by going in (\"{StoryLines.Get("m8.found")}\"), and the uplinks open");
+                yield return 3.6f;
+                Check(runs.Said.Contains("m8.alarm"), $"then the alarm: \"{StoryLines.Get("m8.alarm")}\"");
+                yield return LeaveTower(game, player, interiorField);
+            }
+
+            // The Final window: the walls come down and the last-chance uplink opens for the loudest push.
+            session.SetRemaining(session.Length / 9f - 1f);
+            yield return 0.6f;
+            RunDirector.Exit last = null;
+            foreach (var e in runs.Exits) if (e.kind == ExitKind.LastChance && e.open) last = e;
+            Check(runs.Field.Walls.Count == 0 && last != null && session.Stage == 3,
+                  "the Final window: the walls are down and the last-chance uplink is open");
+            if (last != null)
+            {
+                // The push's own dome lands on the ring (a player steps to the far side of it); the test stands still.
+                runs.Field.enabled = false;
+                runs.TestEndingChoice = 0;
+                yield return ExtractAt(game, player, last);
+                runs.Field.enabled = true;
+            }
+            for (int i = 0; i < 80 && !runs.ScreenText.Contains("MISSION 8 COMPLETE"); i++) yield return 0.25f;
+            bool complete = runs.ScreenText.Contains("MISSION 8 COMPLETE: Page 14"), debrief = runs.ScreenText.Contains(StoryLines.Get("m8.debrief.3"));
+            bool choose = runs.ScreenText.Contains("Choose what goes into Main"), page14 = ArchiveBook.Has(store.Data, "doc.35014.p14"), push = runs.Said.Contains("m8.push");
+            Check(session.End == RunEnd.Extracted && complete && debrief && choose && page14, // the push line needs Overwriters, sent off for this test
+                  $"extracted: mission 8 is done, its debrief, page 14 is in the Archive, and the commit screen comes next " +
+                  $"(end {session.End}, complete {complete}, debrief {debrief}, choose {choose}, page 14 {page14}, push line {push})");
+            GameViewShot("m8-commit.png");
+
+            // The commit screen: publish page 14 (the test's pick). Then the ending, its packets, and the credits.
+            runs.DismissScreen();
+            for (int i = 0; i < 20 && store.Data.ending == ""; i++) yield return 0.25f;
+            yield return 0.4f;
+            var last8 = store.Data.history.Count > 0 ? store.Data.history[store.Data.history.Count - 1] : null;
+            Check(store.Data.ending == "published" && runs.ScreenText.Contains(StoryLines.Get("end.a.1")) && runs.ScreenText.Contains(StoryLines.Get("end.a.relay")) &&
+                  last8 != null && last8.message == StoryLines.Get("m8.commit.a"),
+                  $"published: saved as ending: published, the Ledger's commit reads \"{last8?.message}\", and the ending plays with its packets");
+            GameViewShot("m8-ending.png");
+            runs.DismissScreen();
+            yield return 0.5f;
+            Check(runs.ScreenText.Contains("REPO CITY") && runs.ScreenText.Contains("johnnesky/beepbox") && runs.ScreenText.Contains("Higgsfield"),
+                  "then the credits, with the music and the opening film's AI disclosure");
+            runs.DismissScreen();
+            for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
+            Check(runs.Said.Contains("end.after") && ArchiveBook.Tag(store.Data, "rumor.loose.4") == "rumor.loose.4.debunked",
+                  $"\"{StoryLines.Get("end.after")}\"; the Rollover packet's tag now reads \"{StoryLines.Get("rumor.loose.4.debunked")}\"");
+            store.Data.ending = "kept";
+            Check(ArchiveBook.Tag(store.Data, "rumor.loose.4") == "rumor.loose.4.kept", $"kept instead, it would read \"{StoryLines.Get("rumor.loose.4.kept")}\"");
+            store.Data.ending = "published";
+            runs.Squad.enabled = true;
             yield return OpenDispatch(game, player);
             runs.DispatchShow(DispatchTab.Story);
             yield return 0.3f;
-            Check(runs.ScreenText.Contains("Every story mission so far is done"), "with mission 7 done, the Story tab says more come with the next update");
+            Check(runs.ScreenText.Contains("The story's done") && MissionBook.Next(store.Data) == null, "after the ending, the Story tab says the story's done and Dispatch is open");
             runs.DispatchClose();
             for (int i = 0; i < 12 && (runs.DispatchOpen || player.Frozen); i++) yield return 0.25f;
         }
@@ -1095,6 +1230,58 @@ namespace RepoCity.EditorTools
                   $"{city.name}: the story's {places.Count} places are all labeled here{(missing.Count > 0 ? $" (missing: {string.Join(", ", missing)})" : "")}; " +
                   $"free roam puts up its mast ({runs.MastCount}), its reading ({runs.ReadingCount}){(ghost != null ? ghostWaits ? $", and {ghost.name} waits for mission 7" : $" and {ghost.name} ({runs.GhostHere})" : "")}. " +
                   $"Labeled here: {(lm != null ? string.Join(" · ", lm.Landmarks.ConvertAll(l => l.name)) : "none")}");
+        }
+
+        // Tonight's last pieces: the music (which loop where), the opening film (it loads from StreamingAssets in URL
+        // mode, plays with its subtitles, keeps the music quiet, and skips), the web page's title, and a save from before
+        // all this still loading.
+        static IEnumerator BlockFour(RepoCityGame game, PlayerController player)
+        {
+            var music = game.Music;
+            yield return 2.5f; // the crossfade
+            Check(music != null && music.Playing == "hub" && music.Sounding, $"on the plaza the hub's music plays ({music?.Playing})");
+
+            // The opening film (silent: the editor runs in the background here).
+            OpeningFilm.Silent = true;
+            game.StartCoroutine(OpeningFilm.Play());
+            float t0 = Time.realtimeSinceStartup;
+            while ((OpeningFilm.Current == null || !OpeningFilm.Current.Started) && Time.realtimeSinceStartup - t0 < 12f) yield return 0.1f;
+            yield return 2.5f;
+            var film = OpeningFilm.Current;
+            bool started = film != null && film.Started;
+            double at = film != null ? film.FilmTime : 0;
+            int cues = film != null ? film.SubtitleCount : 0;
+            string sub = film != null ? film.SubtitleShown : "";
+            bool quiet = music != null && music.Playing == "";
+            string state = film != null ? film.PlayerState : "no film";
+            GameViewShot("film.png");
+            film?.Skip();
+            for (int i = 0; i < 20 && OpeningFilm.Active; i++) yield return 0.25f;
+            OpeningFilm.Silent = false;
+            // An editor in the background holds the video at its first frame; the browser plays it (?runtest's FILM step).
+            Check(started && cues == 8 && quiet && !OpeningFilm.Active && OpeningFilm.LastOutcome == "skipped",
+                  $"the opening film loads from StreamingAssets in URL mode with its {cues} subtitles, the music waits, and a key skips it " +
+                  $"({state}, {at:0.0} s in{(sub.Length > 0 ? ", showing \"" + sub.Replace('\n', ' ') + "\"" : "")})");
+            yield return 2.5f;
+            Check(music != null && music.Playing == "hub", "after the film the hub's music comes back");
+
+            // The web page's title.
+            Check(PlayerSettings.productName == "Repo City", $"the game (and its web page) is called \"{PlayerSettings.productName}\"");
+
+            // A save from before tonight (block 2: no Archive, leads, Noise or ending) still loads, with everything new empty.
+            const string oldScope = "repo-city-smoketest-oldsave";
+            string oldJson = "{\"banked\":[3,1,0,0,0],\"score\":450,\"extractions\":2,\"settledRunIds\":[1,2],\"activeRunId\":0,\"nextRunId\":3," +
+                             "\"history\":[{\"runId\":1,\"city\":\"Toronto\",\"end\":\"Extracted\",\"message\":\"fix(toronto): stabilized 1 repository\"}]," +
+                             "\"seen\":[\"patch.tutorial\"],\"missionsDone\":[\"m1\",\"m2\"],\"unlocked\":[\"m2\",\"m3\",\"contracts\",\"travel\"]}";
+            var raw = new WallstopStudios.UnityHelpers.Core.Helper.BrowserStorage(oldScope);
+            raw.TrySetString("save.v1", oldJson);
+            var old = new ProgressionStore(oldScope);
+            old.Load();
+            var d = old.Data;
+            Check(d.score == 450 && d.extractions == 2 && d.missionsDone.Count == 2 && d.history.Count == 1 && d.ending == "" && d.archive != null &&
+                  d.silenced != null && d.leads != null && d.sidesDone != null && MissionBook.Next(d)?.id == "m3",
+                  "a save from before tonight loads: its score, missions and history kept, the new parts empty, mission 3 next");
+            old.Wipe();
         }
 
         static IEnumerator OpenDispatch(RepoCityGame game, PlayerController player)
@@ -1171,6 +1358,40 @@ namespace RepoCity.EditorTools
             yield return WaitScreen(runs);
         }
 
+        // One part on a fresh save: mission 8 (with missions 1-7 marked done), the new pieces, or the arcade.
+        static IEnumerator PartSteps(string part)
+        {
+            Application.runInBackground = true;
+            RepoCityGame game = null;
+            PlayerController player = null;
+            for (int i = 0; i < 120 && player == null; i++)
+            {
+                game = Object.FindAnyObjectByType<RepoCityGame>();
+                player = Object.FindAnyObjectByType<PlayerController>();
+                if (player == null) yield return 0.25f;
+            }
+            Check(game != null && player != null, $"the game starts and Repo Man spawns (part: {part})");
+            if (game == null || player == null) yield break;
+            game.Runs.UseSaveScope(SmokeSave, fresh: true);
+            yield return 1.0f;
+            game.StartGame(true);
+            yield return 1.5f;
+            var interiorField = typeof(RepoCityGame).GetField("interior", BindingFlags.NonPublic | BindingFlags.Instance);
+            var real = game.Real;
+            for (int i = 0; i < 40 && real.Index == null; i++) yield return 0.25f;
+            if (part == "m8")
+            {
+                var d = game.Runs.Store.Data;
+                foreach (var m in MissionBook.All) if (m.id != "m8") MissionBook.Complete(d, m);
+                d.extractions = 7;
+                game.Runs.Store.Save();
+                game.Runs.RefreshTerminals();
+                yield return MissionEight(game, player, interiorField);
+            }
+            else if (part == "four") yield return BlockFour(game, player);
+            else Check(false, $"a part called \"{part}\"");
+        }
+
         static IEnumerator CameraSteps()
         {
             Application.runInBackground = true;
@@ -1197,12 +1418,15 @@ namespace RepoCity.EditorTools
         // near plane touching nothing) and never jump more than a meter in or out.
         static IEnumerator CameraChecks(RepoCityGame game, PlayerController player)
         {
+            int slow = CameraOnly ? CameraSlowMs : 0;
+            CameraRide.PadFrameMs = slow;
+            if (slow > 0) report.AppendLine($"camslow: each riding frame held 0 to {slow} ms longer, a different amount each frame");
             var hub = CameraRide.HubRoute(game.city.Layout);
-            yield return RideAndCheck(game, player, "Repo City's ring road at boost", hub, true);
+            if (slow == 0) yield return RideAndCheck(game, player, "Repo City's ring road at boost", hub, true);
 
             var real = game.Real;
             for (int i = 0; i < 40 && real.Index == null; i++) yield return 0.25f;
-            foreach (var slug in new[] { "toronto", "new-york-city" })
+            foreach (var slug in slow > 0 ? new[] { "toronto" } : new[] { "toronto", "new-york-city" })
             {
                 var entry = real.Index?.cities == null ? null : Array.Find(real.Index.cities, c => c.slug == slug);
                 int repo = -1;
@@ -1290,8 +1514,15 @@ namespace RepoCity.EditorTools
             mainMenu.ShowTitle();
             yield return 0.3f;
             game.StartGame();
-            for (int i = 0; i < 20 && (!game.Started || player.Frozen); i++) yield return 0.25f;
-            Check(game.Started && !player.Frozen && mainMenu != null && !mainMenu.IsOpen, "New Game closes the menu and Repo Man can move");
+            // New Game plays the opening film first; any key skips it (the test skips it once it's playing).
+            for (int i = 0; i < 40 && OpeningFilm.Current == null; i++) yield return 0.1f;
+            bool filmOnNewGame = OpeningFilm.Current != null;
+            for (int i = 0; i < 60 && OpeningFilm.Active && (OpeningFilm.Current == null || !OpeningFilm.Current.Started); i++) yield return 0.25f;
+            yield return 0.7f;
+            OpeningFilm.Current?.Skip();
+            for (int i = 0; i < 40 && (!game.Started || player.Frozen); i++) yield return 0.25f;
+            Check(filmOnNewGame && game.Started && !player.Frozen && mainMenu != null && !mainMenu.IsOpen,
+                  $"New Game plays the opening film ({OpeningFilm.LastOutcome}), then closes the menu and Repo Man can move");
             yield return 1.0f;
 
             var city = game.city;
@@ -1906,7 +2137,8 @@ namespace RepoCity.EditorTools
             var runs = game.Runs;
             var session = runs.Session;
             var store = runs.Store;
-            Check(!session.InRun && !session.ClockRunning && runs.Prompt == null && game.RunHudText.Length == 0, "in Repo City there's no run and no clock");
+            Check(!session.InRun && !session.ClockRunning && runs.Prompt == null && (game.RunHudText.Length == 0 || game.RunHudText.StartsWith("<color")),
+                  $"in Repo City there's no run and no clock (the panel shows the tutorial's hint at most: \"{game.RunHudText}\")");
 
             // Uncommitted Memory on its own: integer units, capped at 10.
             var mem = new MemoryInventory();
@@ -1940,6 +2172,9 @@ namespace RepoCity.EditorTools
 
                 // The Dispatch terminal on the plaza, with three tabs. A new save has only the Story tab: mission 1, the drill.
                 int lastRun = session.RunId; // the city visits above were free roam: no runs
+                yield return 0.3f;
+                Check(runs.TutorialStep == "tut.dispatch" && game.RunHudText.Contains(StoryLines.Get("tut.dispatch")),
+                      $"a new save's first hint points to Dispatch: \"{StoryLines.Get("tut.dispatch")}\"");
                 player.Teleport(runs.DispatchSpot + Vector3.up * 0.1f, Quaternion.identity);
                 yield return 0.5f;
                 Check(Prompt(player).StartsWith("E  Dispatch"), $"at the Dispatch terminal on the plaza the prompt reads \"{Prompt(player)}\"");
@@ -1951,7 +2186,9 @@ namespace RepoCity.EditorTools
                       runs.ScreenText.Contains("CONTRACTS (locked)") && runs.ScreenText.Contains("TRAVEL (locked)"),
                       "E opens Dispatch on its Story tab: mission 1, First patch, in Toronto, with Contribution Man's briefing; Contracts and Travel are locked");
                 GameViewShot("run-dispatch.png");
-                yield return 0.6f;
+                yield return 0.3f;
+                Check(runs.TutorialStep == "tut.deploy", $"with Dispatch open, the hint says how to deploy: \"{StoryLines.Get("tut.deploy")}\"");
+                yield return 0.3f;
                 runs.DispatchShow(DispatchTab.Contracts);
                 yield return 0.3f;
                 Check(runs.Tab == DispatchTab.Contracts && runs.ScreenText.Contains("Contracts open after mission 1"), "the locked Contracts tab says what opens it");
@@ -1968,6 +2205,8 @@ namespace RepoCity.EditorTools
                       $"a red beacon and the waypoint), no Overwriters, memory empty, written ahead to the save; the run panel reads \"{game.RunHudText.Replace('\n', ' ')}\"");
                 GameViewShot("run-contract.png");
                 yield return 0.6f;
+                Check(runs.TutorialStep == "tut.beacon" && game.RunHudText.Contains("TIP") && game.Music.Playing == "run",
+                      $"in mission 1 the hint says to follow the red beacon, and the run's music plays ({game.Music.Playing})");
                 // Mission 1's first dome gets Contribution Man's warning (once ever).
                 var domeAt = player.transform.position + player.transform.forward * 40f;
                 runs.Field.Spawn(domeAt, 5f);
@@ -2005,6 +2244,8 @@ namespace RepoCity.EditorTools
                     Interior runInside = null;
                     for (int i = 0; i < 60 && (runInside == null || player.Frozen); i++) { yield return 0.25f; runInside = interiorField.GetValue(game) as Interior; }
                     var runBug = runInside?.spots.Find(sp => sp.bug != null && !sp.bug.Fixed);
+                    yield return 0.3f;
+                    Check(runs.TutorialStep == "tut.fix", $"inside the contract's tower the hint says how to fix: \"{StoryLines.Get("tut.fix")}\"");
                     if (runBug == null) Check(false, $"inside {bugRepo}, a bug to fix");
                     else
                     {
@@ -2129,7 +2370,8 @@ namespace RepoCity.EditorTools
                 yield return 0.6f;
                 runs.DismissScreen();
                 for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
-                Check(!session.ClockRunning && game.RunHudText.Length == 0 && !runs.MarkerShown && !player.Frozen, "in Repo City again, the run's clock and panel are gone");
+                Check(!session.ClockRunning && (game.RunHudText.Length == 0 || game.RunHudText.StartsWith("<color")) && !runs.MarkerShown && !player.Frozen,
+                      "in Repo City again, the run's clock and panel are gone (a tutorial hint at most)");
 
                 // Corruption: none in the stable window; later, red domes come up on open street ahead of Repo Man (never
                 // on a contract's door or where he came out), and standing in one takes Integrity until he's decompiled.
@@ -2233,8 +2475,11 @@ namespace RepoCity.EditorTools
                 // Block 3: the Archive, the loadout, weight, transmitters and Noise, the link console, rolling domes.
                 yield return BlockThree(game, player, interiorField);
 
-                // Missions 5 to 7.
+                // Missions 5 to 8, and the ending.
                 yield return MissionsFiveToSeven(game, player, interiorField);
+
+                // The music, the opening film, the page's title, and an old save still loading.
+                yield return BlockFour(game, player);
 
                 // The board camera: riding Repo City's ring road and two dense real cities' streets.
                 yield return CameraChecks(game, player);

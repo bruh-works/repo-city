@@ -323,6 +323,14 @@ namespace RepoCity.Run
 
         Vector3 World(INode n) => origin + new Vector3(n.Position.X, 0f, n.Position.Y);
 
+        /// <summary>The street point nearest a spot (world) within <paramref name="reach"/> meters; false if there's none.</summary>
+        public bool NearestStreet(Vector3 world, float reach, out Vector3 at)
+        {
+            var n = Nearest(world, reach);
+            at = n != null ? World(n) : world;
+            return n != null;
+        }
+
         /// <summary>The street node nearest a spot (world), within <paramref name="reach"/> meters, or null.</summary>
         public Node Nearest(Vector3 world, float reach)
         {

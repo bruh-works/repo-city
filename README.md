@@ -160,6 +160,12 @@ and run `node Tools/notices/make-notices.mjs`.
 - Warning sounds: our own synth settings in `Tools/sounds/sounds.json`, rendered to WAV by
   [chr15m/jsfxr](https://github.com/chr15m/jsfxr) (Unlicense; `node Tools/sounds/make-sounds.mjs`), in `Tools/sounds/jsfxr`.
   Only the WAVs ship.
+- Music: our own songs in `Tools/music/songs.mjs`, rendered to seamless WAV loops by the synth of
+  [johnnesky/beepbox](https://github.com/johnnesky/beepbox) (MIT; its `synth/` source at commit 355e510, in
+  `Tools/music/beepbox`; `node --experimental-transform-types Tools/music/make-music.mjs`). Only the WAVs ship.
+- Opening film (New Game): made for the game in the planning session. **AI disclosure:** its footage, stills, voice
+  and effects are AI-generated on Higgsfield; the Hum and the two motion-graphics shots are our own. It plays from
+  `Assets/StreamingAssets/Video` with its subtitles (`.srt`).
 - Chinese, Japanese and Korean text: Noto Sans SC from [notofonts/noto-cjk](https://github.com/notofonts/noto-cjk)
   (SIL Open Font License 1.1), cut down by `Tools/bake/cjkfont.mjs` to the characters the game shows and renamed
   Repo City Han, in `Assets/RepoCity/Resources/Fonts` with its license

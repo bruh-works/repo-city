@@ -1,5 +1,6 @@
 {
- "source": "story/Mission script.md (batch 1), written in the planning session; batch 2 (missions 5-8, side content, the rest of the report) added Nov 22, 2026 from story/Mission script batch 2.md, its (twist) lines left out until the user decides",
+ "source": "story/Mission script.md (batch 1), written in the planning session; batch 2 (missions 5-8, side content, the rest of the report) added Nov 22, 2026 from story/Mission script batch 2.md. Its (twist) lines are here but stay off until \"twist\" is true: the user's call. The tut.* lines are the tutorial's, written in the build session",
+ "twist": false,
  "lines": [
   {
    "id": "free.enter",
@@ -676,6 +677,62 @@
   {
    "id": "end.after",
    "text": "The Echoes still need patching, Rollover or not. Dispatch is open."
+  },
+  {
+   "id": "m8.twist.1",
+   "text": "I know that sentence. I've been finishing it in my head since the day I compiled."
+  },
+  {
+   "id": "m8.twist.2",
+   "text": "The analyst who opened the study and left before it was filed. The key judgments are theirs. They're mine."
+  },
+  {
+   "id": "m8.twist.3",
+   "text": "I carried this page in by hand. The Shift kept the habit and lost the reason. Built from notes, not code, and this was the last note."
+  },
+  {
+   "id": "end.twist.a",
+   "text": "Thank you for finishing my sentence."
+  },
+  {
+   "id": "end.twist.b",
+   "text": "You left my sentence where they cut it. I wrote it, and I still don't know which is kinder."
+  },
+  {
+   "id": "tut.dispatch",
+   "text": "Dispatch is the green console just ahead of you. Walk up to it and press E."
+  },
+  {
+   "id": "tut.deploy",
+   "text": "Mission 1 is on the Story tab. Press E to deploy to Toronto."
+  },
+  {
+   "id": "tut.beacon",
+   "text": "Follow the red beacon. The compass at the top points to it, and M opens the map."
+  },
+  {
+   "id": "tut.board",
+   "text": "H steps onto the hoverboard. Hold Shift to boost."
+  },
+  {
+   "id": "tut.enter",
+   "text": "Press E at the tower door to go inside. The crack is on one of its floors."
+  },
+  {
+   "id": "tut.fix",
+   "text": "Find the glowing crack and press E by it. The elevator (E) changes floors."
+  },
+  {
+   "id": "tut.leave",
+   "text": "Fixed. Press E at the door to leave, then follow the gold marker to the ring."
+  },
+  {
+   "id": "tut.ring",
+   "text": "Stand in the gold ring and hold E. Keep holding for 20 seconds."
+  },
+  {
+   "id": "tut.next",
+   "text": "Banked. Dispatch has more now: A and D switch between its tabs."
   },
   {
    "id": "rumor.loose.4.debunked",

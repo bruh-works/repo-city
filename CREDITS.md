@@ -70,6 +70,18 @@ No code copied; our code follows these designs and says so where it does.
 | --- | --- | --- |
 | The warning sounds: spotted, hit, pickup, Revert, Patch, the push, a dome, a new stage; the merge console's blip, clean merge and alarm; a report page; an uplink opening or closing; an upgrade bought; a transmitter going silent | Our own synth settings (`Tools/sounds/sounds.json`), rendered to WAV by [chr15m/jsfxr](https://github.com/chr15m/jsfxr) (the tool doesn't ship) | jsfxr: Unlicense |
 
+## Music
+
+| What | From | License |
+| --- | --- | --- |
+| The three loops: the hub, free roam and a mission's run | Our own songs (`Tools/music/songs.mjs`), rendered to WAV by the synth of [johnnesky/beepbox](https://github.com/johnnesky/beepbox) (its `synth/` source at commit 355e510, in `Tools/music/beepbox`; the tool doesn't ship, only the WAVs) | BeepBox: MIT |
+
+## Opening film
+
+| What | From | License |
+| --- | --- | --- |
+| The 45-second film on New Game, and its subtitles | Made for Repo City in the planning session (`cinematic/opening`). **AI disclosure:** all of its footage, stills, voice and effects are AI-generated on [Higgsfield](https://higgsfield.ai); the Hum and the two motion-graphics shots (the Rollover clock and the Loom's window) are our own, made with ffmpeg | Ours |
+
 ## Data
 
 | What | From | License |

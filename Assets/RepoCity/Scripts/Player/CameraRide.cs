@@ -20,6 +20,10 @@ namespace RepoCity
         public const float PopMeters = 1f;
         /// <summary>Stepping on or off at a standstill, the camera moving this far in one frame is a snap.</summary>
         public const float SnapMeters = 1.5f;
+        /// <summary>For the editor's camslow test: hold each riding frame up to this many ms longer, a different amount
+        /// each frame, as on a busy machine (0: as fast as it runs). Not for the web build (it can't sleep).</summary>
+        public static int PadFrameMs;
+        static readonly System.Random padRandom = new System.Random(35014);
 
         public class Result
         {
@@ -32,6 +36,8 @@ namespace RepoCity
             public int snaps, stallSnaps;
             public bool handedBack = true;
             public float meters, maxJump, minDistance = float.MaxValue, sumDistance, topSpeed;
+            /// <summary>The biggest move's moment and the wall guard's last frames before it (when it's over 0.7 m).</summary>
+            public string maxJumpTrace;
             public readonly List<float> times = new List<float>();
             /// <summary>What held the camera in (a wall check from his focus hits it, nearer than the camera's distance), by name.</summary>
             public readonly Dictionary<string, int> heldBy = new Dictionary<string, int>();
@@ -80,6 +86,7 @@ namespace RepoCity
                 $"({blocked} with something low, like a kiosk roof, briefly between); {Fps:0} fps, p95 {Percentile(0.95f) * 1000f:0} ms" +
                 (unstuck > 0 ? $"; got stuck {unstuck}x" : "") + (heldBy.Count > 0 ? $"; held in by: {HeldBy()}" : "") +
                 (popLog.Count > 0 ? $"; pops: {string.Join(", ", popLog)}" : "") +
+                (!string.IsNullOrEmpty(maxJumpTrace) ? $"; biggest move: {maxJumpTrace}" : "") +
                 (blockLog.Count > 0 ? $"; behind: {string.Join(", ", blockLog)}" : "") +
                 $"; stepping on and off it moves at most {onJump:0.00} and {offJump:0.00} m a frame ({snaps} snaps" +
                 (stallSnaps > 0 ? $", {stallSnaps} more on stalled frames, the longest {stepWorstMs:0} ms" : "") + "), " +
@@ -153,6 +160,7 @@ namespace RepoCity
                 player.TestMove = new Vector2(local.x, local.z) * Mathf.Max(0.3f, throttle);
 
                 yield return endOfFrame;
+                if (PadFrameMs > 0 && Application.platform != RuntimePlatform.WebGLPlayer) System.Threading.Thread.Sleep(padRandom.Next(PadFrameMs + 1));
 
                 var board = BoardCamera.Active;
                 var focus = board != null && board.Engaged ? board.Focus : rig.Focus;
@@ -196,7 +204,17 @@ namespace RepoCity
                 if (lastDistance >= 0f)
                 {
                     float jump = Mathf.Abs(distance - lastDistance);
-                    if (!crashing && !stalled) r.maxJump = Mathf.Max(r.maxJump, jump);
+                    if (!crashing && !stalled && jump > r.maxJump)
+                    {
+                        r.maxJump = jump;
+                        // The biggest move of the ride, with what the wall guard did around it, once it's worth a look.
+                        if (jump > 0.7f && board != null && board.Engaged)
+                        {
+                            var pp = player.transform.position - RealCity.Origin;
+                            r.maxJumpTrace = $"{Time.realtimeSinceStartup - t0:0.0} s at {speed:0} m/s, {lastDistance:0.0} to {distance:0.0} m, " +
+                                             $"{Time.unscaledDeltaTime * 1000f:0} ms frame, at {pp.x:0},{pp.z:0}: {board.GuardTrace()}";
+                        }
+                    }
                     if (jump > PopMeters && crashing) r.crashPops++;
                     else if (jump > PopMeters && stalled) r.hitchPops++;
                     else if (jump > PopMeters)
@@ -205,7 +223,8 @@ namespace RepoCity
                         if (r.popLog.Count < 6)
                         {
                             var pp = player.transform.position - RealCity.Origin;
-                            string why = board != null && board.Engaged ? $"board camera, speed {board.Speed01:0.00}"
+                            string why = board != null && board.Engaged
+                                ? $"board camera, speed {board.Speed01:0.00}" + (r.popLog.Count < 2 ? $"; guard: {board.GuardTrace()}" : "")
                                 : rig.Constraint + (rig.Constraint == "wall" && rig.WallHit != null ? $", hit {rig.WallHit.name} {rig.WallPoint.y - player.transform.position.y:0.0} m up" : "");
                             r.popLog.Add($"{Time.realtimeSinceStartup - t0:0.0} s at {speed:0} m/s, {lastDistance:0.0} to {distance:0.0} m " +
                                          $"({why}, turning {rig.YawRate:0}/s, {Time.unscaledDeltaTime * 1000f:0} ms frame, at {pp.x:0},{pp.z:0})");

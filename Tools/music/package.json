@@ -1,0 +1,6 @@
+{
+  "name": "repo-city-music",
+  "private": true,
+  "type": "module",
+  "description": "Renders Repo City's music (songs.mjs) to WAV with BeepBox's synth (beepbox/, johnnesky/beepbox @355e510, MIT). Run: node --experimental-transform-types --no-warnings make-music.mjs"
+}

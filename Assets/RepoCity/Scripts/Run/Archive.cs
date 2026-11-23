@@ -99,7 +99,9 @@ namespace RepoCity.Run
         /// <summary>A rumor packet's tag: its topic's verdict once all three are caught, else unverified.</summary>
         public static string Tag(SaveData d, string id)
         {
-            if (id == "rumor.loose.4" && d.ending == "published") return "archive.tag.debunked";
+            // The Rollover packet, after mission 8's choice (story/Mission script batch 2.md, "After either ending").
+            if (id == "rumor.loose.4" && d.ending == "published") return StoryLines.Has("rumor.loose.4.debunked") ? "rumor.loose.4.debunked" : "archive.tag.debunked";
+            if (id == "rumor.loose.4" && d.ending == "kept") return StoryLines.Has("rumor.loose.4.kept") ? "rumor.loose.4.kept" : "archive.tag.unverified";
             if (!IsPacket(id)) return "archive.tag.unverified";
             var r = WorldBook.Rumor(id.Substring(0, 2));
             if (r == null || WorldBook.Caught(d, r.topic) < 3) return "archive.tag.unverified";

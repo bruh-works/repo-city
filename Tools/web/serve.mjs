@@ -15,6 +15,7 @@ const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.wasm': 'application/wasm',
   '.data': 'application/octet-stream', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png',
   '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.unityweb': 'application/octet-stream',
+  '.mp4': 'video/mp4', '.srt': 'text/plain; charset=utf-8',
 };
 
 http.createServer((req, res) => {
@@ -30,6 +31,20 @@ http.createServer((req, res) => {
       ext = path.extname(file.slice(0, -ext.length));
     }
     headers['Content-Type'] = TYPES[ext] ?? 'application/octet-stream';
+    // A video asks for byte ranges (the opening film in StreamingAssets/Video).
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+    if (range && !headers['Content-Encoding'] && (range[1] !== '' || range[2] !== '')) {
+      const start = range[1] === '' ? Math.max(0, stat.size - Number(range[2])) : Number(range[1]);
+      const end = range[1] !== '' && range[2] !== '' ? Math.min(Number(range[2]), stat.size - 1) : stat.size - 1;
+      if (start > end) { res.writeHead(416, { 'Content-Range': `bytes */${stat.size}` }).end(); return; }
+      headers['Accept-Ranges'] = 'bytes';
+      headers['Content-Range'] = `bytes ${start}-${end}/${stat.size}`;
+      headers['Content-Length'] = end - start + 1;
+      res.writeHead(206, headers);
+      fs.createReadStream(file, { start, end }).pipe(res);
+      return;
+    }
+    headers['Accept-Ranges'] = 'bytes';
     res.writeHead(200, headers);
     fs.createReadStream(file).pipe(res);
   });

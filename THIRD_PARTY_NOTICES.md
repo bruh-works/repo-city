@@ -355,6 +355,45 @@ OTHER DEALINGS IN THE SOFTWARE.
 For more information, please refer to <http://unlicense.org/>
 ```
 
+## Music
+
+### johnnesky/beepbox (MIT)
+
+Renders the game's music (WAVs in `Assets/RepoCity/Resources/Music`) from our own songs in `Tools/music/songs.mjs`.
+The tool itself doesn't ship: its `synth/` folder (`synth.ts`, `SynthConfig.ts`, `filtering.ts`, `FFT.ts`,
+`Deque.ts`, `index.ts`) and `LICENSE.md` are copied unchanged into `Tools/music/beepbox`, from
+https://github.com/johnnesky/beepbox at commit 355e510099d230d066d95074c16d748d59fe054c.
+
+```text
+MIT License
+
+Copyright (c) 2012-2024 John Nesky and contributing authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Opening film
+
+The film on New Game (`Assets/StreamingAssets/Video/opening_shift_v1.mp4` and its `.srt`) was made for Repo City.
+AI disclosure: its footage, stills, voice and effects are AI-generated on Higgsfield; the Hum and the two
+motion-graphics shots are our own, made with ffmpeg.
+
 ## Patterns we followed
 
 No code was copied from these; Repo City's own code follows their designs and names them where it does.

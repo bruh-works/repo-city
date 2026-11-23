@@ -22,8 +22,8 @@ namespace RepoCity
     ///   (an impulse). A lens volume bows the picture a little only while he rides (URP Lens Distortion, a vignette).
     /// - Walls: after Cinemachine has placed the camera, the walking camera's wall guard (Dev Log #38, measured on the
     ///   same rides) keeps it clean: never behind a wall it couldn't see over, its near plane never in one, moving in
-    ///   at most half a meter a frame toward walls it sees coming (along his path, the way the camera turns, and a
-    ///   little either side), easing back out after a moment clear. Cinemachine's own Deoccluder and Decollider were
+    ///   at 30 m/s (at most 0.8 m a frame, so slow frames keep up) toward walls it sees coming (along his path, the way
+    ///   the camera turns, and a little either side), easing back out after a moment clear. Cinemachine's own Deoccluder and Decollider were
     ///   tried first and left the near plane in walls at speed. Repo Man (his own layer), the board, Overwriters,
     ///   beacons and domes (no colliders) and triggers never count.
     ///
@@ -73,7 +73,7 @@ namespace RepoCity
         [Header("Walls")]
         [Tooltip("The board cameras' near plane (closer in when the camera is squeezed in close).")]
         public float nearClip = 0.3f;
-        [Tooltip("How fast it moves in toward a wall it sees coming, in m/s (at most half a meter a frame).")]
+        [Tooltip("How fast it moves in toward a wall it sees coming, in m/s (at most 0.8 m a frame).")]
         public float pullInSpeed = 30f;
         [Tooltip("How far ahead in time it looks for walls, along his path and the way the camera is turning.")]
         public float wallLookAhead = 0.4f;
@@ -117,8 +117,11 @@ namespace RepoCity
         float walkFov;
         int wallMask;
         float held, clearFor, lastYaw, yawRate;
+        float lastPlaced = -1f; // where the guard left it last frame, from his shoulders (-1: not riding then)
         Vector3 lastFocus, focusVel;
-        const float ThinRadius = 0.1f, MaxStep = 0.5f, ThinNear = 0.12f;
+        // MaxStep: the most it eases back out in one frame. MaxPullIn: the most it moves in toward a wall in one frame,
+        // below the 1 m a frame the camera tests call a pop, with room for Cinemachine's own move that frame.
+        const float ThinRadius = 0.1f, MaxStep = 0.5f, MaxPullIn = 0.85f, ThinNear = 0.12f;
 
         /// <summary>Builds the board camera for this player, under the main camera's control when he rides.</summary>
         public static BoardCamera Create(PlayerController player, ThirdPersonCamera rig, NoiseSettings shakeProfile)
@@ -246,6 +249,7 @@ namespace RepoCity
         {
             held = 0f;
             clearFor = 0f;
+            lastPlaced = -1f;
             lastFocus = Focus;
             focusVel = Vector3.zero;
             lastYaw = cam.transform.eulerAngles.y;
@@ -391,29 +395,42 @@ namespace RepoCity
             }
             float need = want - hard;
             // Where its near plane touches nothing, now, a moment ahead, and a little either side: moved toward.
-            float goal = Mathf.Max(need, want - Mathf.Min(low, SideRoom(focus, back, rot, want)));
+            byte why = need > 0.01f ? (byte)1 : (byte)0;
+            float goal = need, g = want - Mathf.Min(low, SideRoom(focus, back, rot, want));
+            if (g > goal) { goal = g; why = 2; }
             for (int side = -1; side <= 1; side += 2)
             {
                 var turn = Quaternion.Euler(0f, side * turnMargin, 0f);
-                goal = Mathf.Max(goal, want - Mathf.Min(Room(focus, turn * back, want), SideRoom(focus, turn * back, turn * rot, want)));
+                g = want - Mathf.Min(Room(focus, turn * back, want), SideRoom(focus, turn * back, turn * rot, want));
+                if (g > goal) { goal = g; why = 3; }
             }
             for (int k = 1; k <= 3; k++)
             {
                 float t = wallLookAhead * k / 3f;
                 var turn = Quaternion.Euler(0f, Mathf.Clamp(yawRate * t, -75f, 75f), 0f);
                 var soon = focus + focusVel * t;
-                goal = Mathf.Max(goal, want - Mathf.Min(Room(soon, turn * back, want), SideRoom(soon, turn * back, turn * rot, want)));
+                g = want - Mathf.Min(Room(soon, turn * back, want), SideRoom(soon, turn * back, turn * rot, want));
+                if (g > goal) { goal = g; why = (byte)(3 + k); }
             }
             if (goal > held + 0.01f)
             {
-                held = Mathf.Min(goal, held + Mathf.Min(pullInSpeed * dt, MaxStep));
+                // At pullInSpeed, so a slow frame moves it further and it still gets there before the wall does (at half a
+                // meter a frame, a 25 fps machine fell behind at corners and the wall snapped it the rest of the way). The
+                // camera's whole move this frame stays under MaxPullIn, counting what Cinemachine moved it in already.
+                float step = Mathf.Min(pullInSpeed * dt, MaxPullIn);
+                if (lastPlaced > 0f) step = Mathf.Min(step, Mathf.Max(0f, MaxPullIn - (lastPlaced - (want - held))));
+                held = Mathf.Min(goal, held + step);
                 clearFor = 0f;
             }
             else
             {
                 clearFor += dt;
                 if (clearFor >= clearHold)
+                {
                     held = Mathf.Max(Mathf.Lerp(held, goal, 1f - Mathf.Exp(-easeOut * dt)), held - MaxStep);
+                    // Out again, the whole move stays under MaxPullIn too (after a stalled frame Cinemachine moves it out a lot).
+                    if (lastPlaced > 0f) held = Mathf.Max(held, want - (lastPlaced + MaxPullIn));
+                }
             }
             held = Mathf.Clamp(held, need, Mathf.Max(need, want - minClearance));
 
@@ -436,6 +453,37 @@ namespace RepoCity
             float w = lens.weight;
             cam.nearClipPlane = Mathf.Lerp(cam.nearClipPlane, near, w);
             if (placed < want - 0.001f) cam.transform.position = Vector3.Lerp(at, focus + back * placed, w);
+            lastPlaced = w >= 0.999f ? placed : -1f;
+
+            ref var f = ref trace[traceAt];
+            traceAt = (traceAt + 1) % trace.Length;
+            f.dt = Time.unscaledDeltaTime;
+            f.want = want; f.hard = hard; f.goal = goal; f.held = held; f.placed = placed; f.why = why;
+            f.yawRate = yawRate; f.speed = focusVel.magnitude;
+            f.yaw = rot.eulerAngles.y;
+        }
+
+        // For tests: the wall guard's last few frames, to tell what moved the camera when it jumps.
+        struct GuardFrame { public float dt, want, hard, goal, held, placed, yawRate, speed, yaw; public byte why; }
+        readonly GuardFrame[] trace = new GuardFrame[6];
+        int traceAt;
+        static readonly string[] Whys = { "clear", "wall between", "near plane", "turn margin", "ahead 1/3", "ahead 2/3", "ahead 3/3" };
+
+        /// <summary>For tests: the wall guard's last few frames, oldest first: Cinemachine's distance (want), the room a
+        /// wall leaves (hard), where it's headed (goal, and which check set it), how far in it's held, and where it sat.</summary>
+        public string GuardTrace()
+        {
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < trace.Length; i++)
+            {
+                var f = trace[(traceAt + i) % trace.Length];
+                if (f.dt <= 0f) continue;
+                if (sb.Length > 0) sb.Append(" | ");
+                sb.Append(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "{0:0}ms want {1:0.0} hard {2:0.0} goal {3:0.0} ({4}) held {5:0.0} at {6:0.0}, yaw {7:0} turning {8:0}/s, {9:0} m/s",
+                    f.dt * 1000f, f.want, f.hard, f.goal, Whys[f.why], f.held, f.placed, f.yaw, f.yawRate, f.speed));
+            }
+            return sb.ToString();
         }
 
         float NearAt(float d) => Mathf.Clamp(d * 0.12f, 0.08f, nearClip);

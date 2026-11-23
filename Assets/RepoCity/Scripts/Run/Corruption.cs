@@ -53,8 +53,14 @@ namespace RepoCity.Run
         public float NoiseScale { get; set; } = 1f;
         /// <summary>Domes roll along the streets toward Repo Man (a mission's rumor storms) instead of standing.</summary>
         public bool Rolling { get; set; }
-        /// <summary>No new domes from now on (a mission's storms stop when the mast making them is silenced).</summary>
-        public bool Calm { get; set; }
+        /// <summary>No new domes from now on (a mission's storms stop when the mast making them is silenced), and the
+        /// storms' walls come down.</summary>
+        public bool Calm
+        {
+            get => calm;
+            set { calm = value; if (value) ClearWalls(); }
+        }
+        bool calm;
         /// <summary>A rolling dome's pace: about a brisk walk, so a run outpaces it and a walk doesn't.</summary>
         public const float RollSpeed = 2.6f;
 
@@ -83,6 +89,7 @@ namespace RepoCity.Run
         public void Clear()
         {
             Calm = false;
+            ClearWalls();
             for (int i = hazards.Count - 1; i >= 0; i--) Remove(i);
             keepClear.Clear();
             Hurting = false;
@@ -101,6 +108,7 @@ namespace RepoCity.Run
         void Update()
         {
             Hurting = false;
+            RiseWalls();
             var s = director.Session;
             if (s == null || !s.ClockRunning || !game.InRealCity) return;
             int stage = s.Stage;
@@ -345,6 +353,121 @@ namespace RepoCity.Run
             float flash = h.phase == Phase.Warning ? (Mathf.Sin(h.age * 14f) > 0f ? 1f : 0.3f) : h.phase == Phase.Active ? 1f : 1f - strength;
             h.ring.transform.localScale = new Vector3(flash > 0.5f ? 1f : 0.97f, 1f, flash > 0.5f ? 1f : 0.97f);
             h.ring.SetActive(h.phase != Phase.Fading || strength > 0.3f);
+        }
+
+        // ---------- the storms' walls (a rolling mission's Critical overwrite) ----------
+
+        /// <summary>A red wall across a street. It's solid: Repo Man has to go round.</summary>
+        public class Wall
+        {
+            public Vector3 at;
+            public float width, age;
+            public GameObject root;
+        }
+
+        public const float WallHeight = 7f, WallRiseSeconds = 1f;
+        const int StreetsMask = 1 << 0; // Default: the buildings and the ground
+        readonly List<Wall> walls = new List<Wall>();
+        public IReadOnlyList<Wall> Walls => walls;
+
+        /// <summary>
+        /// The rumor storms close streets (the gameplay plan, section 3, item 8: in Critical overwrite 2-3 street edges
+        /// become impassable red walls): along Repo Man's street route to his objective, from 40 m ahead and at least 45 m
+        /// apart, never on him or on a spot kept clear (the uplinks, doors, the arrival). Returns how many rose.
+        /// </summary>
+        public int RaiseWalls(int count)
+        {
+            var graph = director.Squad.Graph;
+            var from = game.OutdoorPosition;
+            var to = director.ObjectivePosition(out bool has);
+            var route = new List<Vector3>();
+            bool routed = graph != null && has && graph.Route(from, to, route) && route.Count >= 2;
+            // An objective off the streets (page 14 in the middle of the Mall): toward the street nearest it.
+            if (!routed && graph != null && has && graph.NearestStreet(to, 500f, out var street))
+                routed = graph.Route(from, street, route) && route.Count >= 2;
+            int raised = 0;
+            float along = 0f, next = 40f;
+            wallTries = wallNear = wallKept = wallGround = 0;
+            for (int i = 1; routed && i < route.Count && raised < count; i++)
+            {
+                var a = route[i - 1];
+                var b = route[i];
+                float seg = Flat(b - a);
+                if (seg < 0.01f) continue;
+                while (next <= along + seg && raised < count)
+                {
+                    var dir = b - a;
+                    dir.y = 0f;
+                    if (TryWall(Vector3.Lerp(a, b, (next - along) / seg), dir.normalized, from)) { raised++; next += 45f; }
+                    else next += 12f;
+                }
+                along += seg;
+            }
+            WallReport = $"street graph {(graph != null ? "built" : "missing")}, objective {(has ? $"{Flat(to - from):0} m away" : "none")}, " +
+                         $"route {(routed ? $"{route.Count} points, {along:0} m" : "none")}, spots tried {wallTries} (not open ground {wallGround}, " +
+                         $"too near him {wallNear}, kept clear {wallKept}), {raised} raised";
+            return raised;
+        }
+
+        /// <summary>For tests: how the last RaiseWalls went.</summary>
+        public string WallReport { get; private set; } = "";
+        int wallTries, wallNear, wallKept, wallGround;
+
+        /// <summary>The walls come down (the Final window, a calmed storm, the run's end).</summary>
+        public void ClearWalls()
+        {
+            foreach (var w in walls) if (w.root != null) Destroy(w.root);
+            walls.Clear();
+        }
+
+        bool TryWall(Vector3 p, Vector3 dir, Vector3 player)
+        {
+            wallTries++;
+            if (!OpenGround(ref p)) { wallGround++; return false; }
+            if (Flat(p - player) < 25f) { wallNear++; return false; }
+            foreach (var (at, clear) in keepClear) if (Flat(p - at) < clear + 14f) { wallKept++; return false; }
+            foreach (var w in walls) if (Flat(p - w.at) < 30f) return false;
+            // Across the street, from the building on one side to the one on the other (at most 22 m each way).
+            var side = new Vector3(dir.z, 0f, -dir.x);
+            var chest = p + Vector3.up * 1.5f;
+            float left = Physics.Raycast(chest, -side, out var hl, 22f, StreetsMask, QueryTriggerInteraction.Ignore) ? hl.distance : 22f;
+            float right = Physics.Raycast(chest, side, out var hr, 22f, StreetsMask, QueryTriggerInteraction.Ignore) ? hr.distance : 22f;
+            float width = left + right + 1f; // a little into the buildings, so there's no gap at either end
+            var center = p + side * ((right - left) * 0.5f);
+            walls.Add(new Wall { at = center, width = width, root = BuildWall(center, dir, width) });
+            return true;
+        }
+
+        // A lattice of glowing red bars (see-through, like the rest of the city's code), on a solid box collider.
+        GameObject BuildWall(Vector3 center, Vector3 dir, float width)
+        {
+            var kit = new MeshKit();
+            var glow = Red.linear * 2.6f;
+            int columns = Mathf.Max(2, Mathf.RoundToInt(width / 1.5f));
+            for (int i = 0; i <= columns; i++)
+                kit.Box(new Vector3(-width * 0.5f + width * i / columns, WallHeight * 0.5f, 0f), new Vector3(0.12f, WallHeight, 0.12f), glow);
+            for (float y = 0.5f; y < WallHeight; y += 1f)
+                kit.Box(new Vector3(0f, y, 0f), new Vector3(width, 0.08f, 0.08f), glow * 0.8f);
+            kit.Box(new Vector3(0f, WallHeight, 0f), new Vector3(width, 0.2f, 0.2f), glow * 1.4f);
+            var go = kit.Spawn("Storm wall", null, game.glowMaterial);
+            go.transform.SetPositionAndRotation(center, Quaternion.LookRotation(dir));
+            var box = go.AddComponent<BoxCollider>();
+            box.center = new Vector3(0f, WallHeight * 0.5f, 0f);
+            box.size = new Vector3(width, WallHeight, 0.6f);
+            go.transform.localScale = new Vector3(1f, 0.01f, 1f);
+            return go;
+        }
+
+        // Each wall rises out of the street over a second.
+        void RiseWalls()
+        {
+            foreach (var w in walls)
+            {
+                if (w.root == null || w.age >= WallRiseSeconds) continue;
+                w.age += Time.deltaTime;
+                float k = Mathf.Clamp01(w.age / WallRiseSeconds);
+                w.root.transform.localScale = new Vector3(1f, Mathf.Max(0.01f, k * k * (3f - 2f * k)), 1f);
+            }
         }
 
         static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;

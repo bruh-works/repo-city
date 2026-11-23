@@ -12,6 +12,15 @@ namespace RepoCity.EditorTools
     public static class RepoCityBuild
     {
         public const string WebGLDir = "Builds/WebGL";
+        /// <summary>The game's name: the web page's title (it was "Game Off 2026" until Nov 22).</summary>
+        public const string Product = "Repo City";
+
+        /// <summary>Names the game (PlayerSettings.productName) and saves the project settings (the "rename" command).</summary>
+        public static void Rename()
+        {
+            PlayerSettings.productName = Product;
+            AssetDatabase.SaveAssets();
+        }
 
         [MenuItem("Repo City/Build for the Web", priority = 40)]
         public static void BuildWebGL()
@@ -31,6 +40,9 @@ namespace RepoCity.EditorTools
             PlayerSettings.WebGL.decompressionFallback = true;
             PlayerSettings.defaultWebScreenWidth = 1280;
             PlayerSettings.defaultWebScreenHeight = 720;
+            // The web page's title and footer (the template's PRODUCT_NAME). Saves are in localStorage under their own
+            // scope ("repo-city"), so the name doesn't move them.
+            PlayerSettings.productName = Product;
             Debug.Log($"Repo City: WebGL code optimization: '{EditorUserBuildSettings.GetPlatformSettings("WebGL", "CodeOptimization")}'");
 
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions

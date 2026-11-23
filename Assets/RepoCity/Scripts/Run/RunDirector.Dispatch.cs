@@ -185,6 +185,14 @@ namespace RepoCity.Run
             var sb = new StringBuilder();
             if (next == null)
             {
+                string ending = Store.Data.ending;
+                if (ending == "published" || ending == "kept")
+                {
+                    // After mission 8: the story's told; the city still needs patching.
+                    sb.Append(ending == "published" ? "The story's done. Page 14 is in Main.\n\n" : "The story's done. Page 14 is in your Archive, and the rumor keeps its deadline.\n\n");
+                    sb.Append($"\"{StoryLines.Get("end.after")}\"\n\nContracts, Travel and Leads are open.");
+                    return sb.ToString();
+                }
                 sb.Append("Every story mission so far is done. More come with the next update.\n\n");
                 sb.Append("Contracts and Travel are open.");
                 return sb.ToString();

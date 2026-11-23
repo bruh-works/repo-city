@@ -39,7 +39,8 @@ namespace RepoCity.Run
         public bool InRing { get; private set; }
         Exit pushing;
 
-        sealed class Page { public int n; public Vector3 at; public int repoIndex; public GameObject marker; public bool taken; }
+        // inside: it waits inside the tower (mission 8's page 14) and going in finds it; else it lies by the door.
+        sealed class Page { public int n; public Vector3 at; public int repoIndex; public GameObject marker; public bool taken, inside; }
         readonly List<Page> pages = new List<Page>();
         /// <summary>Report pages out on this run's towers, and how many are still there.</summary>
         public int PagesPlaced => pages.Count;
@@ -282,6 +283,8 @@ namespace RepoCity.Run
         void PlacePages(int count, Vector3 from)
         {
             ClearPages();
+            var m = Session.Mission;
+            if (m != null && m.TowerPage) { PlaceTowerPage(m); return; }
             var doors = game.Real.Doors;
             var picked = new List<int>();
             for (int k = 0; k < count; k++)
@@ -306,6 +309,78 @@ namespace RepoCity.Run
                 Field.KeepClear(at, 6f);
             }
             PointAtPage();
+        }
+
+        // Mission 8: one named page inside the repo tower that stands at a landmark (page 14, the Washington Monument). Its
+        // door gets the pale beam; going in finds the page.
+        void PlaceTowerPage(MissionDef m)
+        {
+            var landmarks = game.Real.Landmarks != null ? game.Real.Landmarks.Landmarks : null;
+            var l = landmarks?.Find(x => x.name == m.pageTower);
+            var doors = game.Real.Doors;
+            int best = -1;
+            float bestDist = 150f;
+            if (l != null)
+                for (int i = 0; i < doors.Count; i++)
+                {
+                    float d = Flat(doors[i].position - l.position);
+                    if (d < bestDist) { bestDist = d; best = i; }
+                }
+            if (best < 0) { Debug.LogWarning($"Repo City: no repo tower at \"{m.pageTower}\" for page {m.pageNumber}"); return; }
+            var door = doors[best];
+            var at = door.position + door.outward * 4.5f;
+            pages.Add(new Page { n = m.pageNumber, at = at, repoIndex = door.repoIndex, marker = BuildPageMarker(at), inside = true });
+            Field.KeepClear(at, 8f);
+            PointAtPage();
+        }
+
+        /// <summary>Mission 8's page: the tower's door it waits behind (for tests).</summary>
+        public bool TowerPageDoor(out Vector3 at, out int repoIndex)
+        {
+            var p = pages.Find(x => x.inside && !x.taken);
+            at = p != null ? p.at : default;
+            repoIndex = p != null ? p.repoIndex : -1;
+            return p != null;
+        }
+
+        // Mission 8 on the way: going into the tower finds the page; Contribution Man's lines about the tower when he's
+        // close, and about the river when he reaches the Echo's edge.
+        void UpdateTowerPage()
+        {
+            var m = Session.Mission;
+            if (m == null || !m.TowerPage || !Session.ClockRunning) return;
+            foreach (var p in pages)
+            {
+                if (p.taken || !p.inside) continue;
+                if (game.InsideRepo == p.repoIndex) { TakePage(p); return; }
+                if (!game.Inside && !Said.Contains($"{m.id}.tower") && Flat(p.at - game.Player.transform.position) < 45f)
+                    SayLine($"{m.id}.tower", "That's the tower. Inside, they can't follow you.", 5f);
+            }
+            if (game.Inside || Said.Contains($"{m.id}.edge") || !StoryLines.Has($"{m.id}.edge")) return;
+            var area = game.Real.Area;
+            var me = game.Player.transform.position;
+            float edge = Mathf.Min(Mathf.Min(me.x - area.xMin, area.xMax - me.x), Mathf.Min(me.z - area.yMin, area.yMax - me.z));
+            if (edge < 60f) SayLine($"{m.id}.edge", "", 5f);
+        }
+
+        // The page is read: the alarm (every Overwriter heads for the tower's door), then Contribution Man reads it out
+        // while he runs (and, if the twist is on, says he knows it).
+        System.Collections.IEnumerator ReadTowerPage(Page p)
+        {
+            var m = Session.Mission;
+            int run = Session.RunId;
+            yield return new WaitForSeconds(3f);
+            if (!Session.ClockRunning || Session.RunId != run) yield break;
+            Squad.Alert(p.at);
+            GameSounds.Play("spotted");
+            Flash(0.25f);
+            SayLine($"{m.id}.alarm", "Every Overwriter in the city just turned toward you.", 4.5f);
+            foreach (var id in new[] { $"{m.id}.read.1", $"{m.id}.read.2", $"{m.id}.twist.1" })
+            {
+                yield return new WaitForSeconds(6f);
+                if (!Session.ClockRunning || Session.RunId != run) yield break;
+                if (StoryLines.Has(id)) SayLine(id, "", 6f);
+            }
         }
 
         GameObject BuildPageMarker(Vector3 at)
@@ -343,7 +418,7 @@ namespace RepoCity.Run
         void PointAtPage()
         {
             var p = NearestPage(out _);
-            if (p != null) game.SetWaypoint(p.at, $"Report page {p.n}", p.repoIndex);
+            if (p != null) game.SetWaypoint(p.at, p.inside ? $"Page {p.n}" : $"Report page {p.n}", p.repoIndex);
         }
 
         /// <summary>Where a report page lies (for tests).</summary>
@@ -360,7 +435,7 @@ namespace RepoCity.Run
             if (!Session.ClockRunning) return null;
             foreach (var p in pages)
             {
-                if (p.taken || Flat(p.at - position) > 2.4f) continue;
+                if (p.taken || p.inside || Flat(p.at - position) > 2.4f) continue;
                 var page = p;
                 return new Interaction { prompt = $"E  Recover report page {p.n} of {pages.Count}   (Assessment 35-014)", run = () => TakePage(page) };
             }
@@ -377,6 +452,17 @@ namespace RepoCity.Run
             if (p.marker != null) Destroy(p.marker);
             GameSounds.Play("page");
             Flash(0.15f);
+            if (p.inside)
+            {
+                // Mission 8: found inside the tower. Coming out is the hard part.
+                var m = Session.Mission;
+                string found = $"{m.id}.found";
+                hud.Toast($"ASSESSMENT 35-014, PAGE {p.n}\n{(StoryLines.Has(found) ? StoryLines.Get(found) : "That's the page.")}\nThe uplinks are open.", 6f);
+                Said.Add(found);
+                LastLine = found;
+                StartCoroutine(ReadTowerPage(p));
+                return true;
+            }
             string doc = StoryLines.Has($"doc.35014.p{p.n}") ? $"\"{Wrap(StoryLines.Get($"doc.35014.p{p.n}"), 72)}\"\n" : "";
             int left = PagesLeft;
             hud.Toast($"REPORT PAGE {p.n} OF {pages.Count}\n{doc}" +

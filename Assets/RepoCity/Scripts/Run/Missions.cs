@@ -25,6 +25,14 @@ namespace RepoCity.Run
         /// <summary>Report pages to recover from towers.</summary>
         public int pages;
         /// <summary>
+        /// A single named page waiting inside a landmark's repo tower (mission 8: page 14 in the Washington Monument):
+        /// its number, and the landmark whose tower holds it. It's found by going in. ("" and 0: the usual pages.)
+        /// </summary>
+        public int pageNumber;
+        public string pageTower;
+        /// <summary>Its extraction ends the story: the commit screen's choice of what goes into Main (mission 8).</summary>
+        public bool ending;
+        /// <summary>
         /// "conditions": a far exit that closes in Critical overwrite and a last-chance exit in the Final window. "key": a
         /// near exit that needs a Dependency Key (used up) and the far one.
         /// </summary>
@@ -54,6 +62,7 @@ namespace RepoCity.Run
 
         public bool HasPuzzle => !string.IsNullOrEmpty(puzzle);
         public bool ExitsWithConditions => exits == "conditions";
+        public bool TowerPage => !string.IsNullOrEmpty(pageTower) && pageNumber > 0;
     }
 
     [Serializable]

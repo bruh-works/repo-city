@@ -1,0 +1,37 @@
+1
+00:00:00,460 --> 00:00:05,550
+At 3:14 a.m. on January 19th, 2038,
+older computer clocks run out of numbers.
+
+2
+00:00:05,690 --> 00:00:06,770
+The bug is real.
+
+3
+00:00:07,070 --> 00:00:10,150
+But online, the rumor is worse:
+the networks go dark,
+
+4
+00:00:10,690 --> 00:00:13,060
+and anything not ‘committed to Main’
+is gone for good.
+
+5
+00:00:14,010 --> 00:00:16,560
+A leaked Pentagon study warns
+about the Rollover, too.
+
+6
+00:00:17,060 --> 00:00:18,600
+The page that explains why is missing.
+
+7
+00:00:18,920 --> 00:00:21,550
+Thousands are now ‘shifting’ into the cloud
+before the deadline,
+
+8
+00:00:21,920 --> 00:00:22,680
+while protesters—
+
