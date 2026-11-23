@@ -231,20 +231,31 @@ namespace RepoCity.Run
             }
         }
 
-        // Open street near the landmark's sign (or the landmark itself), the nearest first, out to 60 m: a landmark with
-        // no sign is a big building's middle (a museum, an opera house), and its street can be that far out.
-        static bool MastGround(RealLandmarks.Landmark l, out Vector3 at)
+        // Open street near the landmark's sign (or the landmark itself), the nearest first, out to 60 m, then on to 150 m,
+        // then on to 400 m: a landmark with no sign is a big building's middle (a museum, an opera house), and its street
+        // can be that far out. Dubai's aquarium is inside the Dubai Mall, whose roof covers everything within 150 m: with
+        // no spot there, the ghost's walk ended before it started. The spot must have a walk of standing room out to the
+        // streets (Walkability), so it's never a courtyard or a gap behind the block; a few such searches at most, else
+        // the nearest open ground.
+        bool MastGround(RealLandmarks.Landmark l, out Vector3 at)
         {
+            const int Searches = 8;
             var from = l.hasSign ? l.sign : l.position;
-            for (float r = 4f; r <= 60f; r += 3f)
-                for (int k = 0; k < 16; k++)
+            Vector3? nearest = null;
+            int searches = 0;
+            for (float r = 4f; r <= 400f && searches < Searches; r += r < 60f ? 3f : r < 150f ? 6f : 12f)
+                for (int k = 0; k < 16 && searches < Searches; k++)
                 {
                     float a = (k + (r % 2f)) * Mathf.PI * 2f / 16f;
                     var p = from + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * r;
-                    if (CorruptionField.OpenGround(ref p)) { at = p; return true; }
+                    if (!CorruptionField.OpenGround(ref p)) continue;
+                    nearest ??= p;
+                    searches++;
+                    if (Walkability.ToStreet(game.Real.Roads, RealCity.Origin, p)) { at = p; return true; }
+                    k += 3; // the next search a quarter turn on: the same courtyard would fail again
                 }
-            at = from;
-            return false;
+            at = nearest ?? from;
+            return nearest.HasValue;
         }
 
         // A lattice mast with a blinking red light on top; silenced, its light is out and its label says so.

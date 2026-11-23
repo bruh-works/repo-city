@@ -377,7 +377,7 @@ namespace RepoCity.Run
         /// </summary>
         public int RaiseWalls(int count)
         {
-            var graph = director.Squad.Graph;
+            var graph = director.Streets;
             var from = game.OutdoorPosition;
             var to = director.ObjectivePosition(out bool has);
             var route = new List<Vector3>();

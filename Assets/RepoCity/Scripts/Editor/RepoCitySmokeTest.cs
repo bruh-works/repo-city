@@ -186,6 +186,55 @@ namespace RepoCity.EditorTools
 
         static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
 
+        // A spot in the city's own meters (x,z from its origin).
+        static string Here(Vector3 p) { var q = p - RealCity.Origin; return $"{q.x:0},{q.z:0}"; }
+
+        // For the audit: the ground around a spot, 2 m a cell, north up. "." room to stand, "#" none; the walker's plan
+        // "*" (or "@" where there's no room), a street link "-" ("=" with no room), a street node "o" ("O"), the spot "X".
+        static string GroundMap(Vector3 center, List<Vector3> plan, StreetGraph graph, float cell = 2f, int half = 15, List<RealLine> roads = null)
+        {
+            var edges = graph.EdgesNear(center, half * cell * 1.5f + 30f);
+            // The map's own roads near here (a coarse map shows them, and which ones the graph has).
+            var raw = new List<(Vector3 a, Vector3 b)>();
+            if (roads != null)
+                foreach (var line in roads)
+                    for (int i = 0; i + 1 < line.points.Length; i++)
+                    {
+                        var a = RealCity.Origin + new Vector3(line.points[i].x, 0f, line.points[i].y);
+                        var b = RealCity.Origin + new Vector3(line.points[i + 1].x, 0f, line.points[i + 1].y);
+                        if (Flat(a - center) < half * cell * 1.5f + 200f || Flat(b - center) < half * cell * 1.5f + 200f) raw.Add((a, b));
+                    }
+            var nodes = graph.NodesNear(center, half * cell * 1.5f);
+            bool Near(Vector3 p, Vector3 a, Vector3 b)
+            {
+                var ab = new Vector2(b.x - a.x, b.z - a.z);
+                var ap = new Vector2(p.x - a.x, p.z - a.z);
+                float t = ab.sqrMagnitude > 1e-4f ? Mathf.Clamp01(Vector2.Dot(ap, ab) / ab.sqrMagnitude) : 0f;
+                return (ap - ab * t).magnitude <= cell * 0.5f;
+            }
+            var sb = new StringBuilder();
+            for (int z = half; z >= -half; z--)
+            {
+                sb.Append("      ");
+                for (int x = -half; x <= half; x++)
+                {
+                    var p = new Vector3(center.x + x * cell, RealCity.Origin.y, center.z + z * cell);
+                    bool room = !Physics.CheckCapsule(p + Vector3.up * 0.8f, p + Vector3.up * 1.7f, 0.45f, 1, QueryTriggerInteraction.Ignore);
+                    bool inside = roads != null && room && StreetGraph.InsideBuilding(p);
+                    char c = inside ? 'B' : room ? '.' : '#';
+                    if (raw.Exists(e => Near(p, e.a, e.b))) c = ':';
+                    if (edges.Exists(e => Near(p, e.a, e.b))) c = room ? '-' : '=';
+                    if (nodes.Exists(q => Mathf.Abs(q.x - p.x) <= cell * 0.5f && Mathf.Abs(q.z - p.z) <= cell * 0.5f)) c = room ? 'o' : 'O';
+                    for (int i = 1; i < plan.Count; i++)
+                        if (Near(p, plan[i - 1], plan[i])) { c = room ? '*' : '@'; break; }
+                    if (x == 0 && z == 0) c = 'X';
+                    sb.Append(c);
+                }
+                if (z > -half) sb.Append('\n');
+            }
+            return sb.ToString();
+        }
+
         // Street level here, with nothing at head height (the test the domes use).
         static bool OpenGround(Vector3 p) => CorruptionField.OpenGround(ref p);
 
@@ -997,10 +1046,13 @@ namespace RepoCity.EditorTools
                 Check(runs.Pipes.IsOpen && board != null, "at the relay's crack, the link console");
                 if (board != null) foreach (var press in board.Solution) { runs.Pipes.TestPress(press.x, press.y); yield return 0.12f; }
                 for (int i = 0; i < 60 && (!crack.bug.Fixed || player.Frozen); i++) yield return 0.25f;
-                Check(crack.bug.Fixed && session.Memory.CountOf(ItemKind.DependencyKey) == 1 && runs.Said.Contains("m5.puzzle.done") && runs.Said.Contains("m5.key") &&
-                      runs.Exits.Count == 2 && runs.Exits[0].kind == ExitKind.Key,
-                      "relinked: \"" + StoryLines.Get("m5.puzzle.done") + "\", a Dependency Key, and the near key uplink with the far one");
+                Check(crack.bug.Fixed && session.Memory.CountOf(ItemKind.DependencyKey) == 1 && runs.Said.Contains("m5.puzzle.done") && runs.Said.Contains("m5.key"),
+                      "relinked: \"" + StoryLines.Get("m5.puzzle.done") + "\", and a Dependency Key");
                 yield return LeaveTower(game, player, interiorField);
+                yield return 0.3f;
+                // The uplinks come up as he steps out (inside, the city's streets are switched off).
+                Check(runs.Exits.Count == 2 && runs.Exits[0].kind == ExitKind.Key,
+                      $"out of the relay's door, the near key uplink comes up with the far one: {runs.ExitPlacement}");
                 if (runs.Exits.Count > 0) yield return ExtractAt(game, player, runs.Exits[0]);
             }
             else Check(false, $"inside {relay}, the crack to relink");
@@ -1326,6 +1378,331 @@ namespace RepoCity.EditorTools
                   $"Esc leaves, and the best game ({game.Runs.Store.Data.arcadeBest} contributions) is in the save");
         }
 
+        // ---------- the simulation (parttest sim): every level played the way a player gets around ----------
+
+        // Every puzzle layout is solvable (its own solution solves it, and Lights Out's also by elimination), every story
+        // mission is played from Dispatch to its commit with Repo Man riding and walking (never teleported) to each
+        // objective and each uplink, and in every city each mast, reading and ghost stop of the side content is walked to.
+        static IEnumerator Simulation(RepoCityGame game, PlayerController player, FieldInfo interiorField)
+        {
+            SimPuzzles();
+            var store = game.Runs.Store;
+            for (int i = 0; i < 8 && MissionBook.Next(store.Data) != null; i++)
+            {
+                var m = MissionBook.Next(store.Data);
+                yield return SimMission(game, player, interiorField, m);
+                if (!store.Data.missionsDone.Contains(m.id)) { MissionBook.Complete(store.Data, m); store.Save(); } // on to the next anyway
+            }
+            foreach (var slug in new[] { "toronto", "palo-alto", "san-francisco", "new-york-city", "hangzhou", "dubai", "sydney", "washington-dc" })
+            {
+                var entry = game.Real.Index?.cities == null ? null : Array.Find(game.Real.Index.cities, c => c.slug == slug);
+                if (entry == null) { Check(false, $"{slug} is baked"); continue; }
+                yield return SimCity(game, player, entry);
+            }
+        }
+
+        static void SimPuzzles()
+        {
+            for (int i = 0; i < LightsOutBoard.Layouts.Length; i++)
+            {
+                var b = new LightsOutBoard(i);
+                bool startsSolved = b.Solved;
+                var elimination = LightsOutByElimination(b);
+                foreach (var p in b.Solution) b.Press(p.x, p.y);
+                var c = new LightsOutBoard(i);
+                if (elimination != null) foreach (var p in elimination) c.Press(p.x, p.y);
+                Check(!startsSolved && b.Solved && elimination != null && c.Solved,
+                      $"merge console (Lights Out) layout {i + 1}: solved by its {b.Solution.Count} presses, and by elimination in {elimination?.Count ?? 0}");
+            }
+            for (int i = 0; i < PipesBoard.LayoutCount; i++)
+            {
+                var b = new PipesBoard(i);
+                bool startsSolved = b.Solved;
+                var solution = b.Solution;
+                foreach (var p in solution) b.Press(p.x, p.y);
+                Check(!startsSolved && b.Solved && b.LitCount == PipesBoard.Size * PipesBoard.Size,
+                      $"link console (Net) layout {i + 1}: starts broken, and {solution.Count} turns light every tile with no loose ends");
+            }
+        }
+
+        // Lights Out over GF(2): the presses that clear this board, found without its stored solution (null if none).
+        static List<Vector2Int> LightsOutByElimination(LightsOutBoard board)
+        {
+            const int n = LightsOutBoard.Size, cells = n * n;
+            var rows = new bool[cells, cells + 1];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    int r = y * n + x;
+                    foreach (var (dx, dy) in new[] { (0, 0), (1, 0), (-1, 0), (0, 1), (0, -1) })
+                    {
+                        int px = x + dx, py = y + dy;
+                        if (px >= 0 && py >= 0 && px < n && py < n) rows[r, py * n + px] = true;
+                    }
+                    rows[r, cells] = board[x, y];
+                }
+            int row = 0;
+            var pivotOf = new int[cells];
+            for (int i = 0; i < cells; i++) pivotOf[i] = -1;
+            for (int col = 0; col < cells && row < cells; col++)
+            {
+                int pick = -1;
+                for (int r = row; r < cells; r++) if (rows[r, col]) { pick = r; break; }
+                if (pick < 0) continue;
+                for (int k = 0; k <= cells; k++) { bool t = rows[row, k]; rows[row, k] = rows[pick, k]; rows[pick, k] = t; }
+                for (int r = 0; r < cells; r++)
+                    if (r != row && rows[r, col])
+                        for (int k = 0; k <= cells; k++) rows[r, k] ^= rows[row, k];
+                pivotOf[col] = row;
+                row++;
+            }
+            for (int r = row; r < cells; r++) if (rows[r, cells]) return null; // no solution
+            var presses = new List<Vector2Int>();
+            for (int col = 0; col < cells; col++)
+                if (pivotOf[col] >= 0 && rows[pivotOf[col], cells]) presses.Add(new Vector2Int(col % n, col / n));
+            return presses;
+        }
+
+        static int simShots;
+
+        // One walk, the way a player gets there; its line in the report.
+        static IEnumerator SimWalk(PlayerController player, StreetGraph graph, string name, Vector3 target, float reach, List<string> failed)
+        {
+            var r = new RouteWalker.Result { name = name };
+            Time.timeScale = 2f;
+            yield return RouteWalker.Go(player, graph, target, reach, r);
+            Time.timeScale = 1f;
+            if (!r.reached)
+            {
+                simShots++;
+                GameViewShot($"sim-stuck-{simShots}.png");
+                failed.Add(r.ToString() + $" [Screenshots/sim-stuck-{simShots}.png]");
+                yield return null; // the shot is taken at the frame's end: before whatever comes next changes the view
+            }
+            Check(r.reached, r.reached ? r.ToString() : failed[failed.Count - 1]);
+        }
+
+        static IEnumerator SimMission(RepoCityGame game, PlayerController player, FieldInfo interiorField, MissionDef m)
+        {
+            var runs = game.Runs;
+            var session = runs.Session;
+            var store = runs.Store;
+            var failed = new List<string>();
+            yield return OpenDispatch(game, player);
+            runs.DispatchShow(DispatchTab.Story);
+            yield return 0.3f;
+            runs.DispatchStory();
+            yield return WaitActive(session, player);
+            yield return 1.2f;
+            if (session.Mission?.id != m.id || !game.InRealCity) { Check(false, $"mission {m.number} ({m.title}) deploys"); yield break; }
+            // The way, not the fight: no Overwriters and no storms while he walks.
+            foreach (var a in new List<Overwriter>(runs.Squad.Agents)) runs.Squad.Remove(a);
+            runs.Squad.enabled = false;
+            runs.Field.enabled = false;
+            var graph = runs.Streets;
+            string where = $"mission {m.number} ({m.city})";
+
+            // The objectives: contracts (in through the tower's door, the fix inside, any console solved), pages, the
+            // tower page, the mast, the shard.
+            foreach (var contract in new List<ContractInstance>(session.Contracts))
+            {
+                if (contract.Complete) continue;
+                int repo = Array.FindIndex(game.city.City.repos, r => r.id == contract.Def.repo);
+                if (repo < 0 || !game.Real.TryDoor(repo, out var door)) { Check(false, $"{where}: {contract.Def.repo}'s tower has a door"); continue; }
+                yield return SimWalk(player, graph, $"{where}: to the door of {contract.Def.repo}", door.position + door.outward * 1.4f, 1.6f, failed);
+                yield return EnterTower(game, player, interiorField, repo);
+                var inside = interiorField.GetValue(game) as Interior;
+                var crack = inside?.spots.Find(sp => sp.bug != null && !sp.bug.Fixed);
+                if (crack != null)
+                {
+                    player.Teleport(crack.position + Vector3.up * 0.1f, player.transform.rotation); // inside: our own floors, always walkable
+                    yield return 0.6f;
+                    player.Current?.run?.Invoke();
+                    yield return 0.6f;
+                    if (runs.Console != null && runs.Console.IsOpen && runs.Console.Board != null)
+                        foreach (var press in runs.Console.Board.Solution) { runs.Console.TestPress(press.x, press.y); yield return 0.15f; }
+                    if (runs.Pipes != null && runs.Pipes.IsOpen && runs.Pipes.Board != null)
+                        foreach (var press in runs.Pipes.Board.Solution) { runs.Pipes.TestPress(press.x, press.y); yield return 0.1f; }
+                    for (int i = 0; i < 60 && (!crack.bug.Fixed || player.Frozen); i++) yield return 0.25f;
+                    Check(crack.bug.Fixed, $"{where}: {contract.Def.repo}'s crack is fixed{(m.HasPuzzle ? $" at its {m.puzzle} console" : "")}");
+                }
+                else Check(false, $"{where}: inside {contract.Def.repo}, a crack to fix");
+                yield return LeaveTower(game, player, interiorField);
+            }
+            if (session.PagesNeeded > 0 && m.TowerPage && runs.TowerPageDoor(out var pageDoor, out int pageRepo))
+            {
+                yield return SimWalk(player, graph, $"{where}: to the {m.pageTower} tower's door", pageDoor, 2.2f, failed);
+                yield return EnterTower(game, player, interiorField, pageRepo);
+                yield return 0.6f;
+                Check(session.PagesFound >= 1, $"{where}: page {m.pageNumber} is found inside");
+                yield return LeaveTower(game, player, interiorField);
+            }
+            else if (session.PagesNeeded > 0)
+                for (int i = 0; i < runs.PagesPlaced; i++)
+                    if (runs.PageSpot(i, out var pageAt))
+                    {
+                        yield return SimWalk(player, graph, $"{where}: to report page {i + 1}", pageAt, 2f, failed);
+                        runs.TakePage(i);
+                        yield return 0.3f;
+                    }
+            if (session.TransmitterNeeded && runs.MastSpot(0, out var mastAt, out var mastName))
+            {
+                yield return SimWalk(player, graph, $"{where}: to the mast at {mastName}", mastAt, 2.8f, failed);
+                runs.TestSilence = true;
+                for (int i = 0; i < 80 && session.TransmitterNeeded && !session.ExtractionOpen; i++) yield return 0.25f;
+                runs.TestSilence = false;
+            }
+            if (session.ShardNeeded && runs.ShardSpot(out var shardAt))
+            {
+                yield return SimWalk(player, graph, $"{where}: to the Core Shard at {m.shard}", shardAt, 2.2f, failed);
+                runs.TakeShard();
+                yield return 1.5f;
+                foreach (var a in new List<Overwriter>(runs.Squad.Agents)) runs.Squad.Remove(a); // the quiet breaks: send them off again
+                runs.Squad.enabled = false;
+                graph = runs.Streets;
+            }
+            for (int i = 0; i < 20 && !session.ExtractionOpen; i++) yield return 0.25f;
+            Check(session.ExtractionOpen && runs.Exits.Count > 0, $"{where}: the objectives open {runs.Exits.Count} uplink(s): {runs.ExitPlacement}");
+
+            // Every uplink, walked to from where the objectives left him (the far and last-chance ones too, open or not).
+            RunDirector.Exit pushAt = null;
+            foreach (var e in new List<RunDirector.Exit>(runs.Exits))
+            {
+                yield return SimWalk(player, graph, $"{where}: to the {e.Name.ToLowerInvariant()}", e.at, RunDirector.Radius - 0.8f, failed);
+                if (e.open && Flat(player.transform.position - e.at) < RunDirector.Radius) pushAt = e;
+            }
+            // The push where he stands (or, with only the last-chance one, in the Final window).
+            if (pushAt == null)
+            {
+                session.SetRemaining(session.Length / 9f - 1f);
+                yield return 0.5f;
+                pushAt = runs.Exits.Count > 0 ? runs.Exits[0] : null;
+                foreach (var e in runs.Exits) if (e.open) pushAt = e;
+            }
+            if (pushAt != null)
+            {
+                if (m.ending) runs.TestEndingChoice = 0;
+                yield return ExtractAt(game, player, pushAt);
+            }
+            Check(session.End == RunEnd.Extracted && store.Data.missionsDone.Contains(m.id),
+                  $"{where}: extracted and complete{(failed.Count > 0 ? $" (NOT reached on foot: {failed.Count})" : ", every step reached on foot or board")}");
+            // The commit screen, and after mission 8 the choice, the ending and the credits.
+            for (int i = 0; i < 6 && (runs.ScreenOpen || runs.ChoosingEnding); i++)
+            {
+                runs.DismissScreen();
+                yield return 0.6f;
+            }
+            for (int i = 0; i < 20 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
+            runs.Squad.enabled = true;
+            runs.Field.enabled = true;
+        }
+
+        // A city's side content, walked from where free roam lets him out: every mast the story puts here (the side
+        // masts too, built or not), the landmark reading, the ghost's start and each stop of its walk.
+        static IEnumerator SimCity(RepoCityGame game, PlayerController player, RealCityEntry city)
+        {
+            var runs = game.Runs;
+            var failed = new List<string>();
+            game.StartCoroutine(game.Travel(city));
+            for (int i = 0; i < 200 && (!game.InRealCity || player.Frozen); i++) yield return 0.25f;
+            yield return 2.0f;
+            if (!game.InRealCity) { Check(false, $"{city.name}: free roam starts"); yield break; }
+            var arrival = player.transform.position;
+            var arrivalTurn = player.transform.rotation;
+            var graph = new StreetGraph(game.Real.Roads, RealCity.Origin, arrival, 6000f, joinPieces: true); // the whole city's streets, its pieces joined over open ground
+            var places = new List<(string name, Vector3 at, float reach)>();
+            foreach (var mast in WorldBook.Masts)
+                if (mast.city == city.slug && runs.PlaceSpot(mast.landmark, out var at)) places.Add(($"{city.name}: the mast at {mast.landmark}", at, 2.8f));
+            for (int i = 0; i < runs.ReadingCount; i++)
+                if (runs.ReadingSpot(i, out var at, out int page)) places.Add(($"{city.name}: the reading (page {page})", at, 2.2f));
+            var ghost = WorldBook.GhostIn(city.slug);
+            if (ghost != null)
+            {
+                if (runs.PlaceSpot(ghost.start, out var start)) places.Add(($"{city.name}: {ghost.name} at {ghost.start}", start, 2.6f));
+                foreach (var stop in ghost.stops)
+                    if (runs.PlaceSpot(stop, out var at)) places.Add(($"{city.name}: {ghost.name}'s stop at {stop}", at, 5f));
+                    else Check(false, $"{city.name}: {ghost.name}'s stop \"{stop}\" has a spot");
+            }
+            // Each from where free roam lets him out, so a spot that fails doesn't fail the ones after it.
+            foreach (var (name, at, reach) in places)
+            {
+                player.Teleport(arrival, arrivalTurn);
+                yield return 0.4f;
+                yield return SimWalk(player, graph, name, at, reach, failed);
+            }
+            player.Teleport(arrival, arrivalTurn);
+            yield return 0.4f;
+            Check(failed.Count == 0, $"{city.name}: all {places.Count} side-content places reached on foot or board{(failed.Count > 0 ? $"; NOT: {string.Join("; ", failed)}" : "")}");
+
+            // The city's side missions, finished the way a player does them (every lead is open after mission 8).
+            var store = runs.Store;
+            foreach (var side in WorldBook.Sides)
+            {
+                if (side.city != city.slug) continue;
+                if (!WorldBook.SideDone(store.Data, side.id))
+                {
+                    if (side.kind == "ghost") yield return SimGhost(game, player, graph, city, failed);
+                    else if (side.kind == "mast") yield return SimSideMast(game, player, graph, city, side, failed);
+                    else if (side.kind == "rumor") yield return SimRumor(game, city, side);
+                    yield return 0.8f;
+                }
+                Check(WorldBook.SideDone(store.Data, side.id), $"{city.name}: side mission {side.id}, {side.title} (a {side.kind}), completes");
+            }
+            game.StartCoroutine(game.ShiftFromRepo(null, game.Real.Doors.Count > 0 ? game.Real.Doors[0].repoIndex : -1));
+            for (int i = 0; i < 80 && (game.InRealCity || player.Frozen); i++) yield return 0.25f;
+        }
+
+        // A ghost's walk: to the ghost, listen, then after it from stop to stop until it's done.
+        static IEnumerator SimGhost(RepoCityGame game, PlayerController player, StreetGraph graph, RealCityEntry city, List<string> failed)
+        {
+            var runs = game.Runs;
+            if (!runs.GhostHere || !runs.GhostSpot(out var at)) { Check(false, $"{city.name}: the ghost is here to meet"); yield break; }
+            string name = runs.GhostName;
+            yield return SimWalk(player, graph, $"{city.name}: to {name}", at, 2.4f, failed);
+            yield return 0.4f;
+            var listen = player.Current;
+            if (listen != null && listen.prompt.Contains("Listen")) listen.run();
+            else { Check(false, $"{city.name}: by {name} the prompt offers to listen (it reads \"{listen?.prompt}\")"); yield break; }
+            yield return 2f;
+            for (int k = 0; k < 6 && runs.GhostHere && runs.GhostStep >= 0; k++)
+            {
+                int was = runs.GhostStep;
+                if (!runs.GhostSpot(out var next)) break;
+                yield return SimWalk(player, graph, $"{city.name}: after {name} to stop {was + 1}", next, 4.5f, failed);
+                for (int i = 0; i < 24 && runs.GhostHere && runs.GhostStep == was; i++) yield return 0.25f;
+            }
+            yield return 2.5f;
+        }
+
+        // A side mast: built once its lead is open; walked to and silenced (it wakes two Overwriters: sent off here).
+        static IEnumerator SimSideMast(RepoCityGame game, PlayerController player, StreetGraph graph, RealCityEntry city, SideDef side, List<string> failed)
+        {
+            var runs = game.Runs;
+            var def = System.Linq.Enumerable.FirstOrDefault(WorldBook.Masts, x => x.side == side.id);
+            int index = -1;
+            for (int i = 0; i < runs.MastCount; i++) if (runs.MastSpot(i, out _, out var lm) && def != null && lm == def.landmark) index = i;
+            if (index < 0 || !runs.MastSpot(index, out var at, out var landmark)) { Check(false, $"{city.name}: {side.id}'s mast stands (its lead is open)"); yield break; }
+            yield return SimWalk(player, graph, $"{city.name}: to {side.id}'s mast at {landmark}", at, 2.8f, failed);
+            runs.TestSilence = true;
+            for (int i = 0; i < 80 && !WorldBook.SideDone(runs.Store.Data, side.id); i++)
+            {
+                foreach (var a in new List<Overwriter>(runs.Squad.Agents)) runs.Squad.Remove(a);
+                yield return 0.25f;
+            }
+            runs.TestSilence = false;
+        }
+
+        // A rumor topic: its packets ride the streets toward him (one is caught the moment it's in reach); all three caught.
+        static IEnumerator SimRumor(RepoCityGame game, RealCityEntry city, SideDef side)
+        {
+            var runs = game.Runs;
+            var rumor = System.Linq.Enumerable.FirstOrDefault(WorldBook.Rumors, r => r.side == side.id);
+            if (rumor == null) { Check(false, $"{city.name}: {side.id}'s rumor topic"); yield break; }
+            for (int i = 0; i < 40 && runs.PacketCount == 0; i++) yield return 0.25f;
+            Check(runs.PacketCount > 0, $"{city.name}: rumor packets ride the streets here ({runs.PacketCount})");
+            for (int p = 1; p <= 3; p++) { runs.CatchById($"{rumor.topic}.p{p}"); yield return 0.5f; }
+        }
+
         static IEnumerator OpenDispatch(RepoCityGame game, PlayerController player)
         {
             player.Teleport(game.Runs.DispatchSpot + Vector3.up * 0.1f, Quaternion.identity);
@@ -1432,6 +1809,247 @@ namespace RepoCity.EditorTools
             }
             else if (part == "four") yield return BlockFour(game, player);
             else if (part == "arcade") yield return Arcade(game, player);
+            else if (part == "sim") yield return Simulation(game, player, interiorField);
+            else if (part.StartsWith("simmission:"))
+            {
+                // One main mission, the ones before it marked done.
+                int n = int.Parse(part.Substring("simmission:".Length));
+                var store = game.Runs.Store;
+                for (int i = 0; i < 8 && MissionBook.Next(store.Data) != null && MissionBook.Next(store.Data).number < n; i++)
+                    MissionBook.Complete(store.Data, MissionBook.Next(store.Data));
+                store.Save();
+                var m = MissionBook.Next(store.Data);
+                if (m != null && m.number == n) yield return SimMission(game, player, interiorField, m);
+                else Check(false, $"mission {n} is the next to play");
+            }
+            else if (part == "simmissions")
+            {
+                SimPuzzles();
+                var store = game.Runs.Store;
+                for (int i = 0; i < 8 && MissionBook.Next(store.Data) != null; i++)
+                {
+                    var m = MissionBook.Next(store.Data);
+                    yield return SimMission(game, player, interiorField, m);
+                    if (!store.Data.missionsDone.Contains(m.id)) { MissionBook.Complete(store.Data, m); store.Save(); }
+                }
+            }
+            else if (part.StartsWith("audit:"))
+            {
+                // Without walking: the walker's plan to each of a city's side-content places (from where free roam lets
+                // him out, and the ghost's walk stop to stop), every step checked for a wall across it. For a step that
+                // isn't clear: what's in the way, why the street graph kept it, and a map of the ground around it.
+                var data = game.Runs.Store.Data;
+                foreach (var m in MissionBook.All) MissionBook.Complete(data, m);
+                data.ending = "published";
+                game.Runs.Store.Save();
+                game.Runs.RefreshTerminals();
+                var entry = Array.Find(game.Real.Index.cities, c => c.slug == part.Substring(6));
+                game.StartCoroutine(game.Travel(entry));
+                for (int i = 0; i < 200 && (!game.InRealCity || player.Frozen); i++) yield return 0.25f;
+                yield return 2.0f;
+                var runs = game.Runs;
+                var at = player.transform.position;
+                var graph = new StreetGraph(game.Real.Roads, RealCity.Origin, at, 6000f, joinPieces: true);
+                Check(true, $"audit {entry.name}: arrival {Here(at)}; graph {graph.NodeCount} nodes, {graph.Blocked} links cut, {graph.Pieces} pieces after {graph.PiecesJoined} joined over open ground");
+                var legs = new List<(string name, Vector3 from, Vector3 to)>();
+                foreach (var mast in WorldBook.Masts)
+                    if (mast.city == entry.slug && runs.PlaceSpot(mast.landmark, out var spot)) legs.Add(($"the mast at {mast.landmark}", at, spot));
+                for (int i = 0; i < runs.ReadingCount; i++)
+                    if (runs.ReadingSpot(i, out var spot, out int page)) legs.Add(($"the reading (page {page})", at, spot));
+                var ghost = WorldBook.GhostIn(entry.slug);
+                if (ghost != null && runs.PlaceSpot(ghost.start, out var ghostAt))
+                {
+                    legs.Add(($"{ghost.name} at {ghost.start}", at, ghostAt));
+                    var prev = ghostAt;
+                    for (int k = 0; k < ghost.stops.Length; k++)
+                    {
+                        if (!runs.PlaceSpot(ghost.stops[k], out var stopAt)) { Check(false, $"audit {entry.name}: {ghost.name}'s stop {ghost.stops[k]} has a spot"); continue; }
+                        legs.Add(($"{ghost.stops[k]} (stop {k + 1})", at, stopAt));
+                        legs.Add(($"after {ghost.name} to stop {k + 1}", prev, stopAt));
+                        prev = stopAt;
+                    }
+                }
+                foreach (var (name, from, to) in legs)
+                {
+                    var r = new RouteWalker.Result();
+                    var plan = RouteWalker.Plan(graph, from, to, r);
+                    int bad = 0;
+                    var sb = new StringBuilder();
+                    string map = null;
+                    for (int i = 1; i < plan.Count; i++)
+                    {
+                        if (Walkability.Clear(plan[i - 1], plan[i])) continue;
+                        if (++bad > 3) continue;
+                        Vector3 a = plan[i - 1], b = plan[i], dir = b - a;
+                        dir.y = 0f;
+                        string what = "?";
+                        var hitAt = (a + b) * 0.5f;
+                        if (Physics.SphereCast(a + Vector3.up * 1.1f, 0.45f, dir.normalized, out var hit, dir.magnitude, 1, QueryTriggerInteraction.Ignore))
+                        {
+                            what = hit.collider.transform.parent != null ? $"{hit.collider.transform.parent.name}/{hit.collider.name}" : hit.collider.name;
+                            hitAt = hit.point;
+                        }
+                        sb.Append($"\n      step {i - 1}>{i} of {plan.Count}: {Here(a)} to {Here(b)} ({Flat(dir):0} m), meets {what} at {Here(hitAt)}; {StreetGraph.Explain(a, b)}");
+                        map ??= GroundMap(hitAt, plan, graph);
+                    }
+                    // How far he can walk from the spot (the game asks for 100 m: a closed square bigger than that passes).
+                    var walks = new StringBuilder();
+                    foreach (float away in new[] { 100f, 300f })
+                    {
+                        bool gets = Walkability.Escapes(to, away, out float farthest, out int cells);
+                        walks.Append($" {away:0} m: {(gets ? "yes" : $"NO (got {farthest:0} m)")} in {cells} cells;");
+                    }
+                    Check(bad == 0, $"audit {entry.name}: plan to {name}: {plan.Count} points, {(r.routed ? "routed" : "NOT routed")}, {bad} steps not clear; walks away from the spot:{walks}{sb}{(map != null ? "\n" + map : "")}");
+                    // No street route: the country around the spot, 10 m a cell, to see what cuts its streets off.
+                    if (!r.routed)
+                    {
+                        // The street point nearest the spot, where the walk on foot starts: how far he can walk from
+                        // there, and whether a wide search finds a way.
+                        if (graph.NearestStreet(to, 4000f, out var near))
+                        {
+                            bool gets = Walkability.Escapes(near, 300f, out float farthest, out int cells);
+                            var way = Walkability.Path(near, to, 400f, 3000000);
+                            Check(true, $"audit {entry.name}: nearest street point to {name}: {Here(near)}, {Flat(near - to):0} m off; walks 300 m away: {(gets ? "yes" : $"NO (got {farthest:0} m)")} in {cells} cells; " +
+                                        $"a way on foot within 400 m of the line: {(way == null ? "none" : way.Count == 0 ? "box too big" : $"{way.Count} points")}");
+                        }
+                        Check(true, $"audit {entry.name}: around {name} ({Here(to)}), 10 m a cell (\":\" a map road not in the graph, \"B\" inside a building):\n{GroundMap(to, plan, graph, 10f, 30, game.Real.Roads)}");
+                    }
+                }
+            }
+            else if (part.StartsWith("probe:"))
+            {
+                // Can he move where free roam lets him out? Each of 8 directions for a second, and what could hold him.
+                var entry = Array.Find(game.Real.Index.cities, c => c.slug == part.Substring(6));
+                game.StartCoroutine(game.Travel(entry));
+                for (int i = 0; i < 200 && (!game.InRealCity || player.Frozen); i++) yield return 0.25f;
+                yield return 2.0f;
+                var rig = Camera.main.GetComponent<ThirdPersonCamera>();
+                var cc = player.GetComponent<CharacterController>();
+                var at = player.transform.position;
+                Check(true, $"probe {entry.name}: at {(at - RealCity.Origin).x:0},{(at - RealCity.Origin).z:0}; frozen {player.Frozen}, paused {game.Paused}, busy {game.Busy}, " +
+                            $"inside {game.Inside}, rig {(rig != null && rig.enabled)}, timeScale {Time.timeScale}, riding {player.Riding}, controller {(cc != null && cc.enabled)}, " +
+                            $"menu {game.Runs.MenuOpen}, arcade {StreakfallMachine.IsOpen}, film {OpeningFilm.Active}");
+                for (int k = 0; k < 8; k++)
+                {
+                    player.Teleport(at, Quaternion.identity);
+                    yield return 0.3f;
+                    rig.SetYaw(k * 45f);
+                    player.TestDriving = true;
+                    player.TestMove = new Vector2(0f, 1f);
+                    yield return 1.0f;
+                    player.TestMove = Vector2.zero;
+                    player.TestDriving = false;
+                    var moved = player.transform.position - at;
+                    Check(true, $"probe {entry.name}: heading {k * 45}: moved {new Vector2(moved.x, moved.z).magnitude:0.0} m (yaw now {rig.Yaw:0}, frozen {player.Frozen})");
+                }
+                // The walker's plan to the city's first mast: its first points, and whether each step is walkable.
+                player.Teleport(at, Quaternion.identity);
+                yield return 0.3f;
+                var graph = new StreetGraph(game.Real.Roads, RealCity.Origin, at, 6000f);
+                var first = System.Linq.Enumerable.FirstOrDefault(WorldBook.Masts, x => x.city == entry.slug);
+                if (first != null && game.Runs.PlaceSpot(first.landmark, out var mastAt))
+                {
+                    var r = new RouteWalker.Result();
+                    var plan = RouteWalker.Plan(graph, at, mastAt, r);
+                    var sb = new StringBuilder();
+                    var prev = at;
+                    for (int i = 0; i < plan.Count && i < 10; i++)
+                    {
+                        var q = plan[i] - RealCity.Origin;
+                        sb.Append($" [{i}] {q.x:0},{q.z:0} ({Flat(plan[i] - prev):0} m, clear {Walkability.Clear(prev, plan[i])})");
+                        prev = plan[i];
+                    }
+                    Check(true, $"probe {entry.name}: plan to {first.landmark}: {plan.Count} points, routed {r.routed}:{sb}");
+                }
+                // And the graph's own nearest node, and the nearest road point by the roads themselves.
+                var n = graph.NearestStreet(at, 150f, out var ns);
+                Walkability.NearestRoad(game.Real.Roads, RealCity.Origin, at, 150f, out var road);
+                Check(true, $"probe {entry.name}: nearest street node {(ns - RealCity.Origin).x:0},{(ns - RealCity.Origin).z:0} ({Flat(ns - at):0} m, clear {Walkability.Clear(at, ns)}); " +
+                            $"nearest road {(road - RealCity.Origin).x:0},{(road - RealCity.Origin).z:0} ({Flat(road - at):0} m, clear {Walkability.Clear(at, road)}); " +
+                            $"graph {graph.NodeCount} nodes, {graph.Blocked} links cut by buildings, {graph.Pieces} pieces, {graph.Dropped} points dropped");
+                // The roads beside him: their points near here, whether each made it into the graph, and why not.
+                var near = graph.NodesNear(at, 45f);
+                var roadsNear = new StringBuilder();
+                foreach (var line in game.Real.Roads)
+                {
+                    var pts = line.points;
+                    for (int i = 0; i < pts.Length; i++)
+                    {
+                        var w = RealCity.Origin + new Vector3(pts[i].x, 0f, pts[i].y);
+                        if (Flat(w - at) > 35f) continue;
+                        roadsNear.Append($" [{pts[i].x:0},{pts[i].y:0}: graph {near.Exists(q => Flat(q - w) < 2f)}, inside {StreetGraph.InsideBuilding(w)}");
+                        if (i + 1 < pts.Length)
+                            roadsNear.Append($", to {pts[i + 1].x:0},{pts[i + 1].y:0} blocked {StreetGraph.LinkBlocked(w, RealCity.Origin + new Vector3(pts[i + 1].x, 0f, pts[i + 1].y))}");
+                        roadsNear.Append("]");
+                    }
+                }
+                Check(true, $"probe {entry.name}: {near.Count} graph nodes within 45 m; road points within 35 m:{roadsNear}");
+                foreach (float away in new[] { 40f, 80f, 150f })
+                {
+                    bool escapes = Walkability.Escapes(at, away, out float farthest, out int cells);
+                    Check(true, $"probe {entry.name}: from the arrival, {(escapes ? "gets" : "does NOT get")} {away:0} m away (got {farthest:0} m, {cells} cells looked at)");
+                }
+                // What the checks cost (the web build is slower again): a run's street graph, and the open-to-the-city
+                // check on the city's first 40 doors.
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                var runGraph = new StreetGraph(game.Real.Roads, RealCity.Origin, at, OverwriterSquad.GraphRadius);
+                long graphMs = watch.ElapsedMilliseconds;
+                watch.Restart();
+                int open = 0, doorsChecked = Mathf.Min(40, game.Real.Doors.Count);
+                long worst = 0;
+                for (int i = 0; i < doorsChecked; i++)
+                {
+                    long t0 = watch.ElapsedMilliseconds;
+                    var d = game.Real.Doors[i];
+                    if (Walkability.ToStreet(game.Real.Roads, RealCity.Origin, d.position + d.outward * 1.6f)) open++;
+                    worst = Math.Max(worst, watch.ElapsedMilliseconds - t0);
+                }
+                Check(true, $"probe {entry.name}: a run's street graph ({OverwriterSquad.GraphRadius:0} m, {runGraph.NodeCount} nodes, {runGraph.Blocked} links cut) builds in {graphMs} ms ({runGraph.BlockedMs} ms finding the cuts); " +
+                            $"{open} of {doorsChecked} doors open to the city, checked in {watch.ElapsedMilliseconds} ms (worst {worst} ms)");
+                // What a ray from the sky and one up from his chest meet, where he stands (in the open) and at a road
+                // point beside him.
+                foreach (var spot in new[] { at, RealCity.Origin + new Vector3(184f, 0f, -533f), RealCity.Origin + new Vector3(192f, 0f, -559f) })
+                {
+                    var body = new Vector3(spot.x, 1.1f, spot.z);
+                    var rays = new StringBuilder();
+                    foreach (var h in Physics.RaycastAll(body + Vector3.up * 800f, Vector3.down, 799f, 1, QueryTriggerInteraction.Ignore))
+                        rays.Append($" down: {h.collider.name} at {h.point.y:0.0} (normal y {h.normal.y:0.00}, convex {(h.collider is MeshCollider mc ? mc.convex.ToString() : h.collider.GetType().Name)});");
+                    foreach (var h in Physics.RaycastAll(body, Vector3.up, 800f, 1, QueryTriggerInteraction.Ignore))
+                        rays.Append($" up: {h.collider.name} at {h.point.y:0.0} (normal y {h.normal.y:0.00});");
+                    foreach (var dir in new[] { Vector3.forward, Vector3.right, Vector3.back, Vector3.left })
+                        if (Physics.Raycast(body, dir, out var h, 60f, 1, QueryTriggerInteraction.Ignore))
+                            rays.Append($" {dir}: {h.collider.name} {h.distance:0.0} m (normal {h.normal.x:0.00},{h.normal.z:0.00});");
+                    // The same with the walls' insides seen too: the first wall each way, and whether it's seen from inside.
+                    Physics.queriesHitBackfaces = true;
+                    for (int k = 0; k < 8; k++)
+                    {
+                        var dir = Quaternion.Euler(0f, k * 45f, 0f) * Vector3.forward;
+                        if (Physics.Raycast(body, dir, out var h, 3000f, 1, QueryTriggerInteraction.Ignore))
+                            rays.Append($" both-sided {k * 45}: {h.distance:0.0} m{(Vector3.Dot(h.normal, dir) > 0f ? " FROM INSIDE" : "")};");
+                    }
+                    var upHits = Physics.RaycastAll(body, Vector3.up, 800f, 1, QueryTriggerInteraction.Ignore);
+                    foreach (var h in upHits) rays.Append($" both-sided up: {h.point.y:0.0}{(h.normal.y > 0f ? " FROM INSIDE" : "")};");
+                    Physics.queriesHitBackfaces = false;
+                    var q = spot - RealCity.Origin;
+                    Check(true, $"probe {entry.name}: rays at {q.x:0},{q.z:0} (ground y {spot.y:0.00}):{rays}");
+                }
+            }
+            else if (part == "simcities" || part.StartsWith("simcity:"))
+            {
+                // Every lead open: the story done.
+                var d = game.Runs.Store.Data;
+                foreach (var m in MissionBook.All) MissionBook.Complete(d, m);
+                d.ending = "published";
+                game.Runs.Store.Save();
+                game.Runs.RefreshTerminals();
+                foreach (var slug in part == "simcities" ? new[] { "toronto", "palo-alto", "san-francisco", "new-york-city", "hangzhou", "dubai", "sydney", "washington-dc" }
+                                                         : new[] { part.Substring(8) })
+                {
+                    var entry = game.Real.Index?.cities == null ? null : Array.Find(game.Real.Index.cities, c => c.slug == slug);
+                    if (entry == null) { Check(false, $"{slug} is baked"); continue; }
+                    yield return SimCity(game, player, entry);
+                }
+            }
             else Check(false, $"a part called \"{part}\"");
         }
 
@@ -2239,6 +2857,7 @@ namespace RepoCity.EditorTools
                 yield return 0.3f;
                 runs.DispatchStory();
                 for (int i = 0; i < 200 && (session.State != RunState.Active || player.Frozen); i++) yield return 0.25f;
+                yield return null; // the run panel shows the run from the next frame
                 var firstContract = session.Contracts.Count > 0 ? session.Contracts[0].Def : null;
                 Check(session.State == RunState.Active && session.Mission == m1 && session.City == "Toronto" && session.Drill && session.RunId == lastRun + 1 &&
                       session.Integrity == 100 && session.Memory.Count == 0 && store.Data.activeRunId == session.RunId && session.Contracts.Count == 1 &&
@@ -2296,14 +2915,11 @@ namespace RepoCity.EditorTools
                         yield return 0.6f;
                         player.Current?.run?.Invoke();
                         for (int i = 0; i < 60 && (!runBug.bug.Fixed || player.Frozen); i++) yield return 0.25f;
-                        var away = runs.ExtractionPoint - runDoor.position;
-                        away.y = 0f;
                         Check(runs.Said.Contains("m1.fixed"), $"the fix gets mission 1's line: \"{StoryLines.Get("m1.fixed")}\"");
-                        Check(session.ExtractionOpen && session.Repairs == 1 && session.ContractsDone == 1 && runs.BeaconCount == 0 && runs.MarkerShown &&
-                              game.ActiveWaypoint?.label == "Extraction point" &&
+                        Check(session.ExtractionOpen && session.Repairs == 1 && session.ContractsDone == 1 && runs.BeaconCount == 0 &&
                               session.Memory.Count == 1 && session.Memory.Used == 2 && session.Memory.Carried[0].kind == ItemKind.CommitFragment,
                               $"fixing a bug in {bugRepo} completes the contract, puts a Commit Fragment (2 units) in memory ({session.Memory.Used}/{session.Memory.Capacity}) " +
-                              $"and opens the extraction point: a gold ring and waypoint {away.magnitude:N0} m from its door");
+                              "and opens the extraction");
                         var reward = session.Memory.Carried[0];
                         session.Bus.Raise(new BugFixed { runId = session.RunId, repoId = reward.repo, issue = reward.issue });
                         Check(session.Memory.Count == 1 && session.Repairs == 1, "the same repair reported twice rewards nothing more (the run's ledger)");
@@ -2311,6 +2927,14 @@ namespace RepoCity.EditorTools
                         yield return 0.5f;
                         player.Current?.run?.Invoke();
                         for (int i = 0; i < 40 && (interiorField.GetValue(game) != null || player.Frozen); i++) yield return 0.25f;
+                        yield return 0.3f;
+                        // The uplink comes up as he steps out of the door (inside, the city's streets are switched off): at
+                        // a street crossing along the streets, never a dead end (the playtest found one in a courtyard).
+                        var away = runs.ExtractionPoint - runDoor.position;
+                        away.y = 0f;
+                        Check(runs.MarkerShown && game.ActiveWaypoint?.label == "Extraction point" && away.magnitude > 60f && away.magnitude < 900f &&
+                              Walkability.ToStreet(game.Real.Roads, RealCity.Origin, runs.ExtractionPoint),
+                              $"out of the door, the uplink comes up: a gold ring and waypoint {away.magnitude:N0} m from its door, open to the city ({runs.ExitPlacement})");
                     }
                 }
 

@@ -27,7 +27,8 @@ namespace RepoCity
                 clips[name] = clip;
             }
             if (clip == null) return;
-            if (sources == null)
+            // Made again if the last ones were destroyed (a new Play session in the editor keeps statics, not objects).
+            if (sources == null || sources[0] == null)
             {
                 var go = new GameObject("Game sounds");
                 Object.DontDestroyOnLoad(go);

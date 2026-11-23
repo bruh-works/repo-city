@@ -55,6 +55,14 @@ namespace RepoCity.Run
 
         public bool GhostSpot(out Vector3 at) { at = ghostAt; return ghostRoot != null; }
 
+        /// <summary>For tests: the ground spot the game uses at a labeled landmark in this city (a mast's, a ghost's stop, a shard's).</summary>
+        public bool PlaceSpot(string landmark, out Vector3 at)
+        {
+            at = default;
+            var l = Landmark(landmark);
+            return l != null && MastGround(l, out at);
+        }
+
         void UpdateRoam()
         {
             bool roaming = game.InRealCity && game.Real.Manifest != null && !Session.InRun;

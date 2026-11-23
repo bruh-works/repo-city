@@ -525,6 +525,11 @@ namespace RepoCity
             bool borrowed = false;
             if (!found && toReal && realCity.Doors.Count > 0) { door = realCity.Doors[0]; found = borrowed = true; }
             if (!found) toReal = false;
+            // Only the real city switched on from here (the screen is black): the checks for doors he can walk away from,
+            // the contracts' doors and the arrival must see its buildings and nothing of Repo City's.
+            if (toReal) { city.SetVisible(false); realCity.SetVisible(true); }
+            // Never out of a door in a closed courtyard: the nearest door he can walk away from instead.
+            if (toReal) door = runs.Accessible(door);
             if (!toReal && !TryCodeDoor(repo, out door)) door = lastDoorInfo;
             if (deploying && !toReal) { runs.Session.Cancel(); deploying = false; } // the city didn't load: no run
             // The run's contracts. From a repo's own table: the ones nearest its tower. From the Dispatch terminal: come

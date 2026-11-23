@@ -219,6 +219,7 @@ namespace RepoCity
             var graph = squad.Graph;
             RunLog("OW_ARRIVED", $"{{\"run\":{s.RunId},\"drill\":{B(s.Drill)},\"nodes\":{graph?.NodeCount ?? 0},\"reachable\":{(graph != null ? graph.Reachable(arrival) : 0)}," +
                                  $"\"deadEndsJoined\":{graph?.DeadEndsJoined ?? 0},\"crossingsJoined\":{graph?.CrossingsJoined ?? 0},\"pieces\":{graph?.Pieces ?? 0},\"dropped\":{graph?.Dropped ?? 0}," +
+                                 $"\"buildMs\":{graph?.BuildMs ?? 0},\"cutMs\":{graph?.BlockedMs ?? 0},\"cut\":{graph?.Blocked ?? 0}," +
                                  $"\"agents\":{squad.Agents.Count},\"state\":\"{first?.Current}\",\"away\":{F(first != null ? Flat(first.transform.position - arrival) : 0f)}," +
                                  $"\"patches\":{s.Memory.CountOf(Run.ItemKind.PatchModule)},\"panel\":\"{Esc(game.RunHudText.Replace("\n", " / "))}\"}}");
 

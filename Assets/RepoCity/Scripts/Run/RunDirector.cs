@@ -185,7 +185,8 @@ namespace RepoCity.Run
         {
             var mission = Session.Mission;
             int count = mission != null ? mission.contracts : Session.Drill ? ContractBook.DrillContracts : ContractBook.RunContracts;
-            return ContractBook.Pick(game.Real.Manifest.slug, count, def => ContractDoor(def, out var door) ? door.position : (Vector3?)null, from);
+            // Only contracts whose tower door he can walk to from the streets.
+            return ContractBook.Pick(game.Real.Manifest.slug, count, def => ContractDoor(def, out var door) && DoorReachable(door) ? door.position : (Vector3?)null, from);
         }
 
         /// <summary>
@@ -201,20 +202,23 @@ namespace RepoCity.Run
             // A mission whose objective is a landmark (mission 6's mast, 7's shard, 8's tower): a walk from it, never at it.
             // (The first tower is the city's most-starred repo, and in D.C. and Sydney that's the objective's own.)
             else if (MissionPlace(out var place)) { target = place; want = 380f; tooClose = 200f; }
-            else return doors[0];
+            else return Accessible(doors[0]);
             var taken = new HashSet<int>();
             if (contracts != null) foreach (var def in contracts) taken.Add(RepoIndex(def.repo));
-            int best = 0;
-            float bestScore = float.MaxValue;
+            var order = new List<int>();
+            var score = new float[doors.Count];
             for (int i = 0; i < doors.Count; i++)
             {
                 var d = doors[i].position - target;
                 d.y = 0f;
                 float dist = d.magnitude;
-                float score = Mathf.Abs(dist - want) + (dist < tooClose ? 1000f : 0f) + (taken.Contains(doors[i].repoIndex) ? 5000f : 0f);
-                if (score < bestScore) { bestScore = score; best = i; }
+                score[i] = Mathf.Abs(dist - want) + (dist < tooClose ? 1000f : 0f) + (taken.Contains(doors[i].repoIndex) ? 5000f : 0f);
+                order.Add(i);
             }
-            return doors[best];
+            order.Sort((a, b) => score[a].CompareTo(score[b]));
+            // The best-placed door he can walk away from (never one closed in).
+            foreach (int i in order) if (DoorReachable(doors[i])) return doors[i];
+            return doors[order[0]];
         }
 
         // The landmark a mission's objective stands at (its tower page, shard or transmitter), if it names one.
@@ -245,8 +249,11 @@ namespace RepoCity.Run
             Alarms = 0;
             Said.Clear();
             ResetTutorialRun();
+            runGraph = null;
+            exitsPending = false;
             if (e.runId != Session.RunId || !game.InRealCity) return;
             var arrival = game.Player.transform.position;
+            runCenter = arrival;
             Field.KeepClear(arrival, 8f); // where he came out
             float quiet = CityNoise.Scale(CityNoise.Of(Store.Data, game.Real.Manifest.slug));
             Squad.NoiseScale = quiet;
@@ -276,6 +283,9 @@ namespace RepoCity.Run
             // Repo Man brings a Patch Module: until the Dispatch loadout exists, every mission after the drill starts with
             // one. It takes memory, is lost if the run fails, and scores nothing.
             bool overwriters = mission != null ? mission.overwriters : !Session.Drill;
+            // No Overwriters (the drill) or not yet (a quiet mission): the run's own street graph now, during the arrival,
+            // for its uplinks later (the Overwriters' graph serves otherwise).
+            if (!overwriters || (mission != null && mission.quiet)) RouteGraph();
             if (!overwriters) return;
             var patch = Items.Of(ItemKind.PatchModule, $"{Session.RunId}:loadout:patch");
             patch.value = 0;
@@ -434,6 +444,7 @@ namespace RepoCity.Run
             if (ScreenOpen && Session.State == RunState.Deploying) DismissScreen(); // a new run closes the last one's screen
             if (Session.PendingOffer.HasValue && !OfferOpen && Session.ClockRunning && game.Started && !game.Paused && !game.Busy)
                 StartCoroutine(OfferMenu());
+            UpdatePendingExits();
             UpdateExtraction();
             UpdateTowerPage();
             UpdateTransmitters();
@@ -706,7 +717,20 @@ namespace RepoCity.Run
         void OnExtractionOpened(ref ExtractionOpened e)
         {
             if (e.runId != Session.RunId || !game.InRealCity) return;
-            PlaceExits(game.OutdoorPosition); // inside a building, measure from its door
+            // Inside a building the city is switched off, so its streets can't be checked for an uplink's spot: the
+            // uplinks come up as he steps out of the door (measured from it).
+            if (game.Inside) { exitsPending = true; return; }
+            PlaceExits(game.OutdoorPosition);
+        }
+
+        bool exitsPending;
+
+        // The uplinks that opened while he was inside, once he's out.
+        void UpdatePendingExits()
+        {
+            if (!exitsPending || game.Inside || !game.InRealCity || !Session.ClockRunning) return;
+            exitsPending = false;
+            PlaceExits(game.OutdoorPosition);
         }
 
         // ---------- full memory: Replace or Leave ----------

@@ -64,20 +64,21 @@ namespace RepoCity.Run
         void PlaceExits(Vector3 from)
         {
             RemoveExits();
+            ExitPlacement = "";
             var doors = game.Real.Doors;
             if (doors.Count == 0) return;
             var m = Session.Mission;
             if (m != null && m.ExitsWithConditions)
             {
-                AddExit(ExitKind.Far, doors[DoorAt(from, FarDistance, FarMin, null)], RunSession.HoldSeconds);
-                AddExit(ExitKind.LastChance, doors[DoorAt(from, LastDistance, LastMin, exits[0].at)], LastChanceHold);
+                AddExit(ExitKind.Far, ExitSpot(from, FarDistance, FarMin, null), RunSession.HoldSeconds);
+                AddExit(ExitKind.LastChance, ExitSpot(from, LastDistance, LastMin, exits[0].at), LastChanceHold);
             }
             else if (m != null && m.exits == "key")
             {
-                AddExit(ExitKind.Key, doors[DoorAt(from, KeyDistance, KeyMin, null)], RunSession.HoldSeconds);
-                AddExit(ExitKind.Far, doors[DoorAt(from, FarDistance, FarMin, exits[0].at)], RunSession.HoldSeconds);
+                AddExit(ExitKind.Key, ExitSpot(from, KeyDistance, KeyMin, null), RunSession.HoldSeconds);
+                AddExit(ExitKind.Far, ExitSpot(from, FarDistance, FarMin, exits[0].at), RunSession.HoldSeconds);
             }
-            else AddExit(ExitKind.Uplink, doors[DoorAt(from, PreferredDistance, MinDistance, null)], RunSession.HoldSeconds);
+            else AddExit(ExitKind.Uplink, ExitSpot(from, PreferredDistance, MinDistance, null), RunSession.HoldSeconds);
             ExtractionPoint = exits[0].at;
             foreach (var e in exits)
             {
@@ -87,27 +88,122 @@ namespace RepoCity.Run
             PointWaypoint();
         }
 
+        /// <summary>For tests: how this run's uplinks were placed (street spots and how far along the streets, or door fronts).</summary>
+        public string ExitPlacement { get; private set; } = "";
+
+        // An uplink's spot (the gameplay plan, section 3, item 3: exits from the road graph, with ground, clearance and roof
+        // checks): a street crossing about "preferred" meters from "from" along the streets, never under "min", so the way
+        // there is a way along streets, never a dead end, a courtyard or an alley behind the blocks (mission 1's playtest:
+        // a tower's door front could be all three). It's open ground with room for the ring and open sky above, inside the
+        // map, away from "avoid" and the pages. Only with no streets at all, a tower's door front as before.
+        Vector3 ExitSpot(Vector3 from, float preferred, float min, Vector3? avoid)
+        {
+            var graph = RouteGraph();
+            if (graph != null)
+            {
+                var spots = graph.Reach(from, preferred * 2.5f + 200f);
+                spots.Sort((a, b) => SpotScore(a, preferred).CompareTo(SpotScore(b, preferred)));
+                foreach (var s in spots)
+                {
+                    if (s.ways < 2 || s.meters < min) continue;
+                    var p = s.at;
+                    if (avoid.HasValue && Flat(p - avoid.Value) < 140f) continue;
+                    bool byPage = false;
+                    foreach (var pg in pages) if (Flat(p - pg.at) < 30f) byPage = true;
+                    if (byPage || !ExitGround(ref p)) continue;
+                    ExitPlacement += (ExitPlacement.Length > 0 ? ", " : "") + $"a street {(s.ways >= 3 ? "crossing" : "spot")} {s.meters:0} m along the streets";
+                    return p;
+                }
+            }
+            var door = game.Real.Doors[DoorAt(from, preferred, min, avoid)];
+            ExitPlacement += (ExitPlacement.Length > 0 ? ", " : "") + "a door front (no street spot fit)";
+            return door.position + door.outward * 5f;
+        }
+
+        // Nearest the wanted distance along the streets; a crossing (three or more streets meet) before a street running on.
+        static float SpotScore((Vector3 at, float meters, int ways) s, float preferred) =>
+            Mathf.Abs(s.meters - preferred) + (s.ways >= 3 ? 0f : 80f);
+
+        // Room for the ring: street-level ground with no building inside the ring at body height, open sky above it (no
+        // roof or overpass), and inside the map with a margin.
+        bool ExitGround(ref Vector3 p)
+        {
+            if (!CorruptionField.OpenGround(ref p)) return false;
+            const int buildings = 1 << 0;
+            float room = Radius + 0.8f;
+            if (Physics.CheckBox(p + Vector3.up * 1.8f, new Vector3(room, 0.7f, room), Quaternion.identity, buildings, QueryTriggerInteraction.Ignore)) return false;
+            if (Physics.Raycast(p + Vector3.up * 3f, Vector3.up, 80f, buildings, QueryTriggerInteraction.Ignore)) return false;
+            var area = game.Real.Area;
+            return p.x > area.xMin + 50f && p.x < area.xMax - 50f && p.z > area.yMin + 50f && p.z < area.yMax - 50f;
+        }
+
+        readonly Dictionary<int, bool> doorReach = new Dictionary<int, bool>();
+        string doorReachCity = "";
+
+        /// <summary>
+        /// A tower door he can walk away from (and to): its front is open to the city (Walkability.ToStreet: a road
+        /// within 150 m, and a walk of standing room 100 m away), not a closed courtyard or a gap. Worked out once per
+        /// door per city.
+        /// </summary>
+        public bool DoorReachable(CityDoors.Door door)
+        {
+            string city = game.Real.Manifest != null ? game.Real.Manifest.slug : "";
+            if (city != doorReachCity) { doorReach.Clear(); doorReachCity = city; }
+            if (doorReach.TryGetValue(door.repoIndex, out bool ok)) return ok;
+            Physics.SyncTransforms(); // a city just built: its colliders where the checks can see them
+            ok = Walkability.ToStreet(game.Real.Roads, RealCity.Origin, door.position + door.outward * 1.6f);
+            doorReach[door.repoIndex] = ok;
+            return ok;
+        }
+
+        /// <summary>This door if he can walk away from it, else the nearest one he can, so nobody comes out trapped.</summary>
+        public CityDoors.Door Accessible(CityDoors.Door door)
+        {
+            if (DoorReachable(door)) return door;
+            var doors = game.Real.Doors;
+            var order = new List<int>();
+            for (int i = 0; i < doors.Count; i++) order.Add(i);
+            order.Sort((a, b) => Flat(doors[a].position - door.position).CompareTo(Flat(doors[b].position - door.position)));
+            foreach (int i in order) if (DoorReachable(doors[i])) return doors[i];
+            return door;
+        }
+
+        StreetGraph runGraph;
+        Vector3 runCenter;
+
+        /// <summary>The streets around this run: the Overwriters' graph, or the run's own when there are none (the drill).</summary>
+        public StreetGraph Streets => RouteGraph();
+
+        StreetGraph RouteGraph()
+        {
+            if (Squad.Graph != null) return Squad.Graph;
+            if (runGraph == null && game.InRealCity && game.Real.Roads != null && game.Real.Roads.Count > 0)
+                runGraph = new StreetGraph(game.Real.Roads, RealCity.Origin, runCenter, OverwriterSquad.GraphRadius);
+            return runGraph;
+        }
+
         // A tower's front door about "preferred" meters away (never under "min"), and not next to "avoid": validated open
         // ground at street level (the bake keeps 8 m clear in front of it). Never inside a building.
         int DoorAt(Vector3 from, float preferred, float min, Vector3? avoid)
         {
             var doors = game.Real.Doors;
-            int best = 0;
-            float bestScore = float.MaxValue;
+            var order = new List<(int i, float score)>();
             for (int i = 0; i < doors.Count; i++)
             {
                 float dist = Flat(doors[i].position - from);
                 float score = Mathf.Abs(dist - preferred) + (dist < min ? 1000f : 0f);
                 if (avoid.HasValue && Flat(doors[i].position - avoid.Value) < 140f) score += 2000f;
                 foreach (var p in pages) if (Flat(doors[i].position - p.at) < 20f) score += 500f; // not a page's own tower
-                if (score < bestScore) { bestScore = score; best = i; }
+                order.Add((i, score));
             }
-            return best;
+            order.Sort((a, b) => a.score.CompareTo(b.score));
+            foreach (var (i, _) in order) if (DoorReachable(doors[i])) return i;
+            return order.Count > 0 ? order[0].i : 0;
         }
 
-        Exit AddExit(ExitKind kind, CityDoors.Door door, float hold)
+        Exit AddExit(ExitKind kind, Vector3 at, float hold)
         {
-            var e = new Exit { kind = kind, at = door.position + door.outward * 5f, hold = hold };
+            var e = new Exit { kind = kind, at = at, hold = hold };
             e.open = ShouldBeOpen(e);
             exits.Add(e);
             BuildExitMarker(e);
@@ -290,8 +386,7 @@ namespace RepoCity.Run
             for (int k = 0; k < count; k++)
             {
                 float want = 200f + 100f * k;
-                int best = -1;
-                float bestScore = float.MaxValue;
+                var order = new List<(int i, float score)>();
                 for (int i = 0; i < doors.Count; i++)
                 {
                     if (picked.Contains(i)) continue;
@@ -299,8 +394,13 @@ namespace RepoCity.Run
                     if (dist < 120f) continue;
                     float score = Mathf.Abs(dist - want);
                     foreach (int j in picked) if (Flat(doors[i].position - doors[j].position) < 140f) score += 1000f;
-                    if (score < bestScore) { bestScore = score; best = i; }
+                    order.Add((i, score));
                 }
+                order.Sort((a, b) => a.score.CompareTo(b.score));
+                // The best-placed tower whose door front he can walk to from the streets (never a closed courtyard).
+                int best = -1;
+                foreach (var (i, _) in order) if (DoorReachable(doors[i])) { best = i; break; }
+                if (best < 0 && order.Count > 0) best = order[0].i;
                 if (best < 0) break;
                 picked.Add(best);
                 var door = doors[best];
