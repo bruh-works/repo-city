@@ -33,6 +33,17 @@ namespace RepoCity.Run
         /// <summary>Upgrade terminal tiers bought, and the score spent on them (score stays the lifetime total).</summary>
         public List<UpgradeTier> upgrades = new List<UpgradeTier>();
         public int spent;
+        /// <summary>The Archive terminal's entries (story line ids), read or not.</summary>
+        public List<ArchiveEntry> archive = new List<ArchiveEntry>();
+        /// <summary>Transmitters silenced for good ("city-slug:landmark"); each one lowers its city's Noise.</summary>
+        public List<string> silenced = new List<string>();
+        /// <summary>Side missions whose lead opened early (their ghost met, their topic's first packet caught), and the ones done.</summary>
+        public List<string> leads = new List<string>();
+        public List<string> sidesDone = new List<string>();
+        /// <summary>The lead Dispatch is following ("" none).</summary>
+        public string tracked = "";
+        /// <summary>Mission 8's choice: "published", "kept", or "" before it.</summary>
+        public string ending = "";
     }
 
     [Serializable]
@@ -110,6 +121,13 @@ namespace RepoCity.Run
             Data.unlocked ??= new List<string>();
             Data.upgrades ??= new List<UpgradeTier>();
             Data.seen ??= new List<string>();
+            Data.archive ??= new List<ArchiveEntry>();
+            Data.silenced ??= new List<string>();
+            Data.leads ??= new List<string>();
+            Data.sidesDone ??= new List<string>();
+            Data.tracked ??= "";
+            Data.ending ??= "";
+            foreach (var unlock in Data.unlocked) ArchiveBook.FileUnlock(Data, unlock); // a mission done before the Archive
             // Saves from before the missions: the drill extracted is mission 1 done.
             if (Data.extractions > 0) MissionBook.Complete(Data, MissionBook.Get("m1"));
             if (Data.banked == null || Data.banked.Length != Items.Kinds)

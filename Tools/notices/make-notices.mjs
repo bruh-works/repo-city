@@ -146,6 +146,8 @@ No code was copied from these; Repo City's own code follows their designs and na
   https://github.com/ashblue/unity-quest-journal
 - Mission 3's merge console, Lights Out's rules and levels: Firnox/LightsOut, its three-part Unity tutorial (Unlicense),
   https://github.com/Firnox/LightsOut
+- Mission 5's link console, the rules of Net: Simon Tatham's Portable Puzzle Collection (MIT), mirrored at
+  https://github.com/ghewgill/puzzles
 - Repo Man decompiling as Integrity falls, the body cut away below a noisy line with a glowing edge (written in our own
   CodeSkin shader): daniel-ilett/dissolve-urp, its dissolve Shader Graph (MIT), https://github.com/daniel-ilett/dissolve-urp
 - The map filter's chips written as search qualifiers (\`language:Rust\`, \`city:Berlin, Germany\`), and typing one to

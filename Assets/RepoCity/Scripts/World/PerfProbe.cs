@@ -192,6 +192,7 @@ namespace RepoCity
             runs.Squad.enabled = true;
             yield return OverwriterTest(game, toronto);
             yield return MissionTest(game);
+            yield return RoamTest(game);
             RunLog("DONE", "{}");
             benchRunning = false;
         }
@@ -459,6 +460,24 @@ namespace RepoCity
             yield return new WaitForSecondsRealtime(1.2f);
             runs.DismissScreen();
             yield return new WaitForSecondsRealtime(0.5f);
+        }
+
+        // 7. Free roam's side content in the browser (block 3): Toronto's mast, reading spot, ghost and the rumor packets
+        // riding its streets, with the frame rate while they're all up.
+        IEnumerator RoamTest(RepoCityGame game)
+        {
+            var runs = game.Runs;
+            var toronto = Array.Find(game.Real.Index.cities, c => c.slug == "toronto");
+            if (toronto == null) { RunLog("ROAM", "{\"error\":\"no Toronto\"}"); yield break; }
+            yield return game.Travel(toronto);
+            float t0 = Time.realtimeSinceStartup;
+            while ((runs.PacketCount == 0 || game.Player.Frozen) && Time.realtimeSinceStartup - t0 < 8f) yield return null;
+            yield return new WaitForSecondsRealtime(1f);
+            var window = new FrameWindow();
+            yield return window.Measure(3f);
+            RunLog("ROAM", $"{{\"city\":\"{game.Real.Manifest?.slug}\",\"masts\":{runs.MastCount},\"readings\":{runs.ReadingCount},\"ghost\":\"{runs.GhostName}\"," +
+                           $"\"packets\":{runs.PacketCount},\"panel\":\"{Esc(game.RunHudText.Replace("\n", " / "))}\",\"frames\":{window.Json()}}}");
+            yield return new WaitForSecondsRealtime(1.2f);
         }
 
         // Frame times over a few seconds: the average, the 95th percentile, the worst, and the garbage collector's runs.

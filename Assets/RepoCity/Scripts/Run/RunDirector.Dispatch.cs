@@ -7,13 +7,13 @@ using UnityEngine.InputSystem;
 namespace RepoCity.Run
 {
     /// <summary>The Dispatch menu's tabs (the gameplay plan, section 2).</summary>
-    public enum DispatchTab { Story, Contracts, Travel }
+    public enum DispatchTab { Story, Contracts, Travel, Leads }
 
     // The hub's terminals: Dispatch (three tabs: the next story mission with its briefing, the repeatable contract runs,
     // and free-roam travel) and the Upgrade terminal (banked score for upgrades, once mission 2 opens it).
     public partial class RunDirector
     {
-        static readonly string[] TabNames = { "STORY", "CONTRACTS", "TRAVEL" };
+        static readonly string[] TabNames = { "STORY", "CONTRACTS", "TRAVEL", "LEADS" };
 
         /// <summary>The Dispatch tab showing (or last shown).</summary>
         public DispatchTab Tab { get; private set; }
@@ -24,7 +24,22 @@ namespace RepoCity.Run
         /// <summary>The Upgrade terminal is on the plaza (after mission 2).</summary>
         public bool UpgradeShown => upgradeTerminal != null && upgradeTerminal.activeSelf;
 
-        GameObject upgradeTerminal, upgradeLabel;
+        GameObject upgradeTerminal, upgradeLabel, archiveTerminal, archiveLabel;
+
+        /// <summary>The Archive terminal's reader is up.</summary>
+        public bool ArchiveOpen { get; private set; }
+        /// <summary>Where Repo Man stands to use the Archive terminal, by the Dispatch desk.</summary>
+        public Vector3 ArchiveSpot { get; private set; }
+        /// <summary>The Archive terminal is on the plaza (after mission 3).</summary>
+        public bool ArchiveShown => archiveTerminal != null && archiveTerminal.activeSelf;
+        /// <summary>The Archive's section showing (ArchiveBook.Relay, Report, Ghosts, Shards, Ledger).</summary>
+        public int ArchiveSection { get; private set; }
+        int? testArchiveSection;
+        bool testArchiveClose;
+
+        /// <summary>For tests: show this section of the open Archive (4: the run history), or close it.</summary>
+        public void ArchiveShow(int section) => testArchiveSection = section;
+        public void ArchiveClose() => testArchiveClose = true;
         DispatchTab? testTab;
         bool testStory;
         string testTravel, upgradeChoice;
@@ -38,10 +53,68 @@ namespace RepoCity.Run
         public void DispatchTravel(string slug) => testTravel = slug;
         /// <summary>For tests: close the open Dispatch menu, as Esc does.</summary>
         public void DispatchClose() => testClose = true;
+        /// <summary>For tests: pick the open Dispatch menu's loadout.</summary>
+        public void DispatchLoadout(int patches, int keys) => testLoadout = (patches, keys);
+        (int, int)? testLoadout;
+
+        // The loadouts the stash allows (up to two items: Patch Modules and Dependency Keys), for L to cycle through.
+        List<(int patches, int keys)> Loadouts()
+        {
+            var d = Store.Data;
+            int p = d.banked[(int)ItemKind.PatchModule], k = d.banked[(int)ItemKind.DependencyKey];
+            var list = new List<(int, int)>();
+            for (int a = 0; a <= 2; a++)
+                for (int b = 0; a + b <= 2; b++)
+                    if (a <= p && b <= k) list.Add((a, b));
+            return list;
+        }
+
+        static string LoadoutText((int patches, int keys) l)
+        {
+            var parts = new List<string>();
+            if (l.patches > 0) parts.Add($"{l.patches} {Items.Plural(ItemKind.PatchModule, l.patches)}");
+            if (l.keys > 0) parts.Add($"{l.keys} {Items.Plural(ItemKind.DependencyKey, l.keys)}");
+            return parts.Count == 0 ? "nothing" : string.Join(" and ", parts);
+        }
         /// <summary>For tests: buy this upgrade in the open Upgrade menu (or close it with null).</summary>
         public void UpgradeChoose(string id) { if (id == null) upgradeClose = true; else upgradeChoice = id; }
 
-        bool TabOpen(DispatchTab tab) => tab == DispatchTab.Story || MissionBook.Unlocked(Store.Data, tab == DispatchTab.Contracts ? "contracts" : "travel");
+        bool TabOpen(DispatchTab tab) => tab == DispatchTab.Story ||
+                                         MissionBook.Unlocked(Store.Data, tab == DispatchTab.Contracts ? "contracts" : tab == DispatchTab.Travel ? "travel" : "leads");
+
+        /// <summary>For tests: follow this lead from the open Dispatch menu (travel to its city and track it).</summary>
+        public void DispatchLead(string id) => testLead = id;
+        string testLead;
+
+        // The Leads tab's list: every side mission whose lead is open, by city, the unfinished ones first.
+        List<SideDef> OpenLeads()
+        {
+            var d = Store.Data;
+            var list = new List<SideDef>();
+            foreach (var s in WorldBook.Sides) if (WorldBook.LeadOpen(d, s)) list.Add(s);
+            list.Sort((a, b) => WorldBook.SideDone(d, a.id).CompareTo(WorldBook.SideDone(d, b.id)));
+            return list;
+        }
+
+        /// <summary>What a lead asks for now, for the Leads tab and the free-roam panel.</summary>
+        public string LeadObjective(SideDef s)
+        {
+            var d = Store.Data;
+            if (WorldBook.SideDone(d, s.id)) return "done";
+            if (s.kind == "rumor")
+            {
+                foreach (var r in WorldBook.Rumors)
+                    if (r.side == s.id) return StoryLines.Get("side.rumor.obj", ("topic", r.title), ("n", WorldBook.Caught(d, r.topic).ToString()));
+                return "";
+            }
+            if (s.kind == "mast")
+            {
+                foreach (var m in WorldBook.Masts) if (m.side == s.id) return StoryLines.Get("side.tx.obj", ("landmark", m.landmark));
+                return "";
+            }
+            var g = WorldBook.GhostIn(s.city);
+            return g != null ? StoryLines.Get("ghost.obj.find", ("ghost", g.name), ("start", g.start)) : "";
+        }
 
         /// <summary>The repo a mission's briefing names: the first of its city's contracts whose repo still has a bug open.</summary>
         public string MissionRepo(MissionDef m)
@@ -80,9 +153,15 @@ namespace RepoCity.Run
             var parts = new List<string>();
             if (m.contracts > 0) parts.Add($"{m.contracts} crack{(m.contracts == 1 ? "" : "s")} to fix");
             if (m.pages > 0) parts.Add($"{m.pages} report pages to recover");
-            parts.Add(!m.overwriters ? "no Overwriters" : m.patrols > 0 ? $"{m.patrols} Overwriters on patrol" : "Overwriters, more as the stages pass");
-            if (m.HasPuzzle) parts.Add("a merge console at the crack");
+            if (!string.IsNullOrEmpty(m.transmitter)) parts.Add("a Grounded mast to silence");
+            if (!string.IsNullOrEmpty(m.shard)) parts.Add("a Core Shard to carry home");
+            parts.Add(!m.overwriters ? "no Overwriters" : m.quiet ? "Overwriters once you take it" : m.patrols > 0 ? $"{m.patrols} Overwriters on patrol"
+                    : "Overwriters, more as the stages pass");
+            if (m.HasPuzzle) parts.Add(m.puzzle == "pipes" ? "a link console at the crack" : "a merge console at the crack");
+            if (m.exits == "key") parts.Add("a key uplink");
             if (m.ExitsWithConditions) parts.Add("uplinks with conditions");
+            if (m.rolling) parts.Add("rumor storms");
+            if (m.weight) parts.Add("weight counts");
             if (m.signal) parts.Add("losing signal");
             return string.Join("   ", parts);
         }
@@ -114,6 +193,7 @@ namespace RepoCity.Run
             string city = CityName(next.city);
             sb.Append($"MISSION {next.number}: {next.title.ToUpperInvariant()}\n");
             sb.Append($"<color=#9fd9ae>{city}   {Clock(next.length)} on the clock   {Pressures(next)}</color>\n");
+            if (!string.IsNullOrEmpty(next.news) && StoryLines.Has(next.news)) sb.Append($"<color=#ffd27a>{StoryLines.Get(next.news)}</color>\n");
             string last = LastTry(next);
             if (last.Length > 0) sb.Append($"<color=#ffb36b>Last try: {last}. The mission's still open: go again.</color>\n");
             sb.Append("\nContribution Man:\n");
@@ -150,8 +230,9 @@ namespace RepoCity.Run
             byContracts.Sort((a, b) => Contracts(b).CompareTo(Contracts(a)));
             var byName = new List<RealCityEntry>(cities);
             byName.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
-            int contractPick = 0, travelPick = 0;
+            int contractPick = 0, travelPick = 0, loadoutPick = 0, leadPick = 0;
             RealCityEntry chosen = null;
+            Session.NextLoadout.Clear();
             MissionDef mission = null;
             bool travel = false;
             string refused = "";
@@ -187,7 +268,7 @@ namespace RepoCity.Run
                 string action = "E deploy";
                 if (!open)
                 {
-                    sb.Append($"{TabNames[(int)Tab][0]}{TabNames[(int)Tab].Substring(1).ToLowerInvariant()} open{(Tab == DispatchTab.Contracts ? "" : "s")} after mission 1.\n");
+                    sb.Append($"{TabNames[(int)Tab][0]}{TabNames[(int)Tab].Substring(1).ToLowerInvariant()} open{(Tab == DispatchTab.Travel ? "s" : "")} after mission 1.\n");
                     sb.Append("Finish the Story tab's first mission to use it.");
                     action = "";
                 }
@@ -204,7 +285,7 @@ namespace RepoCity.Run
                     {
                         int n = Contracts(byContracts[i]);
                         sb.Append(i == contractPick ? ">  " : "    ");
-                        sb.Append($"{byContracts[i].name}  ({n} contract{(n == 1 ? "" : "s")})");
+                        sb.Append($"{byContracts[i].name}  ({n} contract{(n == 1 ? "" : "s")}, Noise {CityNoise.Of(d, byContracts[i].slug)})");
                         if (n == 0) sb.Append("   nothing to repair: the exit opens on arrival");
                         sb.Append('\n');
                     }
@@ -216,6 +297,28 @@ namespace RepoCity.Run
                         sb.Append(pick.contracts.Length > 3 ? ", ..." : "");
                     }
                 }
+                else if (Tab == DispatchTab.Leads)
+                {
+                    var leads = OpenLeads();
+                    leadPick = Mathf.Clamp(leadPick + step, 0, Mathf.Max(0, leads.Count - 1));
+                    if (leads.Count == 0) { sb.Append("No leads yet."); action = ""; }
+                    else
+                    {
+                        action = "E travel there";
+                        int from = Mathf.Clamp(leadPick - 4, 0, Mathf.Max(0, leads.Count - 9));
+                        for (int i = from; i < leads.Count && i < from + 9; i++)
+                        {
+                            var s = leads[i];
+                            bool done = WorldBook.SideDone(Store.Data, s.id);
+                            sb.Append(i == leadPick ? ">  " : "    ");
+                            sb.Append(done ? $"<color=#6f8f7a>{s.title}  ({CityName(s.city)})   done</color>" : $"{s.title}  ({CityName(s.city)})");
+                            if (Store.Data.tracked == s.id && !done) sb.Append("   <color=#ffd27a>following</color>");
+                            sb.Append('\n');
+                        }
+                        var pickLead = leads[leadPick];
+                        sb.Append($"\n<color=#9fd9ae>\"{StoryLines.Get(pickLead.id + ".lead")}\"</color>\n{LeadObjective(pickLead)}");
+                    }
+                }
                 else
                 {
                     action = "E travel";
@@ -224,11 +327,32 @@ namespace RepoCity.Run
                     for (int i = 0; i < byName.Count; i++)
                     {
                         sb.Append(i == travelPick ? ">  " : "    ");
-                        sb.Append($"{byName[i].name}  ({byName[i].repoIds.Length} repos)\n");
+                        sb.Append($"{byName[i].name}  ({byName[i].repoIds.Length} repos, Noise {CityNoise.Of(d, byName[i].slug)})\n");
                     }
+                }
+                // The loadout, for a deploy: up to two stash items (they take memory, and a failed run loses them).
+                var loadouts = Loadouts();
+                if (testLoadout.HasValue)
+                {
+                    int at = loadouts.IndexOf(testLoadout.Value);
+                    loadoutPick = at >= 0 ? at : 0;
+                    testLoadout = null;
+                }
+                bool cycle = (kb != null && kb.lKey.wasPressedThisFrame) || (pad != null && pad.buttonNorth.wasPressedThisFrame);
+                if (cycle) loadoutPick = (loadoutPick + 1) % loadouts.Count;
+                loadoutPick = Mathf.Clamp(loadoutPick, 0, loadouts.Count - 1);
+                bool deployTab = open && (Tab == DispatchTab.Contracts || (Tab == DispatchTab.Story && next != null));
+                if (deployTab)
+                {
+                    var stash = Store.Data.banked;
+                    sb.Append($"\n\n<color=#9fd9ae>Loadout: {LoadoutText(loadouts[loadoutPick])}</color>   " +
+                              $"(stash: {stash[(int)ItemKind.PatchModule]} {Items.Plural(ItemKind.PatchModule, stash[(int)ItemKind.PatchModule])}, " +
+                              $"{stash[(int)ItemKind.DependencyKey]} {Items.Plural(ItemKind.DependencyKey, stash[(int)ItemKind.DependencyKey])})" +
+                              (loadouts.Count > 1 ? "   L change" : ""));
                 }
                 if (refused.Length > 0) sb.Append($"\n<color=#ffb36b>{refused}</color>");
                 string list = Tab == DispatchTab.Story || !open ? "" : "W/S choose   ";
+                if (Tab == DispatchTab.Leads && open && OpenLeads().Count == 0) list = "";
                 sb.Append($"\n\n{list}{(action.Length > 0 ? action + "   " : "")}A/D tabs   Esc cancel");
                 hud.SetScreen(sb.ToString());
 
@@ -243,6 +367,19 @@ namespace RepoCity.Run
                 {
                     testStory = false;
                     if (next != null) { mission = next; chosen = System.Array.Find(cities, c => c.slug == next.city); break; }
+                }
+                if (testLead != null)
+                {
+                    var lead = WorldBook.Side(testLead);
+                    testLead = null;
+                    if (lead != null && WorldBook.LeadOpen(Store.Data, lead))
+                    {
+                        Store.Data.tracked = lead.id;
+                        Store.Save();
+                        chosen = byName.Find(c => c.slug == lead.city);
+                        travel = chosen != null;
+                        break;
+                    }
                 }
                 if (testTravel != null)
                 {
@@ -264,6 +401,19 @@ namespace RepoCity.Run
                     }
                     else if (Tab == DispatchTab.Contracts) { chosen = byContracts[contractPick]; break; }
                     else if (Tab == DispatchTab.Travel) { chosen = byName[travelPick]; travel = true; break; }
+                    else if (Tab == DispatchTab.Leads)
+                    {
+                        var leads = OpenLeads();
+                        if (leads.Count > 0)
+                        {
+                            var lead = leads[Mathf.Clamp(leadPick, 0, leads.Count - 1)];
+                            Store.Data.tracked = lead.id;
+                            Store.Save();
+                            chosen = byName.Find(c => c.slug == lead.city);
+                            travel = chosen != null;
+                            if (travel) break;
+                        }
+                    }
                 }
                 if (testClose || (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.qKey.wasPressedThisFrame)) || (pad != null && pad.buttonEast.wasPressedThisFrame)) break;
                 yield return null;
@@ -274,8 +424,11 @@ namespace RepoCity.Run
             if (terminalLabel != null) terminalLabel.SetActive(true);
             yield return null; // the key that closed it doesn't also do something else
             if (chosen == null) { player.Frozen = false; yield break; }
-            if (travel) game.StartCoroutine(game.Travel(chosen));
-            else game.StartCoroutine(game.Deploy(chosen, mission));
+            if (travel) { game.StartCoroutine(game.Travel(chosen)); yield break; }
+            var chosenLoadout = Loadouts()[Mathf.Clamp(loadoutPick, 0, Loadouts().Count - 1)];
+            for (int i = 0; i < chosenLoadout.patches; i++) Session.NextLoadout.Add(ItemKind.PatchModule);
+            for (int i = 0; i < chosenLoadout.keys; i++) Session.NextLoadout.Add(ItemKind.DependencyKey);
+            game.StartCoroutine(game.Deploy(chosen, mission));
         }
 
         // A contract run's clock (the drill's 6:00 until the first extraction; story missions set their own).
@@ -283,39 +436,183 @@ namespace RepoCity.Run
 
         // ---------- the Upgrade terminal ----------
 
-        // A console on the plaza's other side, mirroring Dispatch: amber, "UPGRADES". Shown once mission 2 opens it.
-        void BuildUpgradeTerminal()
+        // A console on the plaza like Dispatch's, facing where a new game starts, in its own colors, hidden until opened.
+        GameObject SpawnTerminal(string name, string sign, Vector3 offset, Color body, Color edge, Color screen, Color ink,
+                                 out GameObject label, out Vector3 spot)
         {
             var spawn = game.PlazaSpawn;
-            var at = new Vector3(spawn.x + 5.5f, 0f, spawn.z + 6f);
+            var at = new Vector3(spawn.x + offset.x, 0f, spawn.z + offset.z);
             var toSpawn = spawn - at;
             toSpawn.y = 0f;
             var kit = new MeshKit();
-            var body = new Color(0.16f, 0.1f, 0.02f);
-            var edge = new Color(1.4f, 0.85f, 0.2f);
-            var screen = new Color(1.6f, 1.05f, 0.3f);
             kit.Box(new Vector3(0f, 0.5f, 0f), new Vector3(1.8f, 1.0f, 0.7f), body);
             kit.Box(new Vector3(0f, 1.02f, 0f), new Vector3(1.9f, 0.05f, 0.8f), edge);
             kit.Box(new Vector3(0f, 1.75f, -0.12f), new Vector3(1.7f, 1.05f, 0.08f), Quaternion.Euler(-12f, 0f, 0f), body);
             kit.Box(new Vector3(0f, 1.75f, -0.07f), new Vector3(1.5f, 0.85f, 0.04f), Quaternion.Euler(-12f, 0f, 0f), screen);
             kit.Box(new Vector3(-0.95f, 1.2f, 0f), new Vector3(0.06f, 2.4f, 0.06f), edge);
             kit.Box(new Vector3(0.95f, 1.2f, 0f), new Vector3(0.06f, 2.4f, 0.06f), edge);
-            upgradeTerminal = kit.Spawn("Upgrade terminal", null, game.glowMaterial);
-            upgradeTerminal.transform.SetPositionAndRotation(at, Quaternion.LookRotation(-toSpawn.normalized));
-            upgradeTerminal.AddComponent<BoxCollider>();
-            var label = InteriorBuilder.Label(upgradeTerminal.transform, "UPGRADES", new Vector3(0f, 2.75f, 0f), Quaternion.identity, 0.42f,
-                                              new Color(1f, 0.86f, 0.5f), TextAnchor.MiddleCenter);
-            label.gameObject.AddComponent<FaceCamera>();
-            upgradeLabel = label.gameObject;
-            UpgradeSpot = at + toSpawn.normalized * 1.4f;
-            upgradeTerminal.SetActive(false);
+            var terminal = kit.Spawn(name, null, game.glowMaterial);
+            terminal.transform.SetPositionAndRotation(at, Quaternion.LookRotation(-toSpawn.normalized));
+            terminal.AddComponent<BoxCollider>(); // solid: Repo Man stands at it, not in it
+            var text = InteriorBuilder.Label(terminal.transform, sign, new Vector3(0f, 2.75f, 0f), Quaternion.identity, 0.42f, ink, TextAnchor.MiddleCenter);
+            text.gameObject.AddComponent<FaceCamera>();
+            label = text.gameObject;
+            spot = at + toSpawn.normalized * 1.4f;
+            terminal.SetActive(false);
+            return terminal;
         }
 
-        /// <summary>Shows the terminals the save has opened (the Upgrade terminal after mission 2).</summary>
+        // Across the plaza from Dispatch: amber, "UPGRADES". Shown once mission 2 opens it.
+        void BuildUpgradeTerminal()
+        {
+            upgradeTerminal = SpawnTerminal("Upgrade terminal", "UPGRADES", new Vector3(5.5f, 0f, 6f), new Color(0.16f, 0.1f, 0.02f),
+                                            new Color(1.4f, 0.85f, 0.2f), new Color(1.6f, 1.05f, 0.3f), new Color(1f, 0.86f, 0.5f),
+                                            out upgradeLabel, out var spot);
+            UpgradeSpot = spot;
+        }
+
+        // By the Dispatch desk (the story's word for it): blue, "ARCHIVE". Shown once mission 3 opens it.
+        void BuildArchiveTerminal()
+        {
+            archiveTerminal = SpawnTerminal("Archive terminal", "ARCHIVE", new Vector3(-9.5f, 0f, 2.5f), new Color(0.02f, 0.07f, 0.16f),
+                                            new Color(0.3f, 0.8f, 1.6f), new Color(0.45f, 1.1f, 1.8f), new Color(0.6f, 0.85f, 1f),
+                                            out archiveLabel, out var spot);
+            ArchiveSpot = spot;
+        }
+
+        /// <summary>Shows the terminals the save has opened (Upgrade after mission 2, Archive after mission 3).</summary>
         public void RefreshTerminals()
         {
             if (upgradeTerminal != null) upgradeTerminal.SetActive(MissionBook.Unlocked(Store.Data, "upgrade"));
+            if (archiveTerminal != null) archiveTerminal.SetActive(MissionBook.Unlocked(Store.Data, "archive"));
         }
+
+        // ---------- the Archive terminal ----------
+
+        /// <summary>The Archive terminal's prompt: in Repo City, between runs, standing at it.</summary>
+        public Interaction ArchiveInteraction(Vector3 position)
+        {
+            if (!ArchiveShown || game.InRealCity || game.Inside || Session.InRun || MenuOpen) return null;
+            var d = position - ArchiveSpot;
+            d.y = 0f;
+            if (d.sqrMagnitude > 2.2f * 2.2f) return null;
+            int unread = ArchiveBook.Unread(Store.Data);
+            return new Interaction { prompt = unread > 0 ? $"E  Archive: {unread} new" : "E  Archive", run = () => StartCoroutine(ArchiveMenu()) };
+        }
+
+        IEnumerator ArchiveMenu()
+        {
+            ArchiveOpen = true;
+            if (archiveLabel != null) archiveLabel.SetActive(false);
+            var player = game.Player;
+            player.Frozen = true;
+            var d = Store.Data;
+            // Open on the first section with something unread, else the report.
+            ArchiveSection = ArchiveBook.Report;
+            for (int i = ArchiveBook.Shards; i >= 0; i--) if (ArchiveBook.Unread(d, i) > 0) ArchiveSection = i;
+            int selected = 0;
+            string aside = null; // an entry Contribution Man has something to say about, while it's open
+            yield return null; // the E that opened it doesn't also close it
+            while (ArchiveOpen)
+            {
+                var kb = Keyboard.current;
+                var pad = Gamepad.current;
+                int side = 0, step = 0;
+                if (kb != null)
+                {
+                    if (kb.aKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame) side--;
+                    if (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame) side++;
+                    if (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame) step--;
+                    if (kb.sKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame) step++;
+                }
+                if (pad != null)
+                {
+                    if (pad.leftShoulder.wasPressedThisFrame || pad.dpad.left.wasPressedThisFrame) side--;
+                    if (pad.rightShoulder.wasPressedThisFrame || pad.dpad.right.wasPressedThisFrame) side++;
+                    if (pad.dpad.up.wasPressedThisFrame) step--;
+                    if (pad.dpad.down.wasPressedThisFrame) step++;
+                }
+                int sections = ArchiveBook.SectionKeys.Length;
+                if (side != 0) { ArchiveSection = (ArchiveSection + side + sections) % sections; selected = 0; }
+                if (testArchiveSection.HasValue) { ArchiveSection = Mathf.Clamp(testArchiveSection.Value, 0, sections - 1); selected = 0; testArchiveSection = null; }
+
+                var sb = new StringBuilder($"{StoryLines.Get("archive.title")}   <color=#8fb0c8>{StoryLines.Get("archive.sub")}</color>\n");
+                for (int i = 0; i < sections; i++)
+                {
+                    int unread = i < ArchiveBook.Ledger ? ArchiveBook.Unread(d, i) : 0;
+                    string tab = StoryLines.Get($"archive.sec.{ArchiveBook.SectionKeys[i]}") + (unread > 0 ? $" ({unread})" : "");
+                    sb.Append(i == ArchiveSection ? $"<color=#e2f2ff>[ {tab} ]</color>   " : $"<color=#6f8fa8>{tab}</color>   ");
+                }
+                sb.Append("\n\n");
+                if (ArchiveSection == ArchiveBook.Ledger)
+                {
+                    // The last runs, newest first.
+                    var h = d.history;
+                    if (h.Count == 0) sb.Append(StoryLines.Get("archive.empty.ledger")).Append('\n');
+                    for (int i = h.Count - 1, shown = 0; i >= 0 && shown < 12; i--, shown++)
+                    {
+                        var r = h[i];
+                        var m = MissionBook.Get(r.mission);
+                        string what = !string.IsNullOrEmpty(r.message) ? r.message : m != null ? $"mission {m.number}, {m.title}" : "";
+                        string city = string.IsNullOrEmpty(r.city) ? "(the page closed)" : r.city;
+                        sb.Append($"#{r.runId}   {city}   {Ending(r.end)}   {Cut(what, 52)}{(r.score > 0 ? $"   +{r.score}" : "")}\n");
+                    }
+                }
+                else
+                {
+                    var entries = ArchiveBook.In(d, ArchiveSection);
+                    if (ArchiveSection == ArchiveBook.Report)
+                        sb.Append($"<color=#8fb0c8>{StoryLines.Get("archive.report.count", ("n", entries.Count.ToString()))}   {StoryLines.Get("archive.report.note")}</color>\n");
+                    if (entries.Count == 0) sb.Append(StoryLines.Get($"archive.empty.{ArchiveBook.SectionKeys[ArchiveSection]}")).Append('\n');
+                    else
+                    {
+                        selected = Mathf.Clamp(selected + step, 0, entries.Count - 1);
+                        // A window of the list around the selection, so a long one fits.
+                        int from = Mathf.Clamp(selected - 3, 0, Mathf.Max(0, entries.Count - 7));
+                        for (int i = from; i < entries.Count && i < from + 7; i++)
+                        {
+                            var e = entries[i];
+                            sb.Append(i == selected ? ">  " : "    ");
+                            if (!e.read) sb.Append($"<color=#ffd27a>{StoryLines.Get("archive.new")}</color>  ");
+                            if (ArchiveSection == ArchiveBook.Relay) sb.Append($"<color=#8fb0c8>{StoryLines.Get(ArchiveBook.Tag(d, e.id))}</color>  ");
+                            sb.Append(ArchiveBook.Title(e.id)).Append('\n');
+                        }
+                        var open = entries[selected];
+                        bool firstRead = !open.read;
+                        if (firstRead) { open.read = true; Store.Save(); }
+                        sb.Append($"\n<color=#cfe6ff>\"{StoryLines.Get(open.id)}\"</color>\n");
+                        foreach (var extra in new[] { ".src", ".margin", ".sig" })
+                            if (StoryLines.Has(open.id + extra)) sb.Append($"<color=#8fb0c8>{StoryLines.Get(open.id + extra)}</color>\n");
+                        // A topic's verdict, once all three of its packets are in.
+                        if (open.id.Length == 5 && open.id[0] == 'r' && WorldBook.Rumor(open.id.Substring(0, 2)) is RumorDef topic && WorldBook.Caught(d, topic.topic) >= 3)
+                            sb.Append($"<color=#ffd27a>{StoryLines.Get(topic.topic + ".verdict")}</color>\n");
+                        // Contribution Man knows page 11's subject: he says so the first time it's read.
+                        if (firstRead && StoryLines.Has(open.id + ".cm")) { aside = open.id; Said.Add(open.id + ".cm"); LastLine = open.id + ".cm"; }
+                        if (aside == open.id) sb.Append($"<color=#a6ffb8>Contribution Man: \"{StoryLines.Get(open.id + ".cm")}\"</color>\n");
+                    }
+                }
+                sb.Append($"\n{(ArchiveSection == ArchiveBook.Ledger ? "" : "W/S choose   ")}A/D sections   Esc close");
+                hud.SetScreen(sb.ToString());
+                if (testArchiveClose || (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.qKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame)) ||
+                    (pad != null && pad.buttonEast.wasPressedThisFrame)) break;
+                yield return null;
+            }
+            testArchiveClose = false;
+            hud.SetScreen("");
+            ArchiveOpen = false;
+            if (archiveLabel != null) archiveLabel.SetActive(true);
+            yield return null;
+            player.Frozen = false;
+        }
+
+        static string Ending(string end) => end switch
+        {
+            nameof(RunEnd.Extracted) => "extracted",
+            nameof(RunEnd.OutOfTime) => "out of time",
+            nameof(RunEnd.IntegrityLost) => "decompiled",
+            nameof(RunEnd.Abandoned) => "abandoned",
+            _ => end ?? "",
+        };
 
         /// <summary>The Upgrade terminal's prompt: in Repo City, between runs, standing at it.</summary>
         public Interaction UpgradeInteraction(Vector3 position)

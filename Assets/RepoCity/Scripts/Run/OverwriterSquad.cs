@@ -19,7 +19,11 @@ namespace RepoCity.Run
 
         public readonly List<Overwriter> Agents = new List<Overwriter>();
         public StreetGraph Graph { get; private set; }
-        public bool Running => Graph != null && director.Session.ClockRunning && game.InRealCity;
+        public bool Running => Graph != null && game.InRealCity && (director.Session.ClockRunning || Incident);
+        /// <summary>Awake outside a run: a transmitter's hold woke some in free roam.</summary>
+        public bool Incident { get; private set; }
+        /// <summary>The city's Noise (CityNoise.Scale): how many of a stage's Overwriters come.</summary>
+        public float NoiseScale { get; set; } = 1f;
         public float Ground { get; private set; }
         public Vector3 TargetPosition => game.Player.transform.position;
         public bool TargetInside => game.Inside;
@@ -31,7 +35,8 @@ namespace RepoCity.Run
         /// <summary>A mission's fixed patrol count, whatever the stage (0: by stage, 1 / 2 / 4 / 6).</summary>
         public int FixedCount { get; set; }
         /// <summary>How many the stage (or the mission) calls for right now.</summary>
-        public int Wanted => FixedCount > 0 ? FixedCount : PerStage[Mathf.Clamp(director.Session.Stage, 0, PerStage.Length - 1)];
+        public int Wanted => !director.Session.ClockRunning ? 0 : FixedCount > 0 ? FixedCount
+                           : Mathf.Max(1, Mathf.RoundToInt(PerStage[Mathf.Clamp(director.Session.Stage, 0, PerStage.Length - 1)] * NoiseScale));
         public int Chasing { get { int n = 0; foreach (var a in Agents) if (a.Current == Overwriter.State.Chase) n++; return n; } }
         public int Hits { get; private set; }
 
@@ -79,6 +84,42 @@ namespace RepoCity.Run
             lastTarget = TargetPosition;
         }
 
+        /// <summary>Free roam: the streets around a spot, for Overwriters a transmitter wakes (no run, no clock).</summary>
+        public void BeginIncident(Vector3 at, int seed)
+        {
+            Begin(at, new[] { at }, seed);
+            Incident = true;
+        }
+
+        /// <summary>Wakes this many on the streets 45 to 90 m from a spot, all heading for it.</summary>
+        public List<Overwriter> WakeNear(Vector3 at, int count)
+        {
+            var list = new List<Overwriter>();
+            if (Graph == null) return list;
+            for (int attempt = 0; attempt < 40 && list.Count < count; attempt++)
+            {
+                var loop = Graph.PatrolLoop(at, PatrolRadius, random);
+                if (loop.Count < 2) continue;
+                var start = loop[random.Next(loop.Count)];
+                var d = start - at;
+                d.y = 0f;
+                if (d.magnitude < 45f || d.magnitude > 90f) continue;
+                var agent = Spawn(start, loop);
+                if (agent == null) continue;
+                agent.Alert(at);
+                list.Add(agent);
+            }
+            return list;
+        }
+
+        /// <summary>Takes one off the streets.</summary>
+        public void Remove(Overwriter who)
+        {
+            if (who == null) return;
+            Agents.Remove(who);
+            Destroy(who.gameObject);
+        }
+
         /// <summary>Another place to patrol near (the extraction point, once it opens).</summary>
         public void AddAnchor(Vector3 at) => anchors.Add(at);
 
@@ -91,6 +132,7 @@ namespace RepoCity.Run
             Graph = null;
             Hits = 0;
             graceUntil = 0f;
+            Incident = false;
         }
 
         void Update()

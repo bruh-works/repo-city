@@ -48,6 +48,8 @@ namespace RepoCity.Run
         /// <summary>The brief's 18-minute run, kept as an option ("long shift").</summary>
         public const float LongShiftSeconds = 1080f;
         public const float HoldSeconds = 20f;
+        /// <summary>The weight rule: carrying more than this many units is heavy (25% slower, no board).</summary>
+        public const int HeavyAbove = 6;
         public const int FullIntegrity = 100;
 
         public static readonly string[] StageNames = { "Stable window", "Network degradation", "Critical overwrite", "Final window" };
@@ -96,6 +98,19 @@ namespace RepoCity.Run
         /// <summary>A mission's report pages: recovered so far, and how many open its exit (0: none to find).</summary>
         public int PagesFound { get; private set; }
         public int PagesNeeded => Mission != null ? Mission.pages : 0;
+        /// <summary>Weight counts on this run: mission 7 brings it in, and every run after mission 7 keeps it.</summary>
+        public bool WeightRule { get; private set; }
+        /// <summary>A mission's transmitter to silence before any uplink opens, and whether it's done.</summary>
+        public bool TransmitterNeeded => Mission != null && !string.IsNullOrEmpty(Mission.transmitter);
+        public bool TransmitterDone { get; private set; }
+        /// <summary>A mission's Core Shard to carry home (mission 7), and whether he's taken it.</summary>
+        public bool ShardNeeded => Mission != null && !string.IsNullOrEmpty(Mission.shard);
+        public bool ShardTaken { get; private set; }
+        /// <summary>Over the weight limit right now (only while the clock runs).</summary>
+        public bool Heavy => WeightRule && ClockRunning && Memory.Used > HeavyAbove;
+        /// <summary>Stash items Dispatch's loadout picks for the next deploy (up to two), and the ones this run took.</summary>
+        public readonly List<ItemKind> NextLoadout = new List<ItemKind>();
+        public readonly List<ItemKind> Loadout = new List<ItemKind>();
         public bool ExtractionOpen { get; private set; }
         public float Hold { get; private set; }
         public int Stage { get; private set; }
@@ -193,6 +208,16 @@ namespace RepoCity.Run
             Memory.Capacity = Upgrades.MemoryCapacity(d);
             HoldTarget = HoldFor(HoldSeconds);
             PagesFound = 0;
+            TransmitterDone = false;
+            ShardTaken = false;
+            WeightRule = (mission != null && mission.weight) || MissionBook.Unlocked(d, "weight");
+            // The loadout leaves the stash now (banked items of the kind); whatever comes home is banked again, and
+            // a failed run loses it, like anything else carried.
+            Loadout.Clear();
+            foreach (var kind in NextLoadout)
+                if (Loadout.Count < 2 && d.banked[(int)kind] > 0) { d.banked[(int)kind]--; Loadout.Add(kind); }
+            NextLoadout.Clear();
+            Store.Save();
             ExtractionOpen = false;
             Hold = 0f;
             Stage = 0;
@@ -217,7 +242,7 @@ namespace RepoCity.Run
             if (contracts != null) foreach (var def in contracts) Contracts.Add(new ContractInstance(def));
             fsm.Trigger(RunTrigger.Arrived);
             Bus.Raise(new RunStarted { runId = RunId, city = City, length = Length });
-            if (Contracts.Count == 0 && PagesNeeded == 0) Open(true); // a mission's pages open it instead
+            if (Contracts.Count == 0 && PagesNeeded == 0 && !TransmitterNeeded && !ShardNeeded) Open(true); // a mission's own objective opens it instead
         }
 
         /// <summary>The city didn't load: back to the hub as if nothing happened.</summary>
@@ -225,16 +250,30 @@ namespace RepoCity.Run
         {
             if (State != RunState.Deploying) return;
             Store.Data.activeRunId = 0;
+            foreach (var kind in Loadout) Store.Data.banked[(int)kind]++; // no run happened: the loadout goes back
+            Loadout.Clear();
             Store.Save();
             fsm.Trigger(RunTrigger.Cancel);
         }
 
         /// <summary>The push starts (from ACTIVE, with the exit open), held for this long before the upgrades take some off.</summary>
-        public void ExtractStart(float seconds = HoldSeconds)
+        public void ExtractStart(float seconds = HoldSeconds, bool usesKey = false)
         {
             if (State != RunState.Active) return;
             HoldTarget = HoldFor(seconds);
+            pushUsesKey = usesKey;
             fsm.Trigger(RunTrigger.ExtractStart);
+        }
+
+        // The push under way is at a key uplink: extracting there uses up one Dependency Key.
+        bool pushUsesKey;
+
+        /// <summary>A reward from something other than a repair (a puzzle's Dependency Key): into memory, once.</summary>
+        public bool Reward(MemoryItem item)
+        {
+            if (!ClockRunning || !rewardKeys.Add(item.id)) return false;
+            Offer(item);
+            return true;
         }
 
         /// <summary>A push of this many seconds, after the hold upgrade (never under 4 s).</summary>
@@ -332,6 +371,27 @@ namespace RepoCity.Run
             return true;
         }
 
+        /// <summary>The mission's Core Shard, taken: 4 units into memory (or the Replace / Leave offer), and the uplinks open.</summary>
+        public bool TakeShard()
+        {
+            if (!ClockRunning || !ShardNeeded || ShardTaken) return false;
+            ShardTaken = true;
+            var item = Items.Of(ItemKind.CoreShard, $"{RunId}:shard");
+            item.repo = Mission.shard;
+            rewardKeys.Add(item.id);
+            Offer(item);
+            Open(false);
+            return true;
+        }
+
+        /// <summary>A transmitter went silent: if it's the one this mission came for, the uplinks open.</summary>
+        public void SilencedTransmitter(string landmark)
+        {
+            if (!ClockRunning || !TransmitterNeeded || TransmitterDone || landmark != Mission.transmitter) return;
+            TransmitterDone = true;
+            Open(false);
+        }
+
         void Offer(MemoryItem item)
         {
             if (Memory.TryAdd(item)) { Bus.Raise(new ItemTaken { runId = RunId, item = item }); return; }
@@ -376,6 +436,12 @@ namespace RepoCity.Run
             bool extracted = End == RunEnd.Extracted;
             PendingOffer = null;
             var carried = Memory.TakeAll();
+            if (extracted && pushUsesKey)
+            {
+                int key = carried.FindIndex(i => i.kind == ItemKind.DependencyKey);
+                if (key >= 0) carried.RemoveAt(key); // the key uplink took it
+            }
+            pushUsesKey = false;
             var record = new RunRecord
             {
                 runId = RunId, city = City, end = End.ToString(), seconds = Elapsed, length = Length,
@@ -396,6 +462,8 @@ namespace RepoCity.Run
                 record.message = repairs.Count > 0 ? $"fix({slug}): stabilized {repairs.Count} repositor{(repairs.Count == 1 ? "y" : "ies")}"
                                : PagesFound > 0 ? $"docs({slug}): recover {PagesFound} report page{(PagesFound == 1 ? "" : "s")}"
                                : $"chore({slug}): extract with a clean working tree";
+                if (Mission != null && !string.IsNullOrEmpty(Mission.ledger))
+                    record.message = Mission.ledger.Replace("{repo}", Contracts.Count > 0 ? Contracts[0].Def.repo : "");
                 record.hash = Hash($"{RunId}:{City}:{record.when}");
                 if (Mission != null)
                 {

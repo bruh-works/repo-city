@@ -43,10 +43,12 @@ namespace RepoCity.Run
         /// <summary>The Dispatch terminal's city menu is up.</summary>
         public bool DispatchOpen { get; private set; }
         /// <summary>Any run menu or screen is up (the game holds Esc and the map back while one is).</summary>
-        public bool MenuOpen => DispatchOpen || OfferOpen || ScreenOpen || UpgradeOpen || PuzzleOpen;
+        public bool MenuOpen => DispatchOpen || OfferOpen || ScreenOpen || UpgradeOpen || ArchiveOpen || PuzzleOpen;
         /// <summary>Mission 3's merge console (Lights Out), on the HUD.</summary>
         public LightsOutConsole Console { get; private set; }
-        public bool PuzzleOpen => Console != null && Console.IsOpen;
+        public bool PuzzleOpen => (Console != null && Console.IsOpen) || (Pipes != null && Pipes.IsOpen);
+        /// <summary>Mission 5's link console (rotating pipes), on the HUD.</summary>
+        public PipesConsole Pipes { get; private set; }
         /// <summary>Bad merges this run (a start over, or walking away from the console): each one sends Overwriters.</summary>
         public int Alarms { get; private set; }
         /// <summary>The story line ids said this run, oldest first (for tests).</summary>
@@ -111,11 +113,13 @@ namespace RepoCity.Run
             if (store.LoadNote.Length > 0) Debug.LogWarning($"Repo City: {store.LoadNote}");
             BuildTerminal();
             BuildUpgradeTerminal();
+            BuildArchiveTerminal();
             RefreshTerminals();
             Field = gameObject.AddComponent<CorruptionField>();
             Field.Init(game, this);
             Field.Spawned += OnDomeSpawned;
             Console = LightsOutConsole.Create(hud);
+            Pipes = PipesConsole.Create(hud);
             edges = EdgeMarkers.Create(hud);
             // Repo Man stands on his own layer, the one the Overwriters' sight looks for (Set Up City Scene names it).
             RepoManLayer = LayerMask.NameToLayer("Repo Man");
@@ -145,6 +149,7 @@ namespace RepoCity.Run
             has = true;
             if (Session.ExtractionOpen && exits.Count > 0) return NearestOpenExit(game.OutdoorPosition, out _)?.at ?? ExtractionPoint;
             if (Session.PagesNeeded > 0 && NearestPage(out _) is Page page) return page.at;
+            if (shardMarker != null) return shardAt;
             if (NextContract(out var at) != null) return at;
             has = false;
             return game.OutdoorPosition;
@@ -212,6 +217,7 @@ namespace RepoCity.Run
             RemoveBeacons();
             RemoveExits();
             ClearPages();
+            ClearShard();
             Field.Clear();
             Squad.Clear();
             ClearDropped();
@@ -222,6 +228,10 @@ namespace RepoCity.Run
             if (e.runId != Session.RunId || !game.InRealCity) return;
             var arrival = game.Player.transform.position;
             Field.KeepClear(arrival, 8f); // where he came out
+            float quiet = CityNoise.Scale(CityNoise.Of(Store.Data, game.Real.Manifest.slug));
+            Squad.NoiseScale = quiet;
+            Field.NoiseScale = quiet;
+            Field.Rolling = Session.Mission != null && Session.Mission.rolling;
             foreach (var contract in Session.Contracts)
                 if (ContractDoor(contract.Def, out var door))
                 {
@@ -233,21 +243,30 @@ namespace RepoCity.Run
             if (next != null) game.SetWaypoint(at, $"Contract: {next.Def.repo}", RepoIndex(next.Def.repo));
             var mission = Session.Mission;
             if (Session.PagesNeeded > 0) PlacePages(Session.PagesNeeded, arrival); // mission 4: the pages open the uplinks
+            if (Session.ShardNeeded) PlaceShard(mission.shard); // mission 7: the Core Shard does
+            // Dispatch's loadout: stash items, scoring nothing when they come home (they were already banked once).
+            for (int i = 0; i < Session.Loadout.Count; i++)
+            {
+                var item = Items.Of(Session.Loadout[i], $"{Session.RunId}:loadout:{i}");
+                item.value = 0;
+                if (!Session.Memory.TryAdd(item)) Store.Data.banked[(int)item.kind]++; // no room: it stays in the stash
+            }
             // Mission 1 (the drill) has only the clock. After it, the Overwriters patrol near the contracts and pages (and
             // the exit, once it opens): a story mission says how many (mission 2: two), otherwise more as the stages pass.
             // Repo Man brings a Patch Module: until the Dispatch loadout exists, every mission after the drill starts with
             // one. It takes memory, is lost if the run fails, and scores nothing.
             bool overwriters = mission != null ? mission.overwriters : !Session.Drill;
             if (!overwriters) return;
+            var patch = Items.Of(ItemKind.PatchModule, $"{Session.RunId}:loadout:patch");
+            patch.value = 0;
+            if (Session.Memory.TryAdd(patch)) SayOnce("patch.tutorial", 6f);
+            if (mission != null && mission.quiet) return; // they wake when the objective is taken (WakeSquad)
             EnsureSightTarget();
             var anchors = new List<Vector3>(contractDoors.Values);
             foreach (var p in pages) anchors.Add(p.at);
             Squad.FixedCount = mission != null ? mission.patrols : 0;
             Squad.DetectSeconds = Upgrades.DetectSeconds(Store.Data);
             Squad.Begin(arrival, anchors, Session.RunId);
-            var patch = Items.Of(ItemKind.PatchModule, $"{Session.RunId}:loadout:patch");
-            patch.value = 0;
-            if (Session.Memory.TryAdd(patch)) SayOnce("patch.tutorial", 6f);
         }
 
         // What the Overwriters' eyes look for: Repo Man on the "Repo Man" layer (RepoCityMenu adds it), and a small trigger
@@ -368,17 +387,21 @@ namespace RepoCity.Run
             Session.Reset();
             RemoveExits();
             ClearPages();
+            ClearShard();
             RemoveBeacons();
             Field.Clear();
             Squad.Clear();
             ClearDropped();
             SetGlitch(0f);
             Prompt = null;
-            ScreenOpen = OfferOpen = DispatchOpen = UpgradeOpen = false;
+            ScreenOpen = OfferOpen = DispatchOpen = UpgradeOpen = ArchiveOpen = false;
             if (upgradeLabel != null) upgradeLabel.SetActive(true);
+            if (archiveLabel != null) archiveLabel.SetActive(true);
             SignalLevel = 0;
             game.SetSignal(0);
             edges?.Set(null);
+            ClearRoam();
+            roamWorld = "";
             if (terminalLabel != null) terminalLabel.SetActive(true);
             hud.SetScreen("");
             hud.SetRun("", Calm);
@@ -392,12 +415,36 @@ namespace RepoCity.Run
             if (Session.PendingOffer.HasValue && !OfferOpen && Session.ClockRunning && game.Started && !game.Paused && !game.Busy)
                 StartCoroutine(OfferMenu());
             UpdateExtraction();
+            UpdateTransmitters();
             UpdateTools();
             UpdateIntegrity();
             UpdateGlitch();
             UpdateHud();
             UpdateSignal();
             UpdateMarkers();
+            UpdateWeight();
+            UpdateRoam();
+        }
+
+        // The weight rule: over 6 units he's slow and can't ride. Said once a run, when it first bites.
+        bool wasHeavy, saidHeavy;
+        void UpdateWeight()
+        {
+            var player = game.Player;
+            if (player == null) return;
+            bool heavy = Session.Heavy && game.InRealCity;
+            if (heavy && player.Riding) player.SetRiding(false);
+            player.Heavy = heavy;
+            if (heavy && !wasHeavy && !saidHeavy)
+            {
+                saidHeavy = true;
+                SayLine("weight.over", $"Over {RunSession.HeavyAbove} units: you're slower, and the board won't carry you.", 3.5f);
+            }
+            if (!heavy && wasHeavy && Session.ClockRunning) SayLine("weight.ok", "Light enough to board again.", 2.5f);
+            if (heavy && player.BoardRefused) SayLine("weight.board", "Too heavy to board.", 2.5f);
+            player.BoardRefused = false;
+            if (!Session.ClockRunning) saidHeavy = false;
+            wasHeavy = heavy;
         }
 
         // ---------- the Overwriters ----------
@@ -412,6 +459,7 @@ namespace RepoCity.Run
         // Touched by one: Integrity, one carried item knocked onto the street (E picks it back up), and the push resets.
         void OnOverwriterHit(Overwriter who)
         {
+            InterruptSilencing();
             var s = Session;
             s.Damage(OverwriterSquad.HitDamage);
             GameSounds.Play("hit");
@@ -422,7 +470,7 @@ namespace RepoCity.Run
             {
                 var item = s.Memory.RemoveAt(Random.Range(0, s.Memory.Count));
                 Drop(item, game.Player.transform.position);
-                line = StoryLines.Get("ow.hit");
+                line = StoryLines.Get(item.kind == ItemKind.CoreShard && StoryLines.Has("m7.drop") ? "m7.drop" : "ow.hit");
             }
             else line = StoryLines.Get("ow.hit.empty");
             if (s.State == RunState.Extracting)
@@ -503,11 +551,12 @@ namespace RepoCity.Run
         void UpdateTools()
         {
             var s = Session;
-            if (!s.ClockRunning || !game.Started || game.Paused || game.Busy || game.Inside) return;
+            if ((!s.ClockRunning && !Squad.Incident) || !game.Started || game.Paused || game.Busy || game.Inside) return;
             if (game.Map != null && game.Map.IsOpen) return;
             var kb = Keyboard.current;
             var pad = Gamepad.current;
             if ((kb != null && kb.fKey.wasPressedThisFrame) || (pad != null && pad.rightShoulder.wasPressedThisFrame)) Revert();
+            if (!s.ClockRunning) return;
             if ((kb != null && kb.rKey.wasPressedThisFrame) || (pad != null && pad.leftShoulder.wasPressedThisFrame)) UsePatch();
             // In Critical overwrite, 8 s into a push, a dome lands by the ring.
             if (s.State == RunState.Extracting && s.Stage >= 2 && s.Hold >= PushDomeAfter && !pushDome)
@@ -579,6 +628,17 @@ namespace RepoCity.Run
             lastSaid[idOrText] = Time.time;
             LastLine = idOrText;
             Said.Add(idOrText);
+            hud.Toast(text, seconds);
+        }
+
+        // A story line by id (placeholders filled) when the script has it, else plain words. Recorded by its id either
+        // way, so tests and the mission flow see the same thing whatever the wording.
+        void SayLine(string id, string fallback, float seconds, params (string, string)[] fill)
+        {
+            string text = StoryLines.Has(id) ? StoryLines.Get(id, fill) : fallback;
+            lastSaid[id] = Time.time;
+            LastLine = id;
+            Said.Add(id);
             hud.Toast(text, seconds);
         }
 
@@ -708,6 +768,7 @@ namespace RepoCity.Run
             bool screen = extracted || s.End != RunEnd.Abandoned || (record != null && (record.items.Count > 0 || record.repairs.Count > 0));
             RemoveExits();
             ClearPages();
+            ClearShard();
             RemoveBeacons();
             Field.Clear();
             Squad.Clear();
@@ -740,7 +801,11 @@ namespace RepoCity.Run
             if (m != null && Session.MissionCompleted && r.mission == m.id)
             {
                 // The mission's debrief in place of the usual line, then what it opened (and the line about it, if it's built).
-                sb.Append($"\"{StoryLines.Get(m.debrief)}\"\n");
+                foreach (var line in m.debrief ?? new string[0])
+                {
+                    string id = line == "m6.debrief.1" && WorldBook.Caught(Store.Data, "r4") >= 3 && StoryLines.Has("m6.debrief.alt") ? "m6.debrief.alt" : line;
+                    sb.Append($"\"{StoryLines.Get(id)}\"\n");
+                }
                 var opened = Opened(m);
                 if (opened.Count > 0) sb.Append($"<color=#ffd27a>Unlocked: {string.Join(", ", opened)}</color>\n");
                 if (!string.IsNullOrEmpty(m.unlockLine) && Built(m.unlockLine)) sb.Append($"\"{StoryLines.Get(m.unlockLine)}\"\n");
@@ -910,7 +975,21 @@ namespace RepoCity.Run
             {
                 // Free roam (a table's shift, no mission): no clock, just where he is.
                 bool free = game.Started && !game.Paused && game.InRealCity && !s.InRun && game.Real.Manifest != null;
-                hud.SetRun(free ? StoryLines.Get("free.hud", ("city", game.Real.Manifest.name)) : "", Calm);
+                string roam = "";
+                if (free)
+                {
+                    roam = StoryLines.Get("free.hud", ("city", game.Real.Manifest.name)) + $"\n{StoryLines.Get("tx.noise.hud", ("noise", Noise.ToString()))}" +
+                           (MastCount > 0 ? $"   mast{(MastCount == 1 ? "" : "s")}: {LiveMasts} live" : "");
+                    string roamObjective = RoamObjective();
+                    if (roamObjective.Length > 0) roam += "\n" + roamObjective;
+                    if (Squad.Incident)
+                    {
+                        float wait = RevertWait;
+                        roam += $"\nRevert (F) {(wait <= 0f ? "ready" : $"{Mathf.CeilToInt(wait)} s")}" +
+                                (Squad.Chasing > 0 ? "   <color=#ff6b63>SPOTTED</color>" : "");
+                    }
+                }
+                hud.SetRun(roam, Squad.Incident ? Warning : Calm);
                 return;
             }
             string objective = Objective();
@@ -926,8 +1005,10 @@ namespace RepoCity.Run
                         (Squad.Chasing > 0 ? "   <color=#ff6b63>SPOTTED</color>" : "");
             }
             string kind = s.Mission != null ? $"MISSION {s.Mission.number}" : s.Drill ? "DRILL" : "RUN";
+            string heavy = !s.WeightRule ? "" : "   " + (s.Heavy ? "<color=#ffb36b>" : "") +
+                           StoryLines.Get("weight.hud", ("weight", memory.Used.ToString())) + (s.Heavy ? "  HEAVY</color>" : "");
             hud.SetRun($"{kind}  {Clock(s.Remaining)}   {s.City}\n{RunSession.StageNames[s.Stage]}   Integrity {s.Integrity}\n" +
-                       $"Memory {memory.Used}/{memory.Capacity}{carried}\n{objective}{tools}", color);
+                       $"Memory {memory.Used}/{memory.Capacity}{carried}{heavy}\n{objective}{tools}", color);
         }
 
         // What to do next, for the run panel: a story mission's own objective lines (story/Mission script.md), with the
@@ -941,6 +1022,16 @@ namespace RepoCity.Run
             if (s.State == RunState.Extracting) return $"EXTRACTING   {Mathf.CeilToInt(s.HoldTarget - s.Hold)} s";
             if (!s.ExtractionOpen)
             {
+                if (s.ShardNeeded)
+                {
+                    string take = Line(0, "Take the Core Shard");
+                    return shardMarker != null ? $"{take}: {Flat(shardAt - game.OutdoorPosition):N0} m, violet beam" : take;
+                }
+                if (s.TransmitterNeeded)
+                {
+                    string quiet = Line(0, $"Silence the transmitter at {m.transmitter}");
+                    return MastSpot(0, out var mastAt, out _) ? $"{quiet}: {Flat(mastAt - game.OutdoorPosition):N0} m, red light" : quiet;
+                }
                 if (s.PagesNeeded > 0)
                 {
                     string pagesLine = Line(0, $"Recover report pages ({s.PagesFound}/{s.PagesNeeded})", ("n", s.PagesFound.ToString()));
@@ -949,7 +1040,7 @@ namespace RepoCity.Run
                 var next = NextContract(out var at);
                 if (next == null) return $"Fix a contract's bug in {s.City} to open the extraction point";
                 float cd = Flat(at - game.OutdoorPosition);
-                return m != null ? $"{Line(0, "", ("repo", next.Def.repo))} ({cd:N0} m, red beacon)"
+                return m != null ? $"{Line(0, $"Fix the crack in {next.Def.repo}", ("repo", next.Def.repo))} ({cd:N0} m, red beacon)"
                                  : $"Contract: {ContractBook.Describe(next.Def)} ({cd:N0} m, red beacon)";
             }
             if (exits.Count == 0) return "Extraction open";
@@ -968,13 +1059,18 @@ namespace RepoCity.Run
             if (m != null)
             {
                 string first;
-                if (s.PagesNeeded > 0) first = $"Recover {s.PagesNeeded} report pages from the towers under the pale beams. They open the uplinks.";
+                bool lines = m.objectives != null && m.objectives.Length > 0;
+                if (s.ShardNeeded) first = $"Take the Core Shard by {m.shard} (the violet beam). It opens the uplinks.";
+                else if (s.TransmitterNeeded) first = $"Silence the transmitter at {m.transmitter} (the red light). It opens the uplinks.";
+                else if (s.PagesNeeded > 0) first = $"Recover {s.PagesNeeded} report pages from the towers under the pale beams. They open the uplinks.";
                 else if (s.Contracts.Count > 0)
-                    first = StoryLines.Get(m.objectives[0], ("repo", s.Contracts[0].Def.repo)) +
-                            (m.HasPuzzle ? ". The fix is a merge console: follow the red beacon." : ". Follow the red beacon.");
+                    first = (lines ? StoryLines.Get(m.objectives[0], ("repo", s.Contracts[0].Def.repo)) : $"Fix the crack in {s.Contracts[0].Def.repo}") +
+                            (m.puzzle == "pipes" ? ". The fix is a link console: follow the red beacon."
+                             : m.HasPuzzle ? ". The fix is a merge console: follow the red beacon." : ". Follow the red beacon.");
                 else first = "Nothing to repair here, so the extraction point is open: follow the gold marker.";
+                string arrive = !string.IsNullOrEmpty(m.arrive) && StoryLines.Has(m.arrive) ? $"\n\"{StoryLines.Get(m.arrive)}\"" : "";
                 return $"MISSION {m.number}: {m.title.ToUpperInvariant()}\n{Clock(s.Length)} on the clock in {city}.\n{first}\n" +
-                       "Repairs are uncommitted until you extract." + cameOut;
+                       "Repairs are uncommitted until you extract." + arrive + cameOut;
             }
             string task = s.Contracts.Count == 0
                 ? "Nothing to repair here, so the extraction point is open: follow the gold marker."
@@ -997,6 +1093,7 @@ namespace RepoCity.Run
         // Mission 1's first dome gets Contribution Man's warning, once ever.
         void OnDomeSpawned(CorruptionField.Hazard h)
         {
+            if (Field.Rolling && Session.ClockRunning) SayOnce("storm.first", 4f);
             var m = Session.Mission;
             if (m != null && Session.ClockRunning && StoryLines.Has($"{m.id}.dome")) SayOnce($"{m.id}.dome", 4f);
         }
@@ -1013,12 +1110,20 @@ namespace RepoCity.Run
                 else if (u == "contracts") list.Add("Dispatch's Contracts tab");
                 else if (u == "travel") list.Add("Dispatch's Travel tab");
                 else if (u == "upgrade") list.Add("the Upgrade terminal");
+                else if (u == "archive") list.Add("the Archive terminal");
+                else if (u.StartsWith("pages-"))
+                {
+                    var span = u.Substring(6).Split('-');
+                    list.Add(span.Length == 2 && span[0] == span[1] ? $"report page {span[0]} in the Archive" : $"report pages {span[0]}–{span[1]} in the Archive");
+                }
+                else if (u.StartsWith("lead:") && WorldBook.Side(u.Substring(5)) is SideDef side) list.Add($"a lead: {side.title}");
+                else if (u == "shard.weaver") list.Add("the Weaver's memory in the Archive");
             }
             return list;
         }
 
-        // Unlock lines about something this build has: the Upgrade terminal now; the Archive comes with block 3.
-        static bool Built(string line) => line == "upgrade.intro";
+        // Unlock lines about something this build has (the Upgrade and Archive terminals; Leads come later).
+        static bool Built(string line) => line == "upgrade.intro" || line == "archive.intro";
 
         /// <summary>Mission 3: this repo's crack is a merge conflict (its contract isn't done yet), fixed at the console.</summary>
         public bool PuzzleAt(int repoIndex)
@@ -1031,29 +1136,51 @@ namespace RepoCity.Run
         }
 
         /// <summary>
-        /// One sitting at the merge console, for RepoCityGame's fix: done(true) for a clean merge (then the fix goes on as
-        /// usual). A start over or walking away is a bad merge: the alarm, and the two nearest Overwriters come to the
-        /// tower's door.
+        /// One sitting at the crack's console, for RepoCityGame's fix: the mission's puzzle (mission 3's merge, mission 5's
+        /// link). done(true) when it's solved (then the fix goes on as usual). A start over or walking away is loud: the
+        /// alarm, and the two nearest Overwriters come to the tower's door.
         /// </summary>
-        public IEnumerator MergeConsole(int repoIndex, System.Action<bool> done)
+        public IEnumerator SolveCrack(int repoIndex, System.Action<bool> done)
         {
+            var m = Session.Mission;
             string repo = game.city.City.repos[repoIndex].id;
-            var board = new LightsOutBoard(Session.RunId + Alarms);
             bool solved = false;
-            yield return Console.Play(board, $"MERGE CONFLICT   {repo}", Alarm, r => solved = r, () => Session.ClockRunning);
-            if (solved) Say("m3.puzzle.done", 2.5f);
+            if (m != null && m.puzzle == "pipes")
+            {
+                var board = new PipesBoard(Session.RunId + Alarms);
+                yield return Pipes.Play(board, $"DEPENDENCY LINK   {repo}", () => Alarm("pipes.fail", "Loose end. They heard that."),
+                                        r => solved = r, () => Session.ClockRunning, StoryLines.Has("pipes.intro") ? StoryLines.Get("pipes.intro") : null);
+                if (solved)
+                {
+                    // The link holds: a Dependency Key, for the uplink that needs one.
+                    Session.Reward(Items.Of(ItemKind.DependencyKey, $"{Session.RunId}:key"));
+                    string doneLine = StoryLines.Has($"{m.id}.puzzle.done") ? $"{m.id}.puzzle.done" : "pipes.done";
+                    string key = StoryLines.Has($"{m.id}.key") ? $"{m.id}.key" : "key.got";
+                    hud.Toast($"{StoryLines.Get(doneLine)}\n{StoryLines.Get(key)}", 4.5f);
+                    Said.Add(doneLine);
+                    Said.Add(key);
+                    LastLine = key;
+                }
+            }
+            else
+            {
+                var board = new LightsOutBoard(Session.RunId + Alarms);
+                yield return Console.Play(board, $"MERGE CONFLICT   {repo}", () => Alarm("m3.puzzle.fail", "Bad merge. That was loud."),
+                                          r => solved = r, () => Session.ClockRunning);
+                if (solved) SayLine("m3.puzzle.done", "Clean merge.", 2.5f);
+            }
             done?.Invoke(solved);
         }
 
-        // A bad merge: loud. The two nearest Overwriters head for the door of the tower he's in.
-        void Alarm()
+        // A bad attempt: loud. The two nearest Overwriters head for the door of the tower he's in.
+        void Alarm(string line, string fallback)
         {
             Alarms++;
             GameSounds.Play("alarm");
             Flash(0.35f);
             int sent = Squad.Investigate(game.OutdoorPosition, 2);
-            Say("m3.puzzle.fail", 3f);
-            if (sent > 0) Debug.Log($"Repo City: a bad merge sent {sent} Overwriter{(sent == 1 ? "" : "s")} to the door");
+            SayLine(line, fallback, 3f);
+            if (sent > 0) Debug.Log($"Repo City: a bad attempt sent {sent} Overwriter{(sent == 1 ? "" : "s")} to the door");
         }
 
         /// <summary>The run's clock, as m:ss.</summary>

@@ -1,5 +1,5 @@
 {
- "source": "story/Mission script.md (batch 1), written in the planning session",
+ "source": "story/Mission script.md (batch 1), written in the planning session; batch 2 (missions 5-8, side content, the rest of the report) added Nov 22, 2026 from story/Mission script batch 2.md, its (twist) lines left out until the user decides",
  "lines": [
   {
    "id": "free.enter",
@@ -260,6 +260,1146 @@
   {
    "id": "doc.35014.p3",
    "text": "Key judgment 3: The 2038 clock rollover may [CONTINUED ON PAGE 14]"
+  },
+  {
+   "id": "arrive.toronto",
+   "text": "Toronto. The first Echo most of us see. Cold code, steady Hum."
+  },
+  {
+   "id": "arrive.palo-alto",
+   "text": "Palo Alto. Short streets, deep roots. A lot of the Commons' oldest code was first written near here."
+  },
+  {
+   "id": "arrive.san-francisco",
+   "text": "San Francisco. Hills, fog, and two versions of everything."
+  },
+  {
+   "id": "arrive.new-york-city",
+   "text": "New York. The loudest Echo in the Commons. Everything here talks at once."
+  },
+  {
+   "id": "arrive.hangzhou",
+   "text": "Hangzhou. Half the Commons' links cross here. Listen for what's missing."
+  },
+  {
+   "id": "arrive.dubai",
+   "text": "Dubai. The tallest tower in the Commons, under a sky that never gets lighter."
+  },
+  {
+   "id": "arrive.sydney",
+   "text": "Nothing's broken here. Nomads come to rest."
+  },
+  {
+   "id": "arrive.washington-dc",
+   "text": "Washington. The Echo of the capital. It ends at the river."
+  },
+  {
+   "id": "key.tutorial",
+   "text": "Some uplinks depend on another repo. A Dependency Key opens one, once."
+  },
+  {
+   "id": "key.got",
+   "text": "That's a Dependency Key. One use."
+  },
+  {
+   "id": "exit.key.used",
+   "text": "Key's spent. The uplink's open."
+  },
+  {
+   "id": "pipes.intro",
+   "text": "Turn the links until every building connects back to the relay. No loops, no loose ends."
+  },
+  {
+   "id": "pipes.fail",
+   "text": "Loose end. They heard that."
+  },
+  {
+   "id": "pipes.done",
+   "text": "Linked."
+  },
+  {
+   "id": "weight.hud",
+   "text": "Weight {weight}/6"
+  },
+  {
+   "id": "weight.over",
+   "text": "You're carrying more than six. Slower feet, and no board until you lighten up."
+  },
+  {
+   "id": "weight.board",
+   "text": "Too heavy to board. Drop something or walk it home."
+  },
+  {
+   "id": "weight.ok",
+   "text": "Light enough to board again."
+  },
+  {
+   "id": "storm.first",
+   "text": "Rumor storm. It rolls down the streets. Don't be on its street."
+  },
+  {
+   "id": "storm.walls",
+   "text": "Streets are closing. Red walls. Find another way round."
+  },
+  {
+   "id": "reading.hint",
+   "text": "Stand still here. Something's written under this place."
+  },
+  {
+   "id": "reading.done",
+   "text": "Page {n} of the Assessment. It's in the Archive."
+  },
+  {
+   "id": "reading.again",
+   "text": "You've read this one."
+  },
+  {
+   "id": "stash.added",
+   "text": "Sent to your stash. It's safe there."
+  },
+  {
+   "id": "loadout.intro",
+   "text": "Take up to two things from your stash. They take memory space, and if the run fails, they're gone."
+  },
+  {
+   "id": "loadout.empty",
+   "text": "Your stash is empty. Free roam fills it."
+  },
+  {
+   "id": "lead.new",
+   "text": "New lead: {title}"
+  },
+  {
+   "id": "lead.done",
+   "text": "Lead closed: {title}"
+  },
+  {
+   "id": "m5.new",
+   "text": "New: a link console and a locked uplink."
+  },
+  {
+   "id": "m5.brief.1",
+   "text": "When 35-014 leaked, thirteen pages went everywhere at once. Page 14 wasn't with them. So I asked the Relay where it is."
+  },
+  {
+   "id": "m5.brief.2",
+   "text": "Everything that crosses the Commons crosses Hangzhou's relay towers. The Noise has cut the links in one of them, {repo}, and every building that depends on it is going dark."
+  },
+  {
+   "id": "m5.brief.3",
+   "text": "Relink it at the console and the relay will give you a Dependency Key. The near uplink won't open without one."
+  },
+  {
+   "id": "m5.brief.4",
+   "text": "And a fixed relay remembers what went through it. Including, I hope, one page."
+  },
+  {
+   "id": "m5.obj.1",
+   "text": "Relink the relay tower {repo}"
+  },
+  {
+   "id": "m5.obj.2",
+   "text": "Reach an uplink and push (the near one takes your key)"
+  },
+  {
+   "id": "m5.arrive",
+   "text": "Hangzhou. Listen. You can hear what's missing."
+  },
+  {
+   "id": "m5.puzzle.done",
+   "text": "Linked. The relay just handed you a Dependency Key."
+  },
+  {
+   "id": "m5.key",
+   "text": "The near uplink depends on this relay. Your key opens it once."
+  },
+  {
+   "id": "m5.debrief.1",
+   "text": "The relay remembered. Page 14 crossed it once, before the leak. Not copied everywhere like a rumor. Once, in one direction, the way a person walks."
+  },
+  {
+   "id": "m5.debrief.2",
+   "text": "It was addressed to the Weaver. Nobody writes to the Weaver. Somebody did."
+  },
+  {
+   "id": "m6.new",
+   "text": "New: rumor storms, domes that roll down the streets."
+  },
+  {
+   "id": "m6.brief.1",
+   "text": "The Weaver's packets are old and faint. I could hear them if the Commons would be quiet for one minute."
+  },
+  {
+   "id": "m6.brief.2",
+   "text": "It won't be, because the Grounded have put a mast on the opera house in Dubai, and it's the loudest thing in any Echo."
+  },
+  {
+   "id": "m6.brief.3",
+   "text": "Everything it says rolls down the streets as a rumor storm. Stay off their streets, silence the mast, then come home."
+  },
+  {
+   "id": "m6.brief.4",
+   "text": "Sometimes the Grounded are right. It doesn't matter in here. Loud is loud."
+  },
+  {
+   "id": "m6.obj.1",
+   "text": "Silence the Grounded mast at Dubai Opera"
+  },
+  {
+   "id": "m6.obj.2",
+   "text": "Reach an uplink and push"
+  },
+  {
+   "id": "m6.arrive",
+   "text": "Dubai. Hear that? That's not the Hum. That's a broadcast."
+  },
+  {
+   "id": "m6.done",
+   "text": "Dead air. And there's the Hum."
+  },
+  {
+   "id": "m6.page",
+   "text": "There was a page under all that noise. Take it home."
+  },
+  {
+   "id": "m6.debrief.1",
+   "text": "Quiet enough to listen. The Weaver's last packet was signed from Sydney."
+  },
+  {
+   "id": "m6.debrief.2",
+   "text": "It says: 'If anyone comes asking for the page, they can carry this home.'"
+  },
+  {
+   "id": "m6.debrief.alt",
+   "text": "Quiet enough to listen. Your rumor was right: the Weaver's last packet came from Sydney."
+  },
+  {
+   "id": "m7.new",
+   "text": "New: weight. Carry more than 6 and you're slower, and you can't board."
+  },
+  {
+   "id": "m7.brief.1",
+   "text": "Sydney's the one Echo with no cracks. Nomads go there to rest. The Weaver's last packet came from there."
+  },
+  {
+   "id": "m7.brief.2",
+   "text": "What's left of the Weaver is a Core Shard in Sydney Tower. Shards only open in Main, so you'll have to carry it home."
+  },
+  {
+   "id": "m7.brief.3",
+   "text": "It weighs four. Carry more than six and you lose the board and a quarter of your speed. Pack light."
+  },
+  {
+   "id": "m7.brief.4",
+   "text": "Nothing chases anything in Sydney. That'll change when you pick it up."
+  },
+  {
+   "id": "m7.obj.1",
+   "text": "Take the Weaver's Core Shard from Sydney Tower"
+  },
+  {
+   "id": "m7.obj.2",
+   "text": "Carry it to an uplink and push"
+  },
+  {
+   "id": "m7.arrive",
+   "text": "Sydney. Quiet, isn't it? Enjoy it while it lasts."
+  },
+  {
+   "id": "m7.lift",
+   "text": "Got it. Four units, and heavier than it looks. Listen: Sydney's not quiet anymore."
+  },
+  {
+   "id": "m7.wake",
+   "text": "Everything in the Echo heard you lift it. Here they come."
+  },
+  {
+   "id": "m7.drop",
+   "text": "You dropped the shard. It's glowing on the street. Get it back."
+  },
+  {
+   "id": "m7.push",
+   "text": "Push it home. The Weaver's waited long enough."
+  },
+  {
+   "id": "m7.debrief.1",
+   "text": "The shard's open. It's the Weaver's memory, and it remembers the page."
+  },
+  {
+   "id": "m7.debrief.2",
+   "text": "Page 14 is in Washington, woven into the monument tower at the river's edge."
+  },
+  {
+   "id": "m8.new",
+   "text": "Everything you've seen so far, all at once."
+  },
+  {
+   "id": "m8.brief.1",
+   "text": "Washington's Echo ends at the river. Past it is the Pentagon's, and nothing we send across comes back. We don't need to cross."
+  },
+  {
+   "id": "m8.brief.2",
+   "text": "The Weaver had page 14 woven into the monument tower. A single page fades in here. Woven into a tower that's copied everywhere, it lasts as long as the tower does."
+  },
+  {
+   "id": "m8.brief.3",
+   "text": "The Noise knows something's in there. Every Overwriter in the city will come for it, the storms will roll, and your signal won't last."
+  },
+  {
+   "id": "m8.brief.4",
+   "text": "Read the street signs. Bring it home. Then you decide what goes into Main."
+  },
+  {
+   "id": "m8.obj.1",
+   "text": "Find page 14 in the Washington Monument tower"
+  },
+  {
+   "id": "m8.obj.2",
+   "text": "Reach an uplink and push"
+  },
+  {
+   "id": "m8.obj.3",
+   "text": "Choose what goes into Main"
+  },
+  {
+   "id": "m8.arrive",
+   "text": "Washington. Stay off the wide streets. There's nowhere to hide on them."
+  },
+  {
+   "id": "m8.edge",
+   "text": "The Echo ends here. Whatever's across the river, we can't reach it."
+  },
+  {
+   "id": "m8.tower",
+   "text": "The monument tower. Inside, they can't follow you. Coming out's the hard part."
+  },
+  {
+   "id": "m8.found",
+   "text": "There it is. Page 14. I'll read it while you run."
+  },
+  {
+   "id": "m8.alarm",
+   "text": "Every Overwriter in the city just turned toward you."
+  },
+  {
+   "id": "m8.read.1",
+   "text": "It finishes the sentence. The Rollover breaks old clocks Earthside, and that's all it does."
+  },
+  {
+   "id": "m8.read.2",
+   "text": "And someone wrote in the margin: 'Pull this page. Leave the sentence.'"
+  },
+  {
+   "id": "m8.push",
+   "text": "This is the loudest push you'll ever make. Hold it."
+  },
+  {
+   "id": "m8.debrief.1",
+   "text": "Nobody had to write the Rollover. They just had to stop the sentence at 'may' and let everyone fill in the rest."
+  },
+  {
+   "id": "m8.debrief.2",
+   "text": "Every nomad who came here scared made the Hum louder. Publish this, and fewer will come."
+  },
+  {
+   "id": "m8.debrief.3",
+   "text": "Keep it out of Main, and they'll keep coming, scared of half a sentence. It's your commit. I can't touch it either way."
+  },
+  {
+   "id": "m8.commit.title",
+   "text": "What goes into Main?"
+  },
+  {
+   "id": "m8.commit.a",
+   "text": "docs(washington-dc): publish page 14"
+  },
+  {
+   "id": "m8.commit.a.note",
+   "text": "Everyone can read the end of the sentence. Nobody can take it back."
+  },
+  {
+   "id": "m8.commit.b",
+   "text": "chore(washington-dc): keep the Rollover rumor"
+  },
+  {
+   "id": "m8.commit.b.note",
+   "text": "Page 14 stays in your Archive. The rumor keeps its deadline."
+  },
+  {
+   "id": "end.a.1",
+   "text": "It's in Main. By morning every copy of the Relay will carry it, and nobody Earthside can take it back."
+  },
+  {
+   "id": "end.a.2",
+   "text": "Some of them came here scared of a clock. Now they'll know it was half a sentence."
+  },
+  {
+   "id": "end.a.3",
+   "text": "Some will go back. Most won't. That's the first honest reason anyone's had to stay."
+  },
+  {
+   "id": "end.a.relay",
+   "text": "RELAY, verified 3 times: The clock rolls over. The Hum doesn't."
+  },
+  {
+   "id": "end.a.feeds",
+   "text": "FEEDS, 06:00: Officials decline to comment on a 'fourteenth page' now circulating everywhere."
+  },
+  {
+   "id": "end.a.grounded",
+   "text": "GROUNDED RADIO: So the nomads were lied to as well. Who wasn't?"
+  },
+  {
+   "id": "end.b.1",
+   "text": "Page 14 stays in your Archive. Main doesn't have it, so the Relay never will."
+  },
+  {
+   "id": "end.b.2",
+   "text": "The rumor keeps its deadline. They'll keep coming, scared, and the Hum gets louder with every one of them."
+  },
+  {
+   "id": "end.b.3",
+   "text": "You didn't write the lie. You left the sentence where they cut it."
+  },
+  {
+   "id": "end.b.relay",
+   "text": "RELAY, unverified: 03:14:07. Commit everything."
+  },
+  {
+   "id": "end.b.feeds",
+   "text": "FEEDS: Record numbers reported 'shifting' this month, despite official warnings."
+  },
+  {
+   "id": "end.b.grounded",
+   "text": "GROUNDED RADIO: Count your clocks, nomads. Somebody's already counting you."
+  },
+  {
+   "id": "end.after",
+   "text": "The Echoes still need patching, Rollover or not. Dispatch is open."
+  },
+  {
+   "id": "rumor.loose.4.debunked",
+   "text": "Debunked: page 14 finishes the sentence."
+  },
+  {
+   "id": "rumor.loose.4.kept",
+   "text": "Unverified. You know better."
+  },
+  {
+   "id": "tx.first",
+   "text": "That's a Grounded mast, broadcasting into the Echo. The Noise loves an audience."
+  },
+  {
+   "id": "tx.hud",
+   "text": "Hold E to silence the mast: {secs} s"
+  },
+  {
+   "id": "tx.start",
+   "text": "Silencing. Two of them just woke up. Hold on."
+  },
+  {
+   "id": "tx.reset",
+   "text": "They knocked you off it. Start again."
+  },
+  {
+   "id": "tx.done",
+   "text": "Dead air."
+  },
+  {
+   "id": "tx.noise.hud",
+   "text": "Noise {noise}"
+  },
+  {
+   "id": "tx.noise.2",
+   "text": "{city}'s Noise is down to 2. Fewer of them on the streets."
+  },
+  {
+   "id": "tx.noise.1",
+   "text": "{city}'s Noise is down to 1. You can hear the Hum again."
+  },
+  {
+   "id": "tx.noise.0",
+   "text": "{city}'s Noise is gone. Quiet again."
+  },
+  {
+   "id": "tx.cast.toronto",
+   "text": "GROUNDED RADIO: Every winter they make ice in this square and people skate on it. Real ice. Real cold. Remember cold?"
+  },
+  {
+   "id": "tx.cast.palo-alto",
+   "text": "GROUNDED RADIO: You don't need a Loom to be remembered. You need people who'll remember you. Come home."
+  },
+  {
+   "id": "tx.cast.san-francisco",
+   "text": "GROUNDED RADIO: Fog's in, nomads. Can't see where you're going? Neither can the people who sold you the ticket."
+  },
+  {
+   "id": "tx.cast.new-york-city",
+   "text": "GROUNDED RADIO: Eight million people over here, and you picked a city made of copies. The bridge still goes both ways."
+  },
+  {
+   "id": "tx.cast.hangzhou",
+   "text": "GROUNDED RADIO: Every Loom sold this year was bought by somebody scared. Ask who's selling."
+  },
+  {
+   "id": "tx.cast.dubai",
+   "text": "GROUNDED RADIO: Tonight's program: they say the clocks will take you unless you upload. They said the same thing about the year 2000."
+  },
+  {
+   "id": "tx.cast.sydney",
+   "text": "GROUNDED RADIO: Even the quiet ones are listening now. Hello, Sydney."
+  },
+  {
+   "id": "tx.cast.washington-dc",
+   "text": "GROUNDED RADIO: Ask yourself why they leaked it. Nobody leaks by accident."
+  },
+  {
+   "id": "rumor.first",
+   "text": "Rumor packet. Most of them are wrong. Catch three on the same thing and we'll find out which."
+  },
+  {
+   "id": "rumor.caught",
+   "text": "Caught. It's in the Archive."
+  },
+  {
+   "id": "rumor.hud",
+   "text": "{topic}: {n}/3"
+  },
+  {
+   "id": "r1.p1",
+   "text": "RELAY, unverified: My cousin's building went quiet last night. Every phone, every doorbell. People say the code moved out."
+  },
+  {
+   "id": "r1.p1.src",
+   "text": "First copy: a doorbell near Yonge Dundas Square"
+  },
+  {
+   "id": "r1.p2",
+   "text": "FEEDS, 07:30: Residents of a downtown Toronto block say every device went dark overnight. The power never went out."
+  },
+  {
+   "id": "r1.p2.src",
+   "text": "First copy: an Earthside traffic camera"
+  },
+  {
+   "id": "r1.p3",
+   "text": "GROUNDED RADIO: Caller says her whole floor shifted at once. She stayed behind. She says it's very quiet up there now."
+  },
+  {
+   "id": "r1.p3.src",
+   "text": "First copy: a caller, the next night"
+  },
+  {
+   "id": "r1.verdict",
+   "text": "Three first copies from three different places: a doorbell, a camera and a caller. They agree on the street and the night. That's three sources, not one source three times."
+  },
+  {
+   "id": "r2.p1",
+   "text": "RELAY, unverified: Shift tonight. No history needed. Our Loom weaves anyone."
+  },
+  {
+   "id": "r2.p1.src",
+   "text": "First copy: a shop screen near Union Square Park"
+  },
+  {
+   "id": "r2.p2",
+   "text": "RELAY, unverified: Happy nomad here. The new Looms work for anybody. My uncle never posted a thing in his life, and he's on the other side now."
+  },
+  {
+   "id": "r2.p2.src",
+   "text": "First copy: a shop screen near Union Square Park"
+  },
+  {
+   "id": "r2.p3",
+   "text": "FEEDS, 21:00: Experts call new 'universal' Looms a breakthrough."
+  },
+  {
+   "id": "r2.p3.src",
+   "text": "First copy: a shop screen near Union Square Park"
+  },
+  {
+   "id": "r2.verdict",
+   "text": "All three began on the same shop screen, Feeds clip included. One seller with three voices isn't three sources. And no Loom can weave someone who never shared anything."
+  },
+  {
+   "id": "r3.p1",
+   "text": "RELAY, unverified: Page 14 says the Commons gets switched off when the clocks roll over."
+  },
+  {
+   "id": "r3.p1.src",
+   "text": "First copy: a phone in Hangzhou"
+  },
+  {
+   "id": "r3.p2",
+   "text": "GROUNDED RADIO: Page 14 names the people who built the Noise. That's why you'll never see it."
+  },
+  {
+   "id": "r3.p2.src",
+   "text": "First copy: an Earthside broadcast"
+  },
+  {
+   "id": "r3.p3",
+   "text": "RELAY, unverified: There is no page 14. The report only ever had 13 pages."
+  },
+  {
+   "id": "r3.p3.src",
+   "text": "First copy: a car in Toronto"
+  },
+  {
+   "id": "r3.verdict",
+   "text": "Three packets, three different page 14s, and they can't all be true. Not one of them quotes a line from it. Nobody on the Relay has read page 14."
+  },
+  {
+   "id": "r4.p1",
+   "text": "RELAY, unverified: Saw someone by the harbour with no edges at all, just humming. The old nomads say it was the Weaver."
+  },
+  {
+   "id": "r4.p1.src",
+   "text": "First copy: a nomad at The Rocks Square"
+  },
+  {
+   "id": "r4.p2",
+   "text": "RELAY, unverified: The last packet signed with the Weaver's key came from Sydney's Echo. Same key as the first Loom."
+  },
+  {
+   "id": "r4.p2.src",
+   "text": "First copy: a relay log in Repo City"
+  },
+  {
+   "id": "r4.p3",
+   "text": "FEEDS, 06:00: The anonymous inventor of the so-called Loom gave a Sydney address in early records."
+  },
+  {
+   "id": "r4.p3.src",
+   "text": "First copy: an Earthside news wire"
+  },
+  {
+   "id": "r4.verdict",
+   "text": "A sighting, a signature and an Earthside record, each from a different first copy. They don't agree on much, but all three put the Weaver in Sydney."
+  },
+  {
+   "id": "rumor.loose.1",
+   "text": "FEEDS, 06:00: Officials again deny that a defense study confirmed 'a persistent signal' in public software. 'There is no city in the cloud,' a spokesperson said."
+  },
+  {
+   "id": "rumor.loose.2",
+   "text": "GROUNDED RADIO: They'll tell you it's forever. Ask them what happens to the people who don't fit."
+  },
+  {
+   "id": "rumor.loose.3",
+   "text": "RELAY, verified 3 times: The Loom won't take you if you've never shared anything. It can only build you from what it already knows."
+  },
+  {
+   "id": "rumor.loose.4",
+   "text": "RELAY, unverified: 03:14:07 UTC, 19 January 2038. Every old clock rolls back to 1901, and anything not in Main is gone for good. Commit everything."
+  },
+  {
+   "id": "rumor.loose.5",
+   "text": "FEEDS: Engineers say most systems at risk from the 2038 clock bug were patched years ago. Critics say 'most' is doing a lot of work."
+  },
+  {
+   "id": "rumor.loose.6",
+   "text": "GROUNDED RADIO: Ask yourself who gains when you're scared of a clock."
+  },
+  {
+   "id": "ghost.first",
+   "text": "That's a ghost: a nomad who lost their Integrity. What's left walks their last route and says their last commit. Walk with them."
+  },
+  {
+   "id": "ghost.obj.find",
+   "text": "Find {ghost} at {start}"
+  },
+  {
+   "id": "ghost.obj.follow",
+   "text": "Follow {ghost}: {stop} ({n}/{total})"
+  },
+  {
+   "id": "ghost.wait",
+   "text": "{ghost} is waiting for you."
+  },
+  {
+   "id": "ghost.end",
+   "text": "That's everything that was left. It's in the Archive now, so it won't be lost twice."
+  },
+  {
+   "id": "ghost.ambient.1",
+   "text": "...still pushing... still pushing..."
+  },
+  {
+   "id": "ghost.ambient.2",
+   "text": "...just merge it... just merge it..."
+  },
+  {
+   "id": "ghost.ambient.3",
+   "text": "...one more commit... one more..."
+  },
+  {
+   "id": "ghost.toronto.intro",
+   "text": "...chore: leave the porch light on... leave it on..."
+  },
+  {
+   "id": "ghost.toronto.stop.1",
+   "text": "...he said he'd take the late ferry..."
+  },
+  {
+   "id": "ghost.toronto.stop.2",
+   "text": "...light's on... so he can find the door..."
+  },
+  {
+   "id": "ghost.toronto.stop.3",
+   "text": "...you can see the whole shore from up here... he's not on it..."
+  },
+  {
+   "id": "ghost.toronto.memory",
+   "text": "Lark shifted first so she could leave a light on for her brother. He had never shared anything, so there was nothing to weave him from, and he never came through. She waited by the water every night until the Noise wore her edges away."
+  },
+  {
+   "id": "ghost.palo-alto.intro",
+   "text": "...fix: count the old things... count them again..."
+  },
+  {
+   "id": "ghost.palo-alto.stop.1",
+   "text": "...older than the Snapshot... still here..."
+  },
+  {
+   "id": "ghost.palo-alto.stop.2",
+   "text": "...the young ones should see the old ones..."
+  },
+  {
+   "id": "ghost.palo-alto.stop.3",
+   "text": "...a thousand years... nobody ever forged a tree..."
+  },
+  {
+   "id": "ghost.palo-alto.memory",
+   "text": "Mosswell kept a list of everything older than the Snapshot, because old things were the only ones nobody bothered to forge. The night the Noise wrote a fake name onto his list, he stopped trusting it. Then he stopped trusting himself, and a checksum can't survive that."
+  },
+  {
+   "id": "ghost.san-francisco.intro",
+   "text": "...feat: take the long way... the long way round..."
+  },
+  {
+   "id": "ghost.san-francisco.stop.1",
+   "text": "...everybody stay together... this is the fun part..."
+  },
+  {
+   "id": "ghost.san-francisco.stop.2",
+   "text": "...the short way's faster... don't take the short way..."
+  },
+  {
+   "id": "ghost.san-francisco.stop.3",
+   "text": "...eight turns... I'll take the turns... you go home..."
+  },
+  {
+   "id": "ghost.san-francisco.memory",
+   "text": "Cable gave new nomads their first tour of the Echo, always the long way, down the crooked street. On her last tour a rumor storm rolled across the route. She sent the group home the short way and led the storm down the turns herself."
+  },
+  {
+   "id": "ghost.new-york-city.intro",
+   "text": "...docs: write down who crossed... who crossed..."
+  },
+  {
+   "id": "ghost.new-york-city.stop.1",
+   "text": "...write it down... who crossed, and when..."
+  },
+  {
+   "id": "ghost.new-york-city.stop.2",
+   "text": "...ships kept logs... so do I..."
+  },
+  {
+   "id": "ghost.new-york-city.stop.3",
+   "text": "...one more name... there's always one more name..."
+  },
+  {
+   "id": "ghost.new-york-city.memory",
+   "text": "Ferryman kept a list of every nomad who came through New York's Echo, by handle and by night. When the Noise started writing forged names into it, he walked the bridge to match each name to a face. By the end there were more names than faces, and his own was one he couldn't match."
+  },
+  {
+   "id": "ghost.hangzhou.intro",
+   "text": "...fix: tie off the loose end... one loose end..."
+  },
+  {
+   "id": "ghost.hangzhou.stop.1",
+   "text": "...every link has two ends... hold both..."
+  },
+  {
+   "id": "ghost.hangzhou.stop.2",
+   "text": "...the link crosses the river... don't let go..."
+  },
+  {
+   "id": "ghost.hangzhou.stop.3",
+   "text": "...it held... it held..."
+  },
+  {
+   "id": "ghost.hangzhou.memory",
+   "text": "Silkline mapped every link between Hangzhou's towers by hand, because she wouldn't trust a map she hadn't drawn. When the Noise cut the links, she held the two ends of one together herself until the relay could take the weight. It held. She didn't."
+  },
+  {
+   "id": "ghost.dubai.intro",
+   "text": "...feat: count every window... one short... one short..."
+  },
+  {
+   "id": "ghost.dubai.stop.1",
+   "text": "...windows under the water too... count those..."
+  },
+  {
+   "id": "ghost.dubai.stop.2",
+   "text": "...the fountain lights don't count... they move..."
+  },
+  {
+   "id": "ghost.dubai.stop.3",
+   "text": "...from the top you can see them all... still one short..."
+  },
+  {
+   "id": "ghost.dubai.memory",
+   "text": "Vantage counted every lit window in Dubai's Echo, so she'd know the moment one went dark. One night the count came out one short, and she never found which. She never thought to count herself."
+  },
+  {
+   "id": "ghost.sydney.intro",
+   "text": "...chore: rest..."
+  },
+  {
+   "id": "ghost.sydney.stop.1",
+   "text": "...a hundred runs... never dropped a thing..."
+  },
+  {
+   "id": "ghost.sydney.stop.2",
+   "text": "...nobody's chasing anybody here..."
+  },
+  {
+   "id": "ghost.sydney.stop.3",
+   "text": "...this is where I put my edges down..."
+  },
+  {
+   "id": "ghost.sydney.memory",
+   "text": "Lull ran a hundred extractions without dropping a thing, then came to Sydney to rest. The Noise never touched her. She set her edges down by the water one at a time and let the quiet keep the rest of her."
+  },
+  {
+   "id": "ghost.washington-dc.intro",
+   "text": "...fix: deliver by hand... no copies... by hand..."
+  },
+  {
+   "id": "ghost.washington-dc.stop.1",
+   "text": "...no copies... not even of my face..."
+  },
+  {
+   "id": "ghost.washington-dc.stop.2",
+   "text": "...not by post... never by post..."
+  },
+  {
+   "id": "ghost.washington-dc.stop.3",
+   "text": "...the tallest thing in the city... that's where it goes..."
+  },
+  {
+   "id": "ghost.washington-dc.memory",
+   "text": "Courier carried things for the Weaver: never copies, only originals, always by hand. Her last delivery was a single page, to the tallest tower in the capital. She got it there, but she never made it back across the city."
+  },
+  {
+   "id": "side.rumor.obj",
+   "text": "Catch packets about {topic} ({n}/3)"
+  },
+  {
+   "id": "side.tx.obj",
+   "text": "Silence the mast at {landmark}"
+  },
+  {
+   "id": "s1.lead",
+   "text": "There's a ghost by the market in Toronto who keeps talking about a porch light. Walk with her."
+  },
+  {
+   "id": "s1.done",
+   "text": "She waited a long time. Now somebody knows why."
+  },
+  {
+   "id": "s2.lead",
+   "text": "If the Relay's right, a whole building in Toronto went quiet overnight. Catch three packets about it and we'll know."
+  },
+  {
+   "id": "s2.done",
+   "text": "So it's true. A whole building shifted in one night. I hope they all fit."
+  },
+  {
+   "id": "s3.lead",
+   "text": "A ghost on the Stanford campus is counting old things. Help him finish the count."
+  },
+  {
+   "id": "s3.done",
+   "text": "A thousand-year-old tree, and he trusted it more than himself. Hard to blame him."
+  },
+  {
+   "id": "s4.lead",
+   "text": "The Grounded have rigged the stadium speakers in Palo Alto. Two Overwriters wake when you start. Do it anyway."
+  },
+  {
+   "id": "s4.cast",
+   "text": "GROUNDED RADIO: Halftime, nomads. You've got the Commons. We've still got the sun."
+  },
+  {
+   "id": "s4.done",
+   "text": "Dead air. And under it, a shard. One of mine."
+  },
+  {
+   "id": "s5.lead",
+   "text": "A ghost at the cable car turntable in San Francisco still gives tours. Take hers."
+  },
+  {
+   "id": "s5.done",
+   "text": "She took the storm the long way so her group could take the short one. Somebody's thanked her now."
+  },
+  {
+   "id": "s6.lead",
+   "text": "Somebody in San Francisco is selling Looms that 'work for anyone.' Nothing works for anyone. Catch the packets."
+  },
+  {
+   "id": "s6.done",
+   "text": "Somebody's selling Looms to people the Loom can't take. The Grounded are right about that much."
+  },
+  {
+   "id": "s7.lead",
+   "text": "The Grounded have turned the old lightship in New York into a beacon. Put the light out."
+  },
+  {
+   "id": "s7.cast",
+   "text": "GROUNDED RADIO: This ship used to keep sailors off the rocks. Consider this your warning light."
+  },
+  {
+   "id": "s7.done",
+   "text": "Dead air. There was a shard under the deck. One of mine."
+  },
+  {
+   "id": "s8.lead",
+   "text": "A ghost by the university in New York is still keeping a list. Walk his route and help him check it."
+  },
+  {
+   "id": "s8.done",
+   "text": "His list had every name but his. It has his now."
+  },
+  {
+   "id": "s9.lead",
+   "text": "A ghost at Hangzhou's planning hall is still holding something together. Go and see what."
+  },
+  {
+   "id": "s9.done",
+   "text": "She held both ends until the relay could take the weight. Some of Hangzhou's links are still standing because of her."
+  },
+  {
+   "id": "s10.lead",
+   "text": "Since you fixed the relay, Hangzhou's full of packets about page 14. Catch three. Let's see who's lying."
+  },
+  {
+   "id": "s10.done",
+   "text": "Everyone's sure what page 14 says, and nobody's read it. That's how you know it's worth finding."
+  },
+  {
+   "id": "s11.lead",
+   "text": "The fountain in Dubai dances to a song every half hour. Tonight the song is the Grounded. Cut the music."
+  },
+  {
+   "id": "s11.cast",
+   "text": "GROUNDED RADIO: Every half hour, this fountain dances to a song. Tonight, the song is us."
+  },
+  {
+   "id": "s11.done",
+   "text": "Dead air. Something of mine was in the water."
+  },
+  {
+   "id": "s12.lead",
+   "text": "A ghost in Dubai keeps counting windows and coming up one short. Count with her."
+  },
+  {
+   "id": "s12.done",
+   "text": "She was the one window she never counted. Somebody's counted her now."
+  },
+  {
+   "id": "s13.lead",
+   "text": "There's a ghost in Sydney who isn't repeating a commit. She's humming. Walk with her. Nobody's in a hurry there."
+  },
+  {
+   "id": "s13.done",
+   "text": "She's not lost. She's just not in a hurry. Part of Sydney's quiet is her."
+  },
+  {
+   "id": "s14.lead",
+   "text": "The relay tower said page 14 went to the Weaver. The Relay says the Weaver went to Sydney. Catch the packets."
+  },
+  {
+   "id": "s14.done",
+   "text": "Sydney. Of course. The Weaver went where nobody chases anybody."
+  },
+  {
+   "id": "s15.lead",
+   "text": "The Grounded put a countdown on the old post office tower in Washington. The whole Echo can hear it ticking. Stop it."
+  },
+  {
+   "id": "s15.cast",
+   "text": "GROUNDED RADIO: Four hundred days to the Rollover, they tell you. Who's counting? And who taught them to count?"
+  },
+  {
+   "id": "s15.done",
+   "text": "Dead air. The ticking's stopped. And there was a shard at the top of the tower. One of mine."
+  },
+  {
+   "id": "s16.lead",
+   "text": "There's a ghost by Old City Hall in Washington who says she only delivers by hand. I think I know what she delivered."
+  },
+  {
+   "id": "s16.done",
+   "text": "She carried page 14 to the monument and never made it back. She's in the Archive now. Not lost twice."
+  },
+  {
+   "id": "doc.35014.p4",
+   "text": "Scope. Device logs from fourteen cities, interviews with people who call themselves nomads, and [REDACTED]. Where our sources disagree, we report the disagreement."
+  },
+  {
+   "id": "doc.35014.p5",
+   "text": "Finding: the Hum. Devices near a large cluster of shared code fall into one rhythm within minutes. Switching one off changes nothing. Switching off a thousand changes nothing either."
+  },
+  {
+   "id": "doc.35014.p6",
+   "text": "Finding: the Echoes. In eight cities the signal holds a structure that matches the street plan: Toronto, Palo Alto, San Francisco, New York, Hangzhou, Dubai, Sydney and Washington. Field teams walking those streets report a feeling of being read. (Low confidence.)"
+  },
+  {
+   "id": "doc.35014.p7",
+   "text": "Finding: the Loom. Most devices sold as Looms do nothing at all. One design appears to work, and only for people with a long public history. Its maker is unknown."
+  },
+  {
+   "id": "doc.35014.p8",
+   "text": "Field report. After midnight in signal-dense neighborhoods, teams recorded short phrases repeating at street corners. Each phrase matched a public commit message, and each author had stopped posting."
+  },
+  {
+   "id": "doc.35014.p9",
+   "text": "Finding: the Relay. A claim passed hand to hand can't be recalled, and a correction travels slower than the claim it corrects. Three copies of a claim are not three sources unless they began in three places."
+  },
+  {
+   "id": "doc.35014.p10",
+   "text": "Risk: overwrites. A forged copy, relayed widely enough, can write itself over the original. Inside the signal it looks like weather: red, local and moving."
+  },
+  {
+   "id": "doc.35014.p11",
+   "text": "Subject 1. Compiled [REDACTED]. Retains no name. Describes himself as 'built from notes, not code.' Can describe the signal in detail but cannot change any of it."
+  },
+  {
+   "id": "doc.35014.p11.cm",
+   "text": "That's me. I don't remember anyone asking."
+  },
+  {
+   "id": "doc.35014.p12",
+   "text": "Personnel note. The analyst who opened this study left the office before it was filed, and their working notes were never recovered. The key judgments are theirs. The rest is ours."
+  },
+  {
+   "id": "doc.35014.p13",
+   "text": "Distribution: [REDACTED]. Pages in the original: 14. Pages in this copy: 13. Key judgment 3 concludes on page 14."
+  },
+  {
+   "id": "doc.35014.p14",
+   "text": "Key judgment 3, concluded: ...break old clocks Earthside, and the Relay may stutter for a night. We found no way for it to erase the signal, or anything the signal holds. The Hum keeps its own time. (Moderate confidence.)"
+  },
+  {
+   "id": "doc.35014.p14.margin",
+   "text": "Written in the margin: 'Pull this page. Leave the sentence.' Initials: [REDACTED]."
+  },
+  {
+   "id": "archive.title",
+   "text": "THE ARCHIVE"
+  },
+  {
+   "id": "archive.sub",
+   "text": "Kept for whoever finds it."
+  },
+  {
+   "id": "archive.sec.relay",
+   "text": "Relay"
+  },
+  {
+   "id": "archive.tag.unverified",
+   "text": "UNVERIFIED"
+  },
+  {
+   "id": "archive.tag.verified",
+   "text": "VERIFIED"
+  },
+  {
+   "id": "archive.tag.debunked",
+   "text": "DEBUNKED"
+  },
+  {
+   "id": "archive.sec.report",
+   "text": "Assessment 35-014"
+  },
+  {
+   "id": "archive.report.count",
+   "text": "{n} of 14 pages"
+  },
+  {
+   "id": "archive.report.note",
+   "text": "Fiction: the report, its office and everyone in it are invented."
+  },
+  {
+   "id": "archive.sec.ghosts",
+   "text": "Last commits"
+  },
+  {
+   "id": "archive.sec.shards",
+   "text": "Shards"
+  },
+  {
+   "id": "archive.sec.ledger",
+   "text": "Ledger"
+  },
+  {
+   "id": "archive.new",
+   "text": "NEW"
+  },
+  {
+   "id": "archive.empty.relay",
+   "text": "No packets yet. They ride the streets: press E to catch one."
+  },
+  {
+   "id": "archive.empty.report",
+   "text": "No pages yet."
+  },
+  {
+   "id": "archive.empty.ghosts",
+   "text": "Nobody's walked with a ghost yet."
+  },
+  {
+   "id": "archive.empty.shards",
+   "text": "No shards yet."
+  },
+  {
+   "id": "archive.empty.ledger",
+   "text": "Nothing in Main yet."
+  },
+  {
+   "id": "mem.recovered",
+   "text": "That one's mine. I think. Shards mix things up."
+  },
+  {
+   "id": "mem.1",
+   "text": "A river at night, seen from a window. Across it, a city of white stone. I remember the view better than I remember my face."
+  },
+  {
+   "id": "mem.2",
+   "text": "A long hallway, and a badge that opened every door in it and said nothing about who I was. Nobody can forge a blank."
+  },
+  {
+   "id": "mem.3",
+   "text": "Someone at the next desk said, 'If it's real, it'll still be real when they deny it.' I wrote that down. I wrote everything down."
+  },
+  {
+   "id": "mem.4",
+   "text": "The same sentence, read over and over until it stopped meaning anything. I don't remember the sentence. I remember being told to stop reading it."
+  },
+  {
+   "id": "mem.5",
+   "text": "A bridge at night, with something under my coat. Paper. It weighed more than paper should."
+  },
+  {
+   "id": "shard.weaver",
+   "text": "Someone carried a page into the Commons by hand, with no name on it and one instruction: put it where the Feeds can't reach and the Noise won't look. A single page fades in here, so I had it woven into the tallest tower in the capital, at the river's edge. I never read it."
+  },
+  {
+   "id": "shard.weaver.sig",
+   "text": "Signed with the Weaver's key."
   }
  ]
 }

@@ -108,6 +108,13 @@
       "p_base_freq": 0.48, "p_arp_mod": 0.5, "p_arp_speed": 0.55,
       "p_env_attack": 0, "p_env_sustain": 0.12, "p_env_punch": 0.5, "p_env_decay": 0.3,
       "sound_vol": 0.3
+    },
+    "silence": {
+      "for": "A transmitter goes silent: a falling sweep that cuts off.",
+      "wave_type": 0, "p_duty": 0.3,
+      "p_base_freq": 0.5, "p_freq_ramp": -0.35,
+      "p_env_attack": 0, "p_env_sustain": 0.25, "p_env_punch": 0.2, "p_env_decay": 0.35,
+      "p_lpf_freq": 0.8, "sound_vol": 0.3
     }
   }
 }

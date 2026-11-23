@@ -34,6 +34,10 @@ namespace RepoCity.Run
             public Phase phase;
             public GameObject dome, ring;
             public Material material;
+            /// <summary>A rolling dome's street route (empty: it stands), and how far along it is.</summary>
+            public readonly List<Vector3> route = new List<Vector3>();
+            public int routeAt;
+            public float reroute;
         }
 
         readonly List<Hazard> hazards = new List<Hazard>();
@@ -45,6 +49,14 @@ namespace RepoCity.Run
         public bool Hurting { get; private set; }
         /// <summary>The shield material loaded (false: the domes fall back to the plain glow material).</summary>
         public bool ShieldLook => shield != null;
+        /// <summary>The city's Noise (CityNoise.Scale): fewer domes, further apart, in a quieter city.</summary>
+        public float NoiseScale { get; set; } = 1f;
+        /// <summary>Domes roll along the streets toward Repo Man (a mission's rumor storms) instead of standing.</summary>
+        public bool Rolling { get; set; }
+        /// <summary>No new domes from now on (a mission's storms stop when the mast making them is silenced).</summary>
+        public bool Calm { get; set; }
+        /// <summary>A rolling dome's pace: about a brisk walk, so a run outpaces it and a walk doesn't.</summary>
+        public const float RollSpeed = 2.6f;
 
         RepoCityGame game;
         RunDirector director;
@@ -70,6 +82,7 @@ namespace RepoCity.Run
         /// <summary>No hazards, nothing kept clear: a run ended (or a new one starts).</summary>
         public void Clear()
         {
+            Calm = false;
             for (int i = hazards.Count - 1; i >= 0; i--) Remove(i);
             keepClear.Clear();
             Hurting = false;
@@ -91,10 +104,11 @@ namespace RepoCity.Run
             var s = director.Session;
             if (s == null || !s.ClockRunning || !game.InRealCity) return;
             int stage = s.Stage;
-            if (stage > 0 && hazards.Count < MaxHazards[stage] && Time.time >= nextSpawn)
+            int most = Mathf.Max(1, Mathf.RoundToInt(MaxHazards[stage] * NoiseScale));
+            if (stage > 0 && !Calm && hazards.Count < most && Time.time >= nextSpawn)
             {
                 nextSpawn = Time.time + 1f; // set first: a spot not found (or a spawn that fails) tries again in a second, not every frame
-                if (TrySpawn(stage)) nextSpawn = Time.time + Random.Range(Interval[stage].x, Interval[stage].y);
+                if (TrySpawn(stage)) nextSpawn = Time.time + Random.Range(Interval[stage].x, Interval[stage].y) / Mathf.Max(0.2f, NoiseScale);
             }
 
             var player = game.Player.transform.position;
@@ -105,10 +119,41 @@ namespace RepoCity.Run
                 if (h.phase == Phase.Warning && h.age >= WarningSeconds) h.phase = Phase.Active;
                 if (h.phase == Phase.Active && h.age >= WarningSeconds + h.life) h.phase = Phase.Fading;
                 if (h.phase == Phase.Fading && h.age >= WarningSeconds + h.life + FadeSeconds) { Remove(i); continue; }
+                if (Rolling && h.phase != Phase.Fading) Roll(h, player);
                 Animate(h);
                 if (h.phase == Phase.Active && !game.Inside && Contains(h, player)) Hurting = true;
             }
             if (Hurting) s.Damage(DamagePerSecond[stage] * Time.deltaTime);
+        }
+
+        // A rolling dome follows the street graph toward where Repo Man is, a few seconds at a time, and stops short of
+        // the spots kept clear (the uplinks, contract doors, transmitters) and of other domes.
+        void Roll(Hazard h, Vector3 player)
+        {
+            var graph = director.Squad.Graph;
+            if (graph == null) return;
+            h.reroute -= Time.deltaTime;
+            if (h.routeAt >= h.route.Count || h.reroute <= 0f)
+            {
+                h.reroute = 6f;
+                h.routeAt = 0;
+                if (!graph.Route(h.center, player, h.route)) h.route.Clear();
+            }
+            if (h.routeAt >= h.route.Count) return;
+            var next = h.route[h.routeAt];
+            next.y = h.center.y;
+            var step = next - h.center;
+            float dist = Flat(step);
+            if (dist < 0.3f) { h.routeAt++; return; }
+            var moved = h.center + step / dist * Mathf.Min(dist, RollSpeed * Time.deltaTime);
+            foreach (var (at, clear) in keepClear)
+                if (Flat(moved - at) < h.radius + clear) { h.route.Clear(); return; }
+            foreach (var other in hazards)
+                if (other != h && Flat(moved - other.center) < (h.radius + other.radius) * 0.8f) { h.route.Clear(); return; }
+            var delta = moved - h.center;
+            h.center = moved;
+            h.dome.transform.position += delta;
+            h.ring.transform.position += delta;
         }
 
         /// <summary>Repo Man (or any point) is inside this dome.</summary>

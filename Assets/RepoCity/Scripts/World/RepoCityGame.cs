@@ -445,8 +445,16 @@ namespace RepoCity
             if (dispatch != null) return dispatch;
             var upgrade = runs.UpgradeInteraction(position); // the Upgrade terminal, across the plaza
             if (upgrade != null) return upgrade;
+            var archive = runs.ArchiveInteraction(position); // the Archive terminal, by the Dispatch desk
+            if (archive != null) return archive;
             var page = runs.PageInteraction(position); // a report page in front of its tower
             if (page != null) return page;
+            var shard = runs.ShardInteraction(position); // a mission's Core Shard
+            if (shard != null) return shard;
+            var packet = runs.PacketInteraction(position); // a rumor packet riding the street (free roam)
+            if (packet != null) return packet;
+            var ghost = runs.GhostInteraction(position); // the city's ghost (free roam)
+            if (ghost != null) return ghost;
             var pickup = runs.PickupInteraction(position); // something an Overwriter knocked out of his memory
             if (pickup != null) return pickup;
             var doors = inRealCity ? realCity.Doors : city.Doors;
@@ -538,8 +546,9 @@ namespace RepoCity
                 hud.Toast(runs.ArrivalText(cameOut), 8f);
                 yield break;
             }
+            string arrive = toReal && Run.StoryLines.Has($"arrive.{realCity.Manifest.slug}") ? $"\"{Run.StoryLines.Get($"arrive.{realCity.Manifest.slug}")}\"\n" : "";
             hud.Toast(toReal
-                ? $"{Run.StoryLines.Get("free.enter")}\n{realCity.Manifest.name}: {realCity.Doors.Count} repos live here. Their map tables shift you back." + cameOut
+                ? $"{arrive}{Run.StoryLines.Get("free.enter")}\n{realCity.Manifest.name}: {realCity.Doors.Count} repos live here. Their map tables shift you back." + cameOut
                 : (to != null ? $"{to.name} isn't ready yet. Back in Repo City." : Run.StoryLines.Get("free.leave")), 6f);
         }
 
@@ -799,11 +808,11 @@ namespace RepoCity
             var look = bug.transform.position - player.transform.position;
             look.y = 0f;
             if (look.sqrMagnitude > 0.01f) player.transform.rotation = Quaternion.LookRotation(look);
-            // Mission 3: this crack is a merge conflict, fixed at the console. Walking away leaves it broken.
+            // Missions 3 and 5: this crack is fixed at a console (a merge, a link). Walking away leaves it broken.
             if (runs.PuzzleAt(insideRepo))
             {
                 bool merged = false;
-                yield return runs.MergeConsole(insideRepo, solved => merged = solved);
+                yield return runs.SolveCrack(insideRepo, solved => merged = solved);
                 if (!merged)
                 {
                     player.Frozen = false;

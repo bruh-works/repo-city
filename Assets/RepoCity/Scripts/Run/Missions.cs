@@ -20,17 +20,33 @@ namespace RepoCity.Run
         public bool overwriters;
         /// <summary>Overwriters on patrol whatever the stage (0: by stage, 1/2/4/6).</summary>
         public int patrols;
-        /// <summary>"lightsout": the contract's fix is a Lights Out console.</summary>
+        /// <summary>"lightsout": the contract's fix is a Lights Out console; "pipes": a link console that gives a Dependency Key.</summary>
         public string puzzle;
         /// <summary>Report pages to recover from towers.</summary>
         public int pages;
-        /// <summary>"conditions": a far exit that closes in Critical overwrite and a last-chance exit in the Final window.</summary>
+        /// <summary>
+        /// "conditions": a far exit that closes in Critical overwrite and a last-chance exit in the Final window. "key": a
+        /// near exit that needs a Dependency Key (used up) and the far one.
+        /// </summary>
         public string exits;
         /// <summary>Losing signal: the compass and the map fail stage by stage.</summary>
         public bool signal;
+        /// <summary>Weight counts (mission 7 on): over 6 units Repo Man is 25% slower and can't ride the board.</summary>
+        public bool weight;
+        /// <summary>Domes roll along the streets toward Repo Man at walking pace (mission 6), not just stand.</summary>
+        public bool rolling;
+        /// <summary>A landmark where a Core Shard waits; taking it (4 units) opens the uplinks ("" none).</summary>
+        public string shard;
+        /// <summary>A landmark whose transmitter the mission silences to open its uplinks ("" none).</summary>
+        public string transmitter;
         /// <summary>Story line ids (Resources/Story/lines.json).</summary>
-        public string[] brief, objectives;
-        public string debrief;
+        public string[] brief, objectives, debrief;
+        /// <summary>The Story tab's "what's new" line, and Contribution Man's line on arrival ("" none).</summary>
+        public string news, arrive;
+        /// <summary>The commit message when it's extracted ("{repo}": the first contract's repo; "" the usual one).</summary>
+        public string ledger;
+        /// <summary>No Overwriters until the mission's objective is taken (mission 7: Sydney's quiet breaks with the shard).</summary>
+        public bool quiet;
         /// <summary>What finishing it opens: the next mission's id, or a feature ("contracts", "travel", "upgrade" ...).</summary>
         public string[] unlocks;
         /// <summary>A line to say when it's finished, about what it opened (empty: none).</summary>
@@ -88,7 +104,10 @@ namespace RepoCity.Run
             save.missionsDone.Add(mission.id);
             if (mission.unlocks != null)
                 foreach (var u in mission.unlocks)
+                {
                     if (!save.unlocked.Contains(u)) save.unlocked.Add(u);
+                    ArchiveBook.FileUnlock(save, u); // "pages-1-3": the report pages go into the Archive
+                }
             return true;
         }
     }

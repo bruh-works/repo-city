@@ -1,5 +1,5 @@
 {
-  "source": "plans/Gameplay build plan.md, section 2, and story/Mission script.md (the planning session's mission script)",
+  "source": "plans/Gameplay build plan.md, section 2, and story/Mission script.md and Mission script batch 2.md (the planning session's mission script)",
   "missions": [
     {
       "id": "m1", "number": 1, "city": "toronto", "title": "First patch",
@@ -7,7 +7,7 @@
       "puzzle": "", "pages": 0, "exits": "", "signal": false,
       "brief": ["m1.brief.1", "m1.brief.2", "m1.brief.3"],
       "objectives": ["m1.obj.1", "m1.obj.2", "m1.obj.3"],
-      "debrief": "m1.debrief",
+      "debrief": ["m1.debrief"],
       "unlocks": ["m2", "contracts", "travel", "leads"],
       "unlockLine": ""
     },
@@ -17,7 +17,7 @@
       "puzzle": "", "pages": 0, "exits": "", "signal": false,
       "brief": ["m2.brief.1", "m2.brief.2", "m2.brief.3", "m2.brief.4"],
       "objectives": ["m2.obj.1", "m2.obj.2"],
-      "debrief": "m2.debrief",
+      "debrief": ["m2.debrief"],
       "unlocks": ["m3", "upgrade"],
       "unlockLine": "upgrade.intro"
     },
@@ -27,7 +27,7 @@
       "puzzle": "lightsout", "pages": 0, "exits": "", "signal": false,
       "brief": ["m3.brief.1", "m3.brief.2", "m3.brief.3"],
       "objectives": ["m3.obj.1", "m3.obj.2"],
-      "debrief": "m3.debrief",
+      "debrief": ["m3.debrief"],
       "unlocks": ["m4", "archive"],
       "unlockLine": "archive.intro"
     },
@@ -37,8 +37,46 @@
       "puzzle": "", "pages": 3, "exits": "conditions", "signal": true,
       "brief": ["m4.brief.1", "m4.brief.2", "m4.brief.3"],
       "objectives": ["m4.obj.1", "m4.obj.2"],
-      "debrief": "m4.debrief",
+      "debrief": ["m4.debrief"],
       "unlocks": ["m5", "pages-1-3"],
+      "unlockLine": ""
+    },
+    {
+      "id": "m5", "number": 5, "city": "hangzhou", "title": "Dependency link",
+      "length": 720, "contracts": 1, "overwriters": true, "patrols": 0,
+      "puzzle": "pipes", "pages": 0, "exits": "key", "signal": false,
+      "news": "m5.new", "arrive": "m5.arrive",
+      "brief": ["m5.brief.1", "m5.brief.2", "m5.brief.3", "m5.brief.4"],
+      "objectives": ["m5.obj.1", "m5.obj.2"],
+      "debrief": ["m5.debrief.1", "m5.debrief.2"],
+      "ledger": "fix(hangzhou): relink {repo}",
+      "unlocks": ["m6", "pages-12-12", "lead:s10", "lead:s14"],
+      "unlockLine": ""
+    },
+    {
+      "id": "m6", "number": 6, "city": "dubai", "title": "Dead air",
+      "length": 720, "contracts": 0, "overwriters": true, "patrols": 0,
+      "puzzle": "", "pages": 0, "exits": "", "signal": false,
+      "transmitter": "Dubai Opera", "rolling": true,
+      "news": "m6.new", "arrive": "m6.arrive",
+      "brief": ["m6.brief.1", "m6.brief.2", "m6.brief.3", "m6.brief.4"],
+      "objectives": ["m6.obj.1", "m6.obj.2"],
+      "debrief": ["m6.debrief.1", "m6.debrief.2"],
+      "ledger": "chore(dubai): silence the Grounded mast",
+      "unlocks": ["m7", "pages-9-9", "lead:s11"],
+      "unlockLine": ""
+    },
+    {
+      "id": "m7", "number": 7, "city": "sydney", "title": "The quiet",
+      "length": 720, "contracts": 0, "overwriters": true, "patrols": 0, "quiet": true,
+      "puzzle": "", "pages": 0, "exits": "", "signal": false,
+      "shard": "Sydney Tower", "weight": true,
+      "news": "m7.new", "arrive": "m7.arrive",
+      "brief": ["m7.brief.1", "m7.brief.2", "m7.brief.3", "m7.brief.4"],
+      "objectives": ["m7.obj.1", "m7.obj.2"],
+      "debrief": ["m7.debrief.1", "m7.debrief.2"],
+      "ledger": "feat(sydney): carry home the Weaver's Core Shard",
+      "unlocks": ["m8", "weight", "shard.weaver", "lead:s15", "lead:s16"],
       "unlockLine": ""
     }
   ]

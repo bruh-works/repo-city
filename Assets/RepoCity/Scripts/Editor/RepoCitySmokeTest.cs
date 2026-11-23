@@ -382,7 +382,7 @@ namespace RepoCity.EditorTools
             var runs = game.Runs;
             var session = runs.Session;
             var store = runs.Store;
-            Check(MissionBook.All.Count == 4 && MissionBook.Next(store.Data)?.id == "m2" && MissionBook.Unlocked(store.Data, "contracts") &&
+            Check(MissionBook.All.Count >= 7 && MissionBook.Next(store.Data)?.id == "m2" && MissionBook.Unlocked(store.Data, "contracts") &&
                   MissionBook.Unlocked(store.Data, "travel") && !runs.UpgradeShown,
                   "the story so far: mission 1 done (Contracts and Travel open), mission 2 next, no Upgrade terminal yet");
 
@@ -398,7 +398,7 @@ namespace RepoCity.EditorTools
             runs.DispatchTravel("sydney");
             for (int i = 0; i < 200 && (!game.InRealCity || player.Frozen); i++) yield return 0.25f;
             Check(game.InRealCity && game.Real.Manifest?.slug == "sydney" && !session.InRun && session.RunId == runBefore &&
-                  game.RunHudText == StoryLines.Get("free.hud", ("city", game.Real.Manifest?.name)),
+                  game.RunHudText.StartsWith(StoryLines.Get("free.hud", ("city", game.Real.Manifest?.name))) && game.RunHudText.Contains("Noise 3"),
                   $"Travel shifts him to {game.Real.Manifest?.name} in free roam: no run, no clock; the panel reads \"{game.RunHudText}\"");
             int home = game.Real.Doors.Count > 0 ? game.Real.Doors[0].repoIndex : -1;
             game.StartCoroutine(game.ShiftFromRepo(null, home));
@@ -530,8 +530,9 @@ namespace RepoCity.EditorTools
             if (runs.Exits.Count > 0) yield return ExtractAt(game, player, runs.Exits[0]);
             runs.Squad.enabled = true;
             Check(session.End == RunEnd.Extracted && runs.ScreenText.Contains("MISSION 3 COMPLETE: Merge conflict") && runs.ScreenText.Contains(StoryLines.Get("m3.debrief")) &&
-                  !runs.ScreenText.Contains(StoryLines.Get("archive.intro")) && store.Data.missionsDone.Contains("m3") && MissionBook.Unlocked(store.Data, "archive"),
-                  "mission 3 is done: its debrief; the Archive is opened in the save, but its line waits for the Archive terminal");
+                  runs.ScreenText.Contains(StoryLines.Get("archive.intro")) && runs.ScreenText.Contains("the Archive terminal") &&
+                  store.Data.missionsDone.Contains("m3") && MissionBook.Unlocked(store.Data, "archive") && runs.ArchiveShown,
+                  "mission 3 is done: its debrief, and the Archive terminal opens by the Dispatch desk");
             runs.DismissScreen();
             for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
 
@@ -608,19 +609,492 @@ namespace RepoCity.EditorTools
             runs.Field.enabled = true;
             Check(session.End == RunEnd.Extracted && session.LastRecord?.seconds > 0f && runs.ScreenText.Contains("MISSION 4 COMPLETE: Network incident") &&
                   runs.ScreenText.Contains(StoryLines.Get("m4.debrief")) && runs.ScreenText.Contains("Archive Data") && store.Data.missionsDone.Contains("m4") &&
-                  MissionBook.Next(store.Data) == null && runs.SignalLevel == 0 && !game.Map.Dark && !game.WaypointDown && game.compass.Jitter == 0f && !game.compass.Lost,
+                  MissionBook.Next(store.Data)?.id == "m5" && runs.SignalLevel == 0 && !game.Map.Dark && !game.WaypointDown && game.compass.Jitter == 0f && !game.compass.Lost,
                   "a 30 s push at the last chance: mission 4 is done, the pages are banked, and home again the signal's back");
             GameViewShot("m4-commit.png");
             yield return 0.4f;
             runs.DismissScreen();
             for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
             yield return OpenDispatch(game, player);
-            Check(runs.Tab == DispatchTab.Contracts && runs.DispatchOpen, "with every story mission done, Dispatch opens on Contracts");
-            runs.DispatchShow(DispatchTab.Story);
-            yield return 0.3f;
-            Check(runs.ScreenText.Contains("Every story mission so far is done"), "and the Story tab says more come with the next update");
+            Check(runs.Tab == DispatchTab.Story && runs.ScreenText.Contains("MISSION 5: DEPENDENCY LINK") && runs.ScreenText.Contains(StoryLines.Get("m5.new")),
+                  "the Story tab now offers mission 5, Dependency link, with what's new in it");
             runs.DispatchClose();
             for (int i = 0; i < 12 && (runs.DispatchOpen || player.Frozen); i++) yield return 0.25f;
+        }
+
+        // Block 3's systems, after the story so far: the Archive terminal (mission 4's report pages, the run history),
+        // Dispatch's loadout from the stash, the weight rule, a transmitter silenced in free roam (it wakes two Overwriters
+        // and lowers the city's Noise), the link console and its key uplink, and domes that roll along the streets. The
+        // missions that use weight, the link and rolling domes (5 to 7) wait for their story text, so this deploys test
+        // missions with those settings.
+        static IEnumerator BlockThree(RepoCityGame game, PlayerController player, FieldInfo interiorField)
+        {
+            var runs = game.Runs;
+            var session = runs.Session;
+            var store = runs.Store;
+            var cities = game.Real.Index.cities;
+            var toronto = Array.Find(cities, c => c.slug == "toronto");
+
+            // The Archive terminal, by the Dispatch desk: mission 4 filed report pages 1 to 3, unread.
+            Check(runs.ArchiveShown && ArchiveBook.Has(store.Data, "doc.35014.p1") && ArchiveBook.Has(store.Data, "doc.35014.p3") &&
+                  ArchiveBook.Unread(store.Data) == 3,
+                  "the Archive terminal stands by the Dispatch desk, with report pages 1 to 3 from mission 4, unread");
+            player.Teleport(runs.ArchiveSpot + Vector3.up * 0.1f, Quaternion.identity);
+            yield return 0.5f;
+            Check(Prompt(player) == "E  Archive: 3 new", $"at the Archive the prompt reads \"{Prompt(player)}\"");
+            player.Current?.run?.Invoke();
+            yield return 0.6f;
+            Check(runs.ArchiveOpen && runs.ArchiveSection == ArchiveBook.Report && runs.ScreenText.StartsWith(StoryLines.Get("archive.title")) &&
+                  runs.ScreenText.Contains("Page 1") && runs.ScreenText.Contains(StoryLines.Get("archive.report.count", ("n", "3"))) &&
+                  runs.ScreenText.Contains(StoryLines.Get("doc.35014.p1")) && ArchiveBook.Unread(store.Data) == 2,
+                  "E opens it on the report pages: the first one shows, and reading it marks it read");
+            GameViewShot("archive-pages.png");
+            yield return 0.4f;
+            runs.ArchiveShow(4);
+            yield return 0.4f;
+            Check(runs.ArchiveSection == ArchiveBook.Ledger && runs.ScreenText.Contains($"[ {StoryLines.Get("archive.sec.ledger")} ]") &&
+                  runs.ScreenText.Contains("docs(new-york-city): recover 3 report pages"),
+                  "its run history lists the last runs, mission 4's commit among them");
+            GameViewShot("archive-history.png");
+            yield return 0.4f;
+            runs.ArchiveClose();
+            for (int i = 0; i < 12 && (runs.ArchiveOpen || player.Frozen); i++) yield return 0.25f;
+            Check(!runs.ArchiveOpen && !player.Frozen, "Esc closes it");
+
+            // The loadout: up to two stash items (banked Patch Modules here) go with a run, and a failed run loses them.
+            int stashBefore = store.Data.banked[(int)ItemKind.PatchModule];
+            yield return OpenDispatch(game, player);
+            runs.DispatchShow(DispatchTab.Contracts);
+            runs.DispatchLoadout(2, 0);
+            yield return 0.4f;
+            Check(stashBefore >= 2 && runs.ScreenText.Contains("Loadout: 2 Patch Modules"), $"Dispatch offers a loadout from the stash ({stashBefore} Patch Modules banked)");
+            GameViewShot("dispatch-loadout.png");
+            yield return 0.4f;
+            runs.DispatchChoose("toronto");
+            yield return WaitActive(session, player);
+            yield return 0.5f;
+            Check(session.Loadout.Count == 2 && store.Data.banked[(int)ItemKind.PatchModule] == stashBefore - 2 && session.Memory.CountOf(ItemKind.PatchModule) == 3,
+                  $"the run takes 2 Patch Modules from the stash ({stashBefore} to {store.Data.banked[(int)ItemKind.PatchModule]}) on top of the one every mission brings: memory {session.Memory.Used}/{session.Memory.Capacity}");
+            float quiet = runs.Squad.NoiseScale;
+            runs.Squad.Clear();
+            session.SetRemaining(1f);
+            yield return WaitScreen(runs);
+            Check(session.End == RunEnd.OutOfTime && store.Data.banked[(int)ItemKind.PatchModule] == stashBefore - 2 && Mathf.Approximately(quiet, 1f),
+                  "out of time, the loadout is lost with everything else carried (Toronto's Noise is still 3: every Overwriter comes)");
+            runs.DismissScreen();
+            for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
+
+            // Weight: a mission that counts it. Over 6 units he's heavy: slower, and the board won't take him.
+            var weighed = new MissionDef { id = "test.weight", number = 90, city = "toronto", title = "Weight test", length = 720f, contracts = 1, weight = true,
+                                           brief = new string[0], objectives = new string[0], unlocks = new string[0], debrief = new string[0], puzzle = "", exits = "", transmitter = "" };
+            game.StartCoroutine(game.Deploy(toronto, weighed));
+            yield return WaitActive(session, player);
+            session.Reward(Items.Of(ItemKind.CoreShard, "test:shard"));
+            yield return 0.3f;
+            bool lightWith4 = !session.Heavy && !player.Heavy;
+            session.Reward(Items.Of(ItemKind.PatchModule, "test:patch"));
+            yield return 0.3f;
+            Check(session.WeightRule && lightWith4 && session.Memory.Used == 7 && session.Heavy && player.Heavy && game.RunHudText.Contains("HEAVY"),
+                  $"with weight counting, a Core Shard (4) is fine, and a Patch Module on top ({session.Memory.Used} units) makes him heavy: the panel says so");
+            session.SetRemaining(1f);
+            yield return WaitScreen(runs);
+            Check(!player.Heavy, "home again, he's light");
+            runs.DismissScreen();
+            for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
+
+            // A transmitter in free roam: holding E wakes two Overwriters; silenced, Toronto's Noise drops to 2.
+            yield return OpenDispatch(game, player);
+            runs.DispatchTravel("toronto");
+            for (int i = 0; i < 200 && (!game.InRealCity || player.Frozen); i++) yield return 0.25f;
+            yield return 0.6f;
+            bool mast = runs.MastSpot(0, out var mastAt, out var mastName);
+            Check(mast && runs.Noise == 3 && runs.LiveMasts == 1 && game.RunHudText.Contains("Noise 3"),
+                  $"Toronto has a transmitter at {mastName}; the free-roam panel shows the city's Noise: 3");
+            if (mast)
+            {
+                player.Teleport(mastAt + new Vector3(1.2f, 0.1f, 0f), Quaternion.identity);
+                yield return 0.5f;
+                Check(runs.Prompt != null && runs.Prompt.StartsWith("Hold E to silence the mast") && mastName == "Nathan Phillips Square",
+                      $"Toronto's mast stands at Nathan Phillips Square; by it the prompt reads \"{runs.Prompt}\"");
+                Shot("transmitter.png");
+                runs.TestSilence = true;
+                yield return 0.4f;
+                var woke = new List<Overwriter>(runs.Squad.Agents);
+                Check(runs.Squad.Incident && woke.Count == 2 && woke.TrueForAll(a => a.Current == Overwriter.State.Alerted) && !session.InRun,
+                      "holding E wakes two Overwriters in free roam, both heading for the mast (no run, no clock)");
+                foreach (var a in woke) runs.Squad.Remove(a); // the hold on its own (a touch would start it over)
+                for (int i = 0; i < 60 && runs.LiveMasts > 0; i++) yield return 0.25f;
+                runs.TestSilence = false;
+                yield return 2f;
+                Check(runs.LiveMasts == 0 && runs.Noise == 2 && store.Data.silenced.Contains($"toronto:{mastName}") && GameSounds.Last == "silence" &&
+                      !runs.Squad.Incident && game.RunHudText.Contains("Noise 2"),
+                      $"after {RunDirector.SilenceSeconds:0} s it goes silent for good: Toronto's Noise drops to 2, saved, and the woken ones are gone");
+                Shot("transmitter-silenced.png");
+                Check(ArchiveBook.Has(store.Data, "mem.1") && runs.Said.Contains("mem.1"), "the first mast silenced anywhere frees one of Contribution Man's memories into the Archive");
+            }
+
+            // Toronto's side content (Resources/Story/world.json): a page to read at the Royal Ontario Museum, rumor
+            // packets riding the streets (topic r1 and the loose ones), and the ghost Lark's route.
+            Check(runs.ReadingCount == 1 && runs.GhostHere && runs.GhostName == "Lark", $"Toronto has a reading spot and its ghost, {runs.GhostName}");
+            if (runs.ReadingSpot(0, out var readAt, out int readPage))
+            {
+                player.Teleport(readAt + Vector3.up * 0.1f, Quaternion.identity);
+                yield return 0.4f;
+                Check(runs.Said.Contains("reading.hint") && runs.Prompt != null && runs.Prompt.StartsWith("Reading"), $"in its ring Contribution Man says to stand still; the prompt reads \"{runs.Prompt}\"");
+                for (int i = 0; i < 24 && !ArchiveBook.Has(store.Data, $"doc.35014.p{readPage}"); i++) yield return 0.25f;
+                Check(readPage == 4 && ArchiveBook.Has(store.Data, "doc.35014.p4") && runs.Said.Contains("reading.done"),
+                      $"standing still for {RunDirector.ReadSeconds:0} s reads page {readPage} of Assessment 35-014 into the Archive");
+                GameViewShot("reading.png");
+            }
+            for (int i = 0; i < 16 && runs.PacketCount == 0; i++) yield return 0.25f;
+            Check(runs.PacketCount > 0, $"rumor packets ride Toronto's streets ({runs.PacketCount} near him)");
+            if (runs.PacketSpot(0, out var packetAt, out var packetId))
+            {
+                player.Teleport(packetAt + Vector3.up * 0.1f, Quaternion.identity);
+                yield return 0.2f;
+                bool offered = Prompt(player).StartsWith("E  Catch the rumor packet");
+                Shot("rumor-packet.png");
+                runs.Catch(0);
+                yield return 0.3f;
+                Check(offered && ArchiveBook.Has(store.Data, packetId), $"E catches one ({packetId}): it's in the Archive's Relay");
+            }
+            int keysBefore = store.Data.banked[(int)ItemKind.DependencyKey];
+            foreach (var id in new[] { "r1.p1", "r1.p2", "r1.p3" }) runs.CatchById(id);
+            yield return 0.3f;
+            Check(WorldBook.Caught(store.Data, "r1") == 3 && WorldBook.SideDone(store.Data, "s2") && store.Data.banked[(int)ItemKind.DependencyKey] == keysBefore + 1 &&
+                  ArchiveBook.Tag(store.Data, "r1.p1") == "archive.tag.verified" && runs.Said.Contains("r1.verdict"),
+                  "all three packets on \"the quiet building\": the Archive marks it verified, side mission s2 is done, and a Dependency Key goes to the stash");
+            int patchesBefore = store.Data.banked[(int)ItemKind.PatchModule];
+            if (runs.GhostSpot(out var ghostAt))
+            {
+                player.Teleport(ghostAt + new Vector3(1.5f, 0.1f, 0f), Quaternion.identity);
+                yield return 0.4f;
+                Check(Prompt(player) == "E  Listen to Lark", $"by the ghost the prompt reads \"{Prompt(player)}\"");
+                Shot("ghost.png");
+                player.Current?.run?.Invoke();
+                yield return 1.2f;
+                Check(runs.GhostStep == 0 && runs.Said.Contains("ghost.toronto.intro") && WorldBook.LeadOpen(store.Data, WorldBook.Side("s1")) &&
+                      game.ActiveWaypoint != null && game.ActiveWaypoint.label.StartsWith("Lark") && game.RunHudText.Contains("Follow Lark"),
+                      $"E: she says her last commit and goes on ahead; the waypoint and the panel follow her (\"{LineWith(game.RunHudText, "Follow")}\")");
+                var steps = new List<int>();
+                for (int stop = 0; stop < 3 && runs.GhostHere; stop++)
+                {
+                    int was = runs.GhostStep;
+                    for (int i = 0; i < 12 && runs.GhostHere && runs.GhostStep == was; i++) { runs.GhostCatchUp(); yield return 0.3f; }
+                    steps.Add(runs.GhostStep);
+                    yield return 0.6f;
+                }
+                yield return 1.5f;
+                bool filed = ArchiveBook.Has(store.Data, "ghost.toronto.memory"), sideDone = WorldBook.SideDone(store.Data, "s1");
+                int patchesNow = store.Data.banked[(int)ItemKind.PatchModule];
+                Check(!runs.GhostHere && filed && sideDone && patchesNow == patchesBefore + 1 && runs.Said.Contains("ghost.toronto.stop.3"),
+                      "walking her three stops, her memory goes into the Archive's last commits, side mission s1 is done, and a Patch Module goes to the stash " +
+                      $"(steps {string.Join(">", steps)}, still here {runs.GhostHere}, memory {filed}, s1 {sideDone}, patches {patchesBefore}>{patchesNow}, " +
+                      $"lines {string.Join(" ", runs.Said.FindAll(x => x.StartsWith("ghost.")))})");
+            }
+            game.StartCoroutine(game.ShiftFromRepo(null, game.Real.Doors.Count > 0 ? game.Real.Doors[0].repoIndex : -1));
+            for (int i = 0; i < 120 && (game.InRealCity || player.Frozen); i++) yield return 0.25f;
+
+            // Dispatch's Leads tab: the open side missions, done ones marked; E travels to one and follows it.
+            yield return OpenDispatch(game, player);
+            runs.DispatchShow(DispatchTab.Leads);
+            yield return 0.4f;
+            Check(runs.Tab == DispatchTab.Leads && runs.ScreenText.Contains("The long way") && runs.ScreenText.Contains("Halftime") && runs.ScreenText.Contains("Lightship") &&
+                  WorldBook.SideDone(store.Data, "s1") && WorldBook.SideDone(store.Data, "s2"),
+                  "Dispatch's Leads tab lists the open side missions, the unfinished first (The long way; Halftime and Lightship, opened by missions 2 and 4); " +
+                  "Porch light and The quiet building are done");
+            GameViewShot("dispatch-leads.png");
+            yield return 0.4f;
+            runs.DispatchLead("s5");
+            for (int i = 0; i < 200 && (!game.InRealCity || player.Frozen); i++) yield return 0.25f;
+            yield return 0.6f;
+            Check(game.InRealCity && game.Real.Manifest?.slug == "san-francisco" && store.Data.tracked == "s5" && runs.GhostName == "Cable" &&
+                  game.ActiveWaypoint?.label == "Cable" && game.RunHudText.Contains("Find Cable"),
+                  "following \"The long way\" travels to San Francisco and points at its ghost, Cable");
+            game.StartCoroutine(game.ShiftFromRepo(null, game.Real.Doors.Count > 0 ? game.Real.Doors[0].repoIndex : -1));
+            for (int i = 0; i < 120 && (game.InRealCity || player.Frozen); i++) yield return 0.25f;
+
+            // The link console (rotating pipes) at a crack, its Dependency Key, and the key uplink that takes it.
+            int keysBanked = store.Data.banked[(int)ItemKind.DependencyKey];
+            var linked = new MissionDef { id = "test.link", number = 91, city = "toronto", title = "Link test", length = 720f, contracts = 1, overwriters = true,
+                                          puzzle = "pipes", exits = "key", brief = new string[0], objectives = new string[0], unlocks = new string[0], debrief = new string[0], transmitter = "" };
+            game.StartCoroutine(game.Deploy(toronto, linked));
+            yield return WaitActive(session, player);
+            yield return 0.8f;
+            Check(Mathf.Approximately(runs.Squad.NoiseScale, CityNoise.Scale(2)) && Mathf.Approximately(runs.Field.NoiseScale, CityNoise.Scale(2)),
+                  $"in Toronto now, at Noise 2, fewer Overwriters and domes come ({CityNoise.Scale(2):0.0} of them)");
+            string repo = session.Contracts.Count > 0 ? session.Contracts[0].Def.repo : "";
+            yield return EnterTower(game, player, interiorField, Array.FindIndex(game.city.City.repos, r => r.id == repo));
+            var inside = interiorField.GetValue(game) as Interior;
+            var crack = inside?.spots.Find(sp => sp.bug != null && !sp.bug.Fixed);
+            if (crack == null) { Check(false, $"inside {repo}, the crack to link"); yield break; }
+            player.Teleport(crack.position + Vector3.up * 0.1f, player.transform.rotation);
+            yield return 0.6f;
+            player.Current?.run?.Invoke();
+            yield return 0.5f;
+            Check(runs.PuzzleOpen && runs.Pipes.IsOpen && runs.Pipes.Board != null && !runs.Pipes.Board.Solved,
+                  $"E at the crack opens the link console: {runs.Pipes.Board?.LitCount} of 25 tiles linked to the source");
+            GameViewShot("link-console.png");
+            yield return 0.4f;
+            runs.Pipes.TestReset();
+            yield return 0.3f;
+            Check(runs.Alarms == 1 && GameSounds.Last == "alarm", "starting over is loud, as at the merge console");
+            runs.Squad.Clear();
+            runs.Squad.enabled = false;
+            var board = runs.Pipes.Board;
+            foreach (var press in board.Solution) { runs.Pipes.TestPress(press.x, press.y); yield return 0.12f; }
+            for (int i = 0; i < 60 && (!crack.bug.Fixed || player.Frozen); i++) yield return 0.25f;
+            Check(board.Solved && crack.bug.Fixed && session.Memory.CountOf(ItemKind.DependencyKey) == 1 && session.ExtractionOpen,
+                  $"linked in {board.Moves} turns: a Dependency Key in memory, the crack fixed, the uplinks open");
+            yield return LeaveTower(game, player, interiorField);
+            var keyExit = runs.Exits.Count > 0 ? runs.Exits[0] : null;
+            Check(keyExit != null && keyExit.kind == ExitKind.Key && runs.Exits.Count == 2 && runs.Exits[1].kind == ExitKind.Far && game.ActiveWaypoint?.label == "Key uplink",
+                  "two uplinks: the near key uplink (the waypoint, with a key carried) and the far one");
+            if (keyExit != null)
+            {
+                // Without the key, it won't push.
+                int k = -1;
+                for (int i = 0; i < session.Memory.Count; i++) if (session.Memory.Carried[i].kind == ItemKind.DependencyKey) k = i;
+                var key = session.Memory.RemoveAt(k);
+                player.Teleport(keyExit.at + Vector3.up * 0.1f, Quaternion.identity);
+                yield return 0.5f;
+                Check(runs.Prompt == StoryLines.Get("exit.key.locked"), $"without a key, the key uplink's prompt reads \"{runs.Prompt}\"");
+                session.Memory.TryAdd(key);
+                yield return ExtractAt(game, player, keyExit);
+                Check(session.End == RunEnd.Extracted && store.Data.banked[(int)ItemKind.DependencyKey] == keysBanked && !runs.ScreenText.Contains("+ Dependency Key"),
+                      "with it, the push goes through, and the key is used up: none banked");
+                runs.DismissScreen();
+                for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
+            }
+            runs.Squad.enabled = true;
+
+            // Rolling domes: they follow the streets toward him at a walking pace.
+            var storm = new MissionDef { id = "test.roll", number = 92, city = "toronto", title = "Rolling test", length = 720f, contracts = 1, overwriters = true,
+                                         rolling = true, brief = new string[0], objectives = new string[0], unlocks = new string[0], debrief = new string[0], puzzle = "", exits = "", transmitter = "" };
+            game.StartCoroutine(game.Deploy(toronto, storm));
+            yield return WaitActive(session, player);
+            foreach (var a in new List<Overwriter>(runs.Squad.Agents)) runs.Squad.Remove(a);
+            runs.Squad.enabled = false; // no Overwriters, but the street graph stays: the domes route on it
+            yield return 0.5f;
+            var me = player.transform.position;
+            Vector3 domeAt = me;
+            bool lined = SightLine(me, player.transform.forward, 45f, out domeAt);
+            var dome = runs.Field.Spawn(domeAt, 6f, warning: false);
+            float before = Flat(dome.center - me);
+            yield return 3f;
+            float after = Flat(dome.center - player.transform.position);
+            Check(runs.Field.Rolling && before - after > 3f, $"a rolling dome {before:0} m away comes {before - after:0.0} m closer along the streets in 3 s");
+            runs.Field.Clear();
+            session.SetRemaining(1f);
+            yield return WaitScreen(runs);
+            runs.Squad.enabled = true;
+            runs.DismissScreen();
+            for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
+
+            // A Core Shard to carry home (mission 7's objective): taking it opens the uplinks, and with weight counting, the
+            // shard and the Patch Module every mission brings (7 units) make him heavy.
+            var sydney = Array.Find(cities, c => c.slug == "sydney");
+            var carry = new MissionDef { id = "test.shard", number = 93, city = "sydney", title = "Shard test", length = 720f, overwriters = true, weight = true,
+                                         shard = "Darling Harbour", brief = new string[0], objectives = new string[0], unlocks = new string[0], debrief = new string[0],
+                                         puzzle = "", exits = "", transmitter = "" };
+            int shardsBanked = store.Data.banked[(int)ItemKind.CoreShard];
+            game.StartCoroutine(game.Deploy(sydney, carry));
+            yield return WaitActive(session, player);
+            runs.Squad.Clear();
+            runs.Squad.enabled = false;
+            yield return 0.5f;
+            bool shardThere = runs.ShardSpot(out var shardAt);
+            Check(shardThere && !session.ExtractionOpen && game.ActiveWaypoint?.label == "Core Shard",
+                  $"in Sydney the Core Shard waits by Darling Harbour, {Flat(shardAt - player.transform.position):N0} m away; no uplink until it's taken");
+            if (shardThere)
+            {
+                player.Teleport(shardAt + Vector3.up * 0.1f, Quaternion.identity);
+                yield return 0.5f;
+                Check(Prompt(player).StartsWith("E  Take the Core Shard"), $"by it the prompt reads \"{Prompt(player)}\"");
+                GameViewShot("core-shard.png");
+                player.Current?.run?.Invoke();
+                yield return 0.4f;
+                Check(session.ShardTaken && session.Memory.CountOf(ItemKind.CoreShard) == 1 && session.ExtractionOpen && session.Heavy && player.Heavy,
+                      $"E takes it: memory {session.Memory.Used}/{session.Memory.Capacity}, heavy, and the uplink opens");
+                if (runs.Exits.Count > 0) yield return ExtractAt(game, player, runs.Exits[0]);
+                Check(session.End == RunEnd.Extracted && store.Data.banked[(int)ItemKind.CoreShard] == shardsBanked + 1,
+                      "carried home, the Core Shard is banked");
+                runs.DismissScreen();
+                for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
+            }
+            else
+            {
+                session.SetRemaining(1f);
+                yield return WaitScreen(runs);
+                runs.DismissScreen();
+                for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
+            }
+            runs.Squad.enabled = true;
+        }
+
+        // Missions 5 to 7 from the Story tab (story/Mission script batch 2.md): Hangzhou's relay at the link console and
+        // the key uplink it opens; Dubai's Grounded mast at Dubai Opera, with storms rolling down the streets; and Sydney,
+        // quiet until the Weaver's Core Shard is lifted from Sydney Tower.
+        static IEnumerator MissionsFiveToSeven(RepoCityGame game, PlayerController player, FieldInfo interiorField)
+        {
+            var runs = game.Runs;
+            var session = runs.Session;
+            var store = runs.Store;
+
+            // Mission 5, Dependency link.
+            yield return OpenDispatch(game, player);
+            Check(runs.ScreenText.Contains("MISSION 5: DEPENDENCY LINK") && runs.ScreenText.Contains("Hangzhou") && runs.ScreenText.Contains(StoryLines.Get("m5.brief.1")),
+                  "the Story tab offers mission 5 in Hangzhou, with Contribution Man's briefing");
+            runs.DispatchStory();
+            yield return WaitActive(session, player);
+            runs.Squad.Clear();
+            runs.Squad.enabled = false;
+            yield return 0.5f;
+            string relay = session.Contracts.Count > 0 ? session.Contracts[0].Def.repo : "";
+            Check(session.Mission?.id == "m5" && relay.Length > 0 && game.RunHudText.Contains(StoryLines.Get("m5.obj.1", ("repo", relay))),
+                  $"mission 5 deploys: the relay tower is {relay}; the panel reads \"{LineWith(game.RunHudText, "Relink")}\"");
+            yield return EnterTower(game, player, interiorField, Array.FindIndex(game.city.City.repos, r => r.id == relay));
+            var inside = interiorField.GetValue(game) as Interior;
+            var crack = inside?.spots.Find(sp => sp.bug != null && !sp.bug.Fixed);
+            if (crack != null)
+            {
+                player.Teleport(crack.position + Vector3.up * 0.1f, player.transform.rotation);
+                yield return 0.6f;
+                player.Current?.run?.Invoke();
+                yield return 0.5f;
+                var board = runs.Pipes.Board;
+                Check(runs.Pipes.IsOpen && board != null, "at the relay's crack, the link console");
+                if (board != null) foreach (var press in board.Solution) { runs.Pipes.TestPress(press.x, press.y); yield return 0.12f; }
+                for (int i = 0; i < 60 && (!crack.bug.Fixed || player.Frozen); i++) yield return 0.25f;
+                Check(crack.bug.Fixed && session.Memory.CountOf(ItemKind.DependencyKey) == 1 && runs.Said.Contains("m5.puzzle.done") && runs.Said.Contains("m5.key") &&
+                      runs.Exits.Count == 2 && runs.Exits[0].kind == ExitKind.Key,
+                      "relinked: \"" + StoryLines.Get("m5.puzzle.done") + "\", a Dependency Key, and the near key uplink with the far one");
+                yield return LeaveTower(game, player, interiorField);
+                if (runs.Exits.Count > 0) yield return ExtractAt(game, player, runs.Exits[0]);
+            }
+            else Check(false, $"inside {relay}, the crack to relink");
+            Check(session.End == RunEnd.Extracted && runs.ScreenText.Contains("MISSION 5 COMPLETE: Dependency link") &&
+                  runs.ScreenText.Contains($"fix(hangzhou): relink {relay}") && runs.ScreenText.Contains(StoryLines.Get("m5.debrief.2")) &&
+                  ArchiveBook.Has(store.Data, "doc.35014.p12") && WorldBook.LeadOpen(store.Data, WorldBook.Side("s10")) && MissionBook.Next(store.Data)?.id == "m6",
+                  $"extracted at the key uplink: mission 5 is done, committed as \"fix(hangzhou): relink {relay}\", page 12 is in the Archive, and its leads are open");
+            GameViewShot("m5-commit.png");
+            runs.DismissScreen();
+            for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
+
+            // Mission 6, Dead air.
+            yield return OpenDispatch(game, player);
+            bool offered6 = runs.ScreenText.Contains("MISSION 6: DEAD AIR");
+            Check(offered6 && runs.ScreenText.Contains(StoryLines.Get("m6.new")), "the Story tab offers mission 6 in Dubai: rumor storms");
+            if (!offered6) { runs.DispatchClose(); yield return 0.5f; yield break; } // the rest needs mission 6 next
+            runs.DispatchStory();
+            yield return WaitActive(session, player);
+            yield return 1.0f;
+            bool mast = runs.MastSpot(0, out var mastAt, out var mastName);
+            Check(session.Mission?.id == "m6" && mast && mastName == "Dubai Opera" && !session.ExtractionOpen && runs.Field.Rolling &&
+                  game.RunHudText.Contains(StoryLines.Get("m6.obj.1")),
+                  $"mission 6 deploys: the Grounded mast at {mastName}, no uplink until it's silenced, and the domes roll");
+            runs.Field.Spawn(player.transform.position + player.transform.forward * 40f, 6f);
+            yield return 0.3f;
+            Check(store.Data.seen.Contains("storm.first"), $"a storm's line is said once (block 3's rolling test heard it first): \"{StoryLines.Get("storm.first")}\"");
+            runs.Field.Clear();
+            if (mast)
+            {
+                player.Teleport(mastAt + new Vector3(1.2f, 0.1f, 0f), Quaternion.identity);
+                yield return 0.6f;
+                runs.TestSilence = true;
+                yield return 0.4f;
+                foreach (var a in new List<Overwriter>(runs.Squad.Agents)) runs.Squad.Remove(a);
+                runs.Squad.enabled = false;
+                for (int i = 0; i < 60 && runs.LiveMasts > 0; i++) yield return 0.25f;
+                runs.TestSilence = false;
+                yield return 0.5f;
+                Check(runs.Said.Contains("m6.done") && session.ExtractionOpen && runs.Field.Calm && store.Data.silenced.Contains("dubai:Dubai Opera"),
+                      $"silenced: \"{StoryLines.Get("m6.done")}\"; the uplink opens and the storms stop");
+                if (runs.Exits.Count > 0) yield return ExtractAt(game, player, runs.Exits[0]);
+            }
+            Check(session.End == RunEnd.Extracted && runs.ScreenText.Contains("MISSION 6 COMPLETE: Dead air") &&
+                  runs.ScreenText.Contains("chore(dubai): silence the Grounded mast") && ArchiveBook.Has(store.Data, "doc.35014.p9") &&
+                  CityNoise.Of(store.Data, "dubai") == 2 && MissionBook.Next(store.Data)?.id == "m7",
+                  "mission 6 is done: committed, page 9 in the Archive, and Dubai's Noise down to 2");
+            runs.Squad.enabled = true;
+            runs.DismissScreen();
+            for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
+
+            // A mission 6 that didn't finish is still under way: end it, so nothing after this runs inside it.
+            if (session.InRun)
+            {
+                session.SetRemaining(1f);
+                yield return WaitScreen(runs);
+                runs.DismissScreen();
+                for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
+            }
+
+            // Mission 7, The quiet.
+            yield return OpenDispatch(game, player);
+            bool offered7 = runs.ScreenText.Contains("MISSION 7: THE QUIET");
+            Check(offered7 && runs.ScreenText.Contains(StoryLines.Get("m7.new")), "the Story tab offers mission 7 in Sydney: weight");
+            if (!offered7) { runs.DispatchClose(); yield return 0.5f; yield break; }
+            runs.DispatchStory();
+            yield return WaitActive(session, player);
+            yield return 1.0f;
+            bool shard = runs.ShardSpot(out var shardAt);
+            Check(session.Mission?.id == "m7" && runs.Squad.Graph == null && shard && !session.ExtractionOpen && session.WeightRule,
+                  "mission 7 deploys to Sydney: no Overwriters yet, the Weaver's Core Shard at Sydney Tower, and weight counts");
+            if (shard)
+            {
+                player.Teleport(shardAt + Vector3.up * 0.1f, Quaternion.identity);
+                yield return 0.5f;
+                player.Current?.run?.Invoke();
+                yield return 1.6f;
+                Check(runs.Said.Contains("m7.lift") && runs.Said.Contains("m7.wake") && runs.Squad.Graph != null && runs.Squad.Agents.Count > 0 &&
+                      session.Heavy && runs.Said.Contains("weight.over"),
+                      $"lifting it wakes the city ({runs.Squad.Agents.Count} Overwriters, all heading for it), and with the Patch Module he's heavy ({session.Memory.Used} units)");
+                GameViewShot("m7-lift.png");
+                runs.Squad.Clear();
+                runs.Squad.enabled = false;
+                if (runs.Exits.Count > 0) yield return ExtractAt(game, player, runs.Exits[0]);
+            }
+            Check(session.End == RunEnd.Extracted && runs.ScreenText.Contains("MISSION 7 COMPLETE: The quiet") &&
+                  runs.ScreenText.Contains("feat(sydney): carry home the Weaver's Core Shard") && ArchiveBook.Has(store.Data, "shard.weaver") &&
+                  MissionBook.Unlocked(store.Data, "weight") && MissionBook.Next(store.Data) == null,
+                  "carried home: mission 7 is done, the Weaver's memory is in the Archive, and weight counts from now on");
+            GameViewShot("m7-commit.png");
+            runs.Squad.enabled = true;
+            if (session.InRun) { session.SetRemaining(1f); yield return WaitScreen(runs); }
+            runs.DismissScreen();
+            for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
+            yield return OpenDispatch(game, player);
+            runs.DispatchShow(DispatchTab.Story);
+            yield return 0.3f;
+            Check(runs.ScreenText.Contains("Every story mission so far is done"), "with mission 7 done, the Story tab says more come with the next update");
+            runs.DispatchClose();
+            for (int i = 0; i < 12 && (runs.DispatchOpen || player.Frozen); i++) yield return 0.25f;
+        }
+
+        // The places story/Mission script batch 2.md uses in this city (masts, the reading, the ghost's route, a mission's
+        // shard or mast) are all labeled here, and free roam has built what's open (before any mission: its own mast, its
+        // reading, and its ghost unless that one waits for mission 7).
+        static void StoryPlaces(RepoCityGame game, RealCityEntry city)
+        {
+            var lm = game.Real.Landmarks;
+            var places = new List<string>();
+            foreach (var m in WorldBook.Masts) if (m.city == city.slug) places.Add(m.landmark);
+            foreach (var r in WorldBook.Readings) if (r.city == city.slug) places.Add(r.landmark);
+            var ghost = WorldBook.GhostIn(city.slug);
+            if (ghost != null) { places.Add(ghost.start); places.AddRange(ghost.stops); }
+            foreach (var m in MissionBook.All)
+                if (m.city == city.slug)
+                {
+                    if (!string.IsNullOrEmpty(m.shard)) places.Add(m.shard);
+                    if (!string.IsNullOrEmpty(m.transmitter)) places.Add(m.transmitter);
+                }
+            var missing = places.FindAll(n => lm == null || lm.Landmarks.Find(l => l.name == n) == null);
+            var runs = game.Runs;
+            bool ghostWaits = ghost != null && !string.IsNullOrEmpty(ghost.after);
+            Check(missing.Count == 0 && runs.MastCount == 1 && runs.ReadingCount == 1 && runs.GhostHere == (ghost != null && !ghostWaits),
+                  $"{city.name}: the story's {places.Count} places are all labeled here{(missing.Count > 0 ? $" (missing: {string.Join(", ", missing)})" : "")}; " +
+                  $"free roam puts up its mast ({runs.MastCount}), its reading ({runs.ReadingCount}){(ghost != null ? ghostWaits ? $", and {ghost.name} waits for mission 7" : $" and {ghost.name} ({runs.GhostHere})" : "")}. " +
+                  $"Labeled here: {(lm != null ? string.Join(" · ", lm.Landmarks.ConvertAll(l => l.name)) : "none")}");
         }
 
         static IEnumerator OpenDispatch(RepoCityGame game, PlayerController player)
@@ -806,7 +1280,7 @@ namespace RepoCity.EditorTools
             {
                 if (t.isActiveAndEnabled && t.text.Contains("shaders-stylised-shield") && t.text.Contains("dissolve-urp")) creditsShield = true;
                 if (t.isActiveAndEnabled && t.text.Contains("lib_fts") && t.text.Contains("Fastenshtein")) creditsSearch = true;
-                if (t.isActiveAndEnabled && t.text.Contains("Firnox/LightsOut")) creditsMerge = true;
+                if (t.isActiveAndEnabled && t.text.Contains("Firnox/LightsOut") && t.text.Contains("Simon Tatham")) creditsMerge = true;
             }
             Check(creditsList && creditsShield && creditsSearch && creditsMerge,
                   "the Credits screen lists the run packages (UnityHFSM, GenericEventBus, LitMotion, KinoGlitchURP), the hazards' shaders (daniel-ilett) " +
@@ -1212,8 +1686,9 @@ namespace RepoCity.EditorTools
             yield return 1.2f;
             // A table's shift is free roam: no run, no clock, no Overwriters; only the Dispatch terminal starts a mission.
             Check(!game.Runs.Session.InRun && !game.Runs.Session.ClockRunning && game.Runs.Session.RunId == runsBefore &&
-                  game.Runs.Squad.Agents.Count == 0 && game.RunHudText == StoryLines.Get("free.hud", ("city", entry.name)),
+                  game.Runs.Squad.Agents.Count == 0 && game.RunHudText.StartsWith(StoryLines.Get("free.hud", ("city", entry.name))),
                   $"a table's shift is free roam: no run, no clock, no Overwriters; the panel reads \"{game.RunHudText}\"");
+            StoryPlaces(game, entry);
             var standing = player.transform.position;
             Check(standing.z > RealCity.Origin.z - 10000f && Mathf.Abs(standing.y) < 1.5f, $"Repo Man stands on {entry.name}'s ground (y = {standing.y:0.00}), outside his repo's tower");
             float minClear = real.DoorClearance.Count > 0 ? Mathf.Min(real.DoorClearance.ToArray()) : 0f;
@@ -1359,6 +1834,7 @@ namespace RepoCity.EditorTools
                 Check(lm != null && lm.Landmarks.Count >= 3 && signed * 2 >= lm.Landmarks.Count,
                       $"{other.name}'s landmarks ({lm?.Landmarks.Count}, {signed} with a street sign): {(lm != null ? string.Join(", ", lm.Landmarks.ConvertAll(l => l.name)) : "")}" +
                       (onTowers.Count > 0 ? $". On repo towers: {string.Join("; ", onTowers)}" : ". None stands on a repo's tower"));
+                StoryPlaces(game, other);
                 if (other.slug == "washington-dc" && lm != null)
                 {
                     var p = real.Projection.FromLatLon(38.8977, -77.0365);
@@ -1735,7 +2211,8 @@ namespace RepoCity.EditorTools
                 for (int i = 0; i < 80 && session.State != RunState.Failed && session.State != RunState.Hub; i++) yield return 0.1f;
                 Time.timeScale = 1f;
                 for (int i = 0; i < 80 && (session.State != RunState.Hub || !runs.ScreenOpen); i++) yield return 0.25f;
-                yield return 1.6f; // his code recompiles once he's home
+                // His code recompiles once he's home (about a second and a quarter).
+                for (int i = 0; i < 16 && player.character.Body.sharedMaterial.GetFloat("_Integrity") < 1f; i++) yield return 0.25f;
                 Check(session.State == RunState.Hub && session.End == RunEnd.IntegrityLost && !game.InRealCity && runs.ScreenOpen &&
                       runs.ScreenText.Contains("decompiled") && field.Hazards.Count == 0 && store.Data.banked[0] == bankedBefore &&
                       player.character.Body.sharedMaterial.GetFloat("_Integrity") == 1f,
@@ -1752,6 +2229,12 @@ namespace RepoCity.EditorTools
 
                 // The story missions: Travel, missions 2 to 4, the Upgrade terminal.
                 yield return MissionChain(game, player, interiorField);
+
+                // Block 3: the Archive, the loadout, weight, transmitters and Noise, the link console, rolling domes.
+                yield return BlockThree(game, player, interiorField);
+
+                // Missions 5 to 7.
+                yield return MissionsFiveToSeven(game, player, interiorField);
 
                 // The board camera: riding Repo City's ring road and two dense real cities' streets.
                 yield return CameraChecks(game, player);

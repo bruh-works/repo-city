@@ -154,6 +154,9 @@ and run `node Tools/notices/make-notices.mjs`.
   `Assets/RepoCity/ThirdParty/MotionMatchingSpring`
 - Mission 3's merge console: Lights Out, following the design of [Firnox/LightsOut](https://github.com/Firnox/LightsOut)
   (Unlicense); our own code (`Scripts/Run/LightsOut.cs`, `Scripts/World/LightsOutConsole.cs`) and layouts
+- Mission 5's link console: the rules of Net from Simon Tatham's Portable Puzzle Collection (MIT), mirrored at
+  [ghewgill/puzzles](https://github.com/ghewgill/puzzles); our own code (`Scripts/Run/Pipes.cs`,
+  `Scripts/World/PipesConsole.cs`) and hand-made layouts
 - Warning sounds: our own synth settings in `Tools/sounds/sounds.json`, rendered to WAV by
   [chr15m/jsfxr](https://github.com/chr15m/jsfxr) (Unlicense; `node Tools/sounds/make-sounds.mjs`), in `Tools/sounds/jsfxr`.
   Only the WAVs ship.

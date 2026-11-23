@@ -31,6 +31,11 @@ namespace RepoCity
         public CodeCharacter character;
         public Hoverboard board;
         public bool boardAllowed = true;
+        /// <summary>Carrying too much (a run's weight rule): 25% slower on foot, and the board won't take him.</summary>
+        public bool Heavy { get; set; }
+        public const float HeavyScale = 0.75f;
+        /// <summary>H was pressed while too heavy to board (the run director says why, then clears it).</summary>
+        public bool BoardRefused { get; set; }
         public bool Frozen { get; set; }
 
         /// <summary>Asked every frame for the nearest interactable; set by the game.</summary>
@@ -105,7 +110,8 @@ namespace RepoCity
             input = Vector2.ClampMagnitude(input, 1f);
             if (Frozen) { input = Vector2.zero; jump = false; interact = false; toggleBoard = false; }
 
-            if (toggleBoard && board != null && (board.Riding || boardAllowed)) SetRiding(!board.Riding);
+            if (toggleBoard && board != null && (board.Riding || (boardAllowed && !Heavy))) SetRiding(!board.Riding);
+            else if (toggleBoard && board != null && Heavy) BoardRefused = true;
             bool riding = Riding;
 
             float yaw = cameraRig != null ? cameraRig.Yaw : transform.eulerAngles.y;
@@ -123,7 +129,7 @@ namespace RepoCity
             }
             else
             {
-                float speed = walk ? walkSpeed : sprint ? sprintSpeed : runSpeed;
+                float speed = (walk ? walkSpeed : sprint ? sprintSpeed : runSpeed) * (Heavy ? HeavyScale : 1f);
                 planar = move * speed;
                 if (move.sqrMagnitude > 0.001f)
                     transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(move, Vector3.up), turnSpeed * Time.deltaTime);

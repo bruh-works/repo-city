@@ -131,7 +131,7 @@ namespace RepoCity
                 { "Map search", "forrestthewoods/lib_fts fuzzy match (public domain), DanHarltey/Fastenshtein (MIT)" },
                 { "Overwriters", "SebLague/Field-of-View, roy-t/AStar (MIT)" },
                 { "Board camera", "Unity Cinemachine (Companion License), JLPM22/MotionMatching springs (MIT), after Daniel Holden" },
-                { "Merge console", "Lights Out, after Firnox/LightsOut (Unlicense); our own code and layouts" },
+                { "Consoles", "Lights Out after Firnox/LightsOut (Unlicense), Net after Simon Tatham's Puzzles (MIT); our own code" },
                 { "Sounds", "Our own, rendered with chr15m/jsfxr (Unlicense)" },
             };
             for (int r = 0; r < credit.GetLength(0); r++)

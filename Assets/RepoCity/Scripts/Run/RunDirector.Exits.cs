@@ -5,8 +5,8 @@ using UnityEngine.InputSystem;
 
 namespace RepoCity.Run
 {
-    /// <summary>The kinds of uplink (extraction point): the plain one, and mission 4's two with conditions.</summary>
-    public enum ExitKind { Uplink, Far, LastChance }
+    /// <summary>The kinds of uplink (extraction point): the plain one, mission 4's two with conditions, and mission 5's key one.</summary>
+    public enum ExitKind { Uplink, Far, LastChance, Key }
 
     // The run's way out, and what mission 4 adds: uplinks with conditions (a far one that closes in Critical overwrite, a
     // last-chance one that opens only in the Final window with a 30 s push), report pages to recover from towers before
@@ -16,8 +16,8 @@ namespace RepoCity.Run
     {
         /// <summary>A last-chance uplink's push (the plan: it opens only in the Final window, and it's a long push).</summary>
         public const float LastChanceHold = 30f;
-        const float FarDistance = 420f, FarMin = 300f, LastDistance = 170f, LastMin = 100f;
-        static readonly Color FarColor = new Color(0.35f, 0.85f, 1f), LastColor = new Color(1f, 0.5f, 0.28f);
+        const float FarDistance = 420f, FarMin = 300f, LastDistance = 170f, LastMin = 100f, KeyDistance = 150f, KeyMin = 90f;
+        static readonly Color FarColor = new Color(0.35f, 0.85f, 1f), LastColor = new Color(1f, 0.5f, 0.28f), KeyColor = new Color(0.78f, 0.5f, 1f);
         static readonly Color PageColor = new Color(0.78f, 0.9f, 1f);
 
         public sealed class Exit
@@ -28,8 +28,8 @@ namespace RepoCity.Run
             /// <summary>Its push, before the hold upgrade.</summary>
             public float hold;
             public GameObject marker;
-            public string Name => kind == ExitKind.Far ? "Far uplink" : kind == ExitKind.LastChance ? "Last-chance uplink" : "Uplink";
-            public Color Color => kind == ExitKind.Far ? FarColor : kind == ExitKind.LastChance ? LastColor : Gold;
+            public string Name => kind == ExitKind.Far ? "Far uplink" : kind == ExitKind.LastChance ? "Last-chance uplink" : kind == ExitKind.Key ? "Key uplink" : "Uplink";
+            public Color Color => kind == ExitKind.Far ? FarColor : kind == ExitKind.LastChance ? LastColor : kind == ExitKind.Key ? KeyColor : Gold;
         }
 
         readonly List<Exit> exits = new List<Exit>();
@@ -44,6 +44,11 @@ namespace RepoCity.Run
         /// <summary>Report pages out on this run's towers, and how many are still there.</summary>
         public int PagesPlaced => pages.Count;
         public int PagesLeft { get { int n = 0; foreach (var p in pages) if (!p.taken) n++; return n; } }
+
+        GameObject shardMarker;
+        Vector3 shardAt;
+        /// <summary>Where a mission's Core Shard waits (for tests), while it's still there.</summary>
+        public bool ShardSpot(out Vector3 at) { at = shardAt; return shardMarker != null; }
 
         /// <summary>Losing signal: 0 none, then the stage (1 compass jitters, 2 map dark and waypoint off, 3 compass off).</summary>
         public int SignalLevel { get; private set; }
@@ -65,6 +70,11 @@ namespace RepoCity.Run
             {
                 AddExit(ExitKind.Far, doors[DoorAt(from, FarDistance, FarMin, null)], RunSession.HoldSeconds);
                 AddExit(ExitKind.LastChance, doors[DoorAt(from, LastDistance, LastMin, exits[0].at)], LastChanceHold);
+            }
+            else if (m != null && m.exits == "key")
+            {
+                AddExit(ExitKind.Key, doors[DoorAt(from, KeyDistance, KeyMin, null)], RunSession.HoldSeconds);
+                AddExit(ExitKind.Far, doors[DoorAt(from, FarDistance, FarMin, exits[0].at)], RunSession.HoldSeconds);
             }
             else AddExit(ExitKind.Uplink, doors[DoorAt(from, PreferredDistance, MinDistance, null)], RunSession.HoldSeconds);
             ExtractionPoint = exits[0].at;
@@ -129,7 +139,7 @@ namespace RepoCity.Run
             e.marker.transform.position = e.at;
             if (e.kind != ExitKind.Uplink)
             {
-                string state = e.open ? "" : e.kind == ExitKind.Far ? "\n(closed)" : "\n(opens in the Final window)";
+                string state = e.kind == ExitKind.Key ? "\n(needs a Dependency Key)" : e.open ? "" : e.kind == ExitKind.Far ? "\n(closed)" : "\n(opens in the Final window)";
                 var label = InteriorBuilder.Label(e.marker.transform, e.Name.ToUpperInvariant() + state, new Vector3(0f, 8f, 0f), Quaternion.identity, 1.1f,
                                                   Color.Lerp(e.Color, Color.white, 0.35f), TextAnchor.MiddleCenter);
                 label.gameObject.AddComponent<FaceCamera>();
@@ -178,6 +188,9 @@ namespace RepoCity.Run
                 if (d < bestDist) { bestDist = d; best = e; }
             }
             best ??= exits.Find(e => e.kind == ExitKind.LastChance) ?? exits[0];
+            // With a Dependency Key carried, the key uplink is the one to head for (it's the near one).
+            var key = exits.Find(e => e.kind == ExitKind.Key);
+            if (key != null && Session.Memory.CountOf(ItemKind.DependencyKey) > 0) best = key;
             string label = best.kind == ExitKind.Uplink ? "Extraction point" : best.open ? best.Name : $"{best.Name} (opens in the Final window)";
             game.SetWaypoint(best.at, label, -1, sticky: true); // stays when he reaches it
         }
@@ -224,6 +237,12 @@ namespace RepoCity.Run
             if (Session.State == RunState.Active)
             {
                 if (here == null || OfferOpen) return;
+                bool hasKey = Session.Memory.CountOf(ItemKind.DependencyKey) > 0;
+                if (here.kind == ExitKind.Key && !hasKey)
+                {
+                    Prompt = StoryLines.Get("exit.key.locked");
+                    return;
+                }
                 if (!here.open)
                 {
                     float toFinal = Session.Length * (16f / 18f) - Session.Elapsed;
@@ -236,13 +255,16 @@ namespace RepoCity.Run
                 if (held && Time.time >= pushLockUntil && !game.Busy && !game.Paused && !game.Player.Frozen)
                 {
                     pushing = here;
-                    Session.ExtractStart(here.hold);
+                    Session.ExtractStart(here.hold, here.kind == ExitKind.Key);
+                    var mission = Session.Mission;
+                    string push = mission != null && StoryLines.Has($"{mission.id}.push") ? $"{mission.id}.push" : "push.start";
+                    if (Session.State == RunState.Extracting && here.kind == ExitKind.Key) SayLine("exit.key.used", "Key's spent. The uplink's open.", 3f);
                     // The push is loud: every Overwriter in the Echo heads for the ring.
                     if (Session.State == RunState.Extracting && Squad.Agents.Count > 0)
                     {
                         Squad.Alert(here.at);
                         GameSounds.Play("push");
-                        Say("push.start", 3f, 6f);
+                        if (here.kind != ExitKind.Key) Say(push, 3f, 6f);
                     }
                 }
             }
@@ -379,6 +401,79 @@ namespace RepoCity.Run
             return sb.ToString();
         }
 
+        // ---------- a Core Shard (mission 7) ----------
+
+        // The shard waits on open ground by its landmark, under a violet beam.
+        void PlaceShard(string landmark)
+        {
+            ClearShard();
+            var landmarks = game.Real.Landmarks != null ? game.Real.Landmarks.Landmarks : null;
+            var l = landmarks?.Find(x => x.name == landmark);
+            if (l == null || !MastGround(l, out var at)) { Debug.LogWarning($"Repo City: no spot for the Core Shard at \"{landmark}\""); return; }
+            shardAt = at;
+            var kit = new MeshKit();
+            var glow = KeyColor.linear * 3f;
+            kit.Box(new Vector3(0f, 64f, 0f), new Vector3(0.3f, 120f, 0.3f), glow * 0.8f);
+            kit.Box(new Vector3(0f, 1.2f, 0f), new Vector3(0.5f, 0.9f, 0.5f), Quaternion.Euler(0f, 45f, 20f), glow * 1.3f); // the shard
+            kit.Box(new Vector3(0f, 0.06f, 0f), new Vector3(2.4f, 0.12f, 2.4f), Quaternion.Euler(0f, 45f, 0f), glow * 0.5f);
+            shardMarker = kit.Spawn("Core Shard", null, game.glowMaterial);
+            shardMarker.transform.position = at;
+            Field.KeepClear(at, 6f);
+            game.SetWaypoint(at, "Core Shard", -1);
+        }
+
+        // A quiet mission's Overwriters wake (mission 7: when the shard is lifted), and all of them head for the spot.
+        void WakeSquad(Vector3 at)
+        {
+            EnsureSightTarget();
+            var anchors = new List<Vector3> { at };
+            foreach (var e in exits) anchors.Add(e.at);
+            Squad.FixedCount = Session.Mission != null ? Session.Mission.patrols : 0;
+            Squad.DetectSeconds = Upgrades.DetectSeconds(Store.Data);
+            Squad.Begin(game.Player.transform.position, anchors, Session.RunId);
+            StartCoroutine(AlertSoon(at));
+        }
+
+        // A moment later, when they've spawned, every one of them heads for the spot.
+        System.Collections.IEnumerator AlertSoon(Vector3 at)
+        {
+            yield return new WaitForSeconds(1f);
+            if (Session.ClockRunning) Squad.Alert(at);
+        }
+
+        void ClearShard()
+        {
+            if (shardMarker != null) Destroy(shardMarker);
+            shardMarker = null;
+        }
+
+        /// <summary>E by a mission's Core Shard: take it.</summary>
+        public Interaction ShardInteraction(Vector3 position)
+        {
+            if (shardMarker == null || !Session.ClockRunning || Flat(shardAt - position) > 2.6f) return null;
+            return new Interaction { prompt = $"E  Take the Core Shard ({Items.Weight(ItemKind.CoreShard)} units)", run = () => TakeShard() };
+        }
+
+        /// <summary>Takes the mission's Core Shard (tests call it too).</summary>
+        public bool TakeShard()
+        {
+            if (shardMarker == null || !Session.TakeShard()) return false;
+            ClearShard();
+            GameSounds.Play("pickup");
+            Flash(0.2f);
+            var m = Session.Mission;
+            if (m.quiet && StoryLines.Has($"{m.id}.lift"))
+            {
+                hud.Toast($"{StoryLines.Get($"{m.id}.lift")}\n{StoryLines.Get($"{m.id}.wake")}", 5f);
+                Said.Add($"{m.id}.lift");
+                Said.Add($"{m.id}.wake");
+                LastLine = $"{m.id}.wake";
+            }
+            else SayLine($"{m.id}.shard", "You've got the Core Shard. It's heavy: no board until you set something down.", 4.5f);
+            if (m.quiet) WakeSquad(shardAt);
+            return true;
+        }
+
         // ---------- losing signal, and the edge markers ----------
 
         void UpdateSignal()
@@ -414,7 +509,8 @@ namespace RepoCity.Run
                     foreach (var e in exits)
                     {
                         float dist = Flat(e.at - from);
-                        string state = e.open ? "" : e.kind == ExitKind.Far ? "  closed" : "  opens in the Final window";
+                        string state = e.kind == ExitKind.Key && Session.Memory.CountOf(ItemKind.DependencyKey) == 0 ? "  needs a key"
+                                     : e.open ? "" : e.kind == ExitKind.Far ? "  closed" : "  opens in the Final window";
                         edgeTargets.Add(new EdgeMarkers.Target { world = e.at, color = e.Color, label = $"{e.Name.ToUpperInvariant()}  {dist:N0} m{state}", alpha = e.open ? 1f : 0.45f });
                     }
             }
@@ -435,6 +531,7 @@ namespace RepoCity.Run
             foreach (var e in exits)
             {
                 string state = e.kind == ExitKind.Far ? (e.open ? "closes in Critical overwrite" : "closed")
+                             : e.kind == ExitKind.Key ? (Session.Memory.CountOf(ItemKind.DependencyKey) > 0 ? "takes your Dependency Key" : "needs a Dependency Key")
                              : e.open ? $"{Session.HoldFor(e.hold):0} s push" : $"opens in {Clock(toFinal)}";
                 sb.Append($"\n  {e.Name}: {Flat(e.at - from):N0} m, {state}");
             }

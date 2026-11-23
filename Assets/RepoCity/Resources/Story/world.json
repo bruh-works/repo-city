@@ -1,0 +1,62 @@
+{
+  "source": "story/Mission script batch 2.md, its wiring notes (written in the planning session, Nov 22, 2026), with the places the running game doesn't label swapped for ones it does (Nov 22): Toronto's mast at Nathan Phillips Square, New York's side mast and Ferryman's second stop at South Street Seaport, Washington's mast at National Sylvan Theater and Courier's first stop at National Portrait Gallery, Sydney's mast at Wentworth Park, and Mosswell's first stop at the Historic Railroad Station (the planning session's pick).",
+  "masts": [
+    { "city": "toronto", "landmark": "Nathan Phillips Square", "cast": "tx.cast.toronto", "side": "", "memory": "" },
+    { "city": "palo-alto", "landmark": "Tower Well structure", "cast": "tx.cast.palo-alto", "side": "", "memory": "" },
+    { "city": "palo-alto", "landmark": "Stanford Stadium", "cast": "s4.cast", "side": "s4", "memory": "mem.2" },
+    { "city": "san-francisco", "landmark": "Coit Tower", "cast": "tx.cast.san-francisco", "side": "", "memory": "" },
+    { "city": "new-york-city", "landmark": "Manhattan Bridge", "cast": "tx.cast.new-york-city", "side": "", "memory": "" },
+    { "city": "new-york-city", "landmark": "South Street Seaport", "cast": "s7.cast", "side": "s7", "memory": "mem.3" },
+    { "city": "hangzhou", "landmark": "上城体育中心", "cast": "tx.cast.hangzhou", "side": "", "memory": "" },
+    { "city": "dubai", "landmark": "Dubai Opera", "cast": "tx.cast.dubai", "side": "", "memory": "" },
+    { "city": "dubai", "landmark": "Dubai Fountain", "cast": "s11.cast", "side": "s11", "memory": "mem.4" },
+    { "city": "sydney", "landmark": "Wentworth Park", "cast": "tx.cast.sydney", "side": "", "memory": "" },
+    { "city": "washington-dc", "landmark": "National Sylvan Theater", "cast": "tx.cast.washington-dc", "side": "", "memory": "" },
+    { "city": "washington-dc", "landmark": "Old Post Office Tower", "cast": "s15.cast", "side": "s15", "memory": "mem.5" }
+  ],
+  "readings": [
+    { "city": "toronto", "landmark": "Royal Ontario Museum", "page": 4 },
+    { "city": "palo-alto", "landmark": "Palo Alto City Hall", "page": 5 },
+    { "city": "san-francisco", "landmark": "American Bookbinders Museum", "page": 6 },
+    { "city": "hangzhou", "landmark": "Huajiachi Campus, Zhejiang University", "page": 7 },
+    { "city": "new-york-city", "landmark": "New York City Hall", "page": 8 },
+    { "city": "sydney", "landmark": "Australian Museum", "page": 10 },
+    { "city": "washington-dc", "landmark": "Old City Hall", "page": 11 },
+    { "city": "dubai", "landmark": "Burj Khalifa", "page": 13 }
+  ],
+  "ghosts": [
+    { "city": "toronto", "name": "Lark", "start": "St. Lawrence Market South", "stops": ["Harbourfront Centre", "Harbour Square Park", "CN Tower"], "side": "s1", "after": "" },
+    { "city": "palo-alto", "name": "Mosswell", "start": "Stanford University", "stops": ["Historic Railroad Station", "Palo Alto Junior Museum and Zoo", "El Palo Alto"], "side": "s3", "after": "" },
+    { "city": "san-francisco", "name": "Cable", "start": "Cable Car Turntable", "stops": ["Union Square Park", "Washington Square", "Lombard Street"], "side": "s5", "after": "" },
+    { "city": "new-york-city", "name": "Ferryman", "start": "New York University", "stops": ["Chatham Square", "South Street Seaport", "Brooklyn Bridge"], "side": "s8", "after": "" },
+    { "city": "hangzhou", "name": "Silkline", "start": "杭州城市规划展览馆", "stops": ["Hangzhou Grand Theatre", "Hangzhou Olympic Sports Expo Centre Stadium", "Century Park"], "side": "s9", "after": "" },
+    { "city": "dubai", "name": "Vantage", "start": "Central Park", "stops": ["Dubai Aquarium & Underwater Zoo", "Dubai Fountain", "Burj Khalifa"], "side": "s12", "after": "" },
+    { "city": "sydney", "name": "Lull", "start": "The Rocks Square", "stops": ["Museum of Sydney", "Sydney Town Hall", "Darling Harbour"], "side": "s13", "after": "" },
+    { "city": "washington-dc", "name": "Courier", "start": "Old City Hall", "stops": ["National Portrait Gallery", "Old Post Office Tower", "Washington Monument"], "side": "s16", "after": "m7" }
+  ],
+  "rumors": [
+    { "topic": "r1", "title": "the quiet building", "city": "toronto", "side": "s2", "verdict": "verified", "after": "" },
+    { "topic": "r2", "title": "Looms for sale", "city": "san-francisco", "side": "s6", "verdict": "debunked", "after": "m3" },
+    { "topic": "r3", "title": "page 14", "city": "hangzhou", "side": "s10", "verdict": "debunked", "after": "m5" },
+    { "topic": "r4", "title": "the Weaver", "city": "sydney", "side": "s14", "verdict": "verified", "after": "m5" }
+  ],
+  "loose": ["rumor.loose.1", "rumor.loose.2", "rumor.loose.3", "rumor.loose.4", "rumor.loose.5", "rumor.loose.6"],
+  "sides": [
+    { "id": "s1", "city": "toronto", "title": "Porch light", "kind": "ghost", "after": "" },
+    { "id": "s2", "city": "toronto", "title": "The quiet building", "kind": "rumor", "after": "" },
+    { "id": "s3", "city": "palo-alto", "title": "Older than the Snapshot", "kind": "ghost", "after": "" },
+    { "id": "s4", "city": "palo-alto", "title": "Halftime", "kind": "mast", "after": "m2" },
+    { "id": "s5", "city": "san-francisco", "title": "The long way", "kind": "ghost", "after": "" },
+    { "id": "s6", "city": "san-francisco", "title": "Looms for sale", "kind": "rumor", "after": "m3" },
+    { "id": "s7", "city": "new-york-city", "title": "Lightship", "kind": "mast", "after": "m4" },
+    { "id": "s8", "city": "new-york-city", "title": "Who crossed", "kind": "ghost", "after": "" },
+    { "id": "s9", "city": "hangzhou", "title": "Loose end", "kind": "ghost", "after": "" },
+    { "id": "s10", "city": "hangzhou", "title": "The fourteenth page", "kind": "rumor", "after": "m5" },
+    { "id": "s11", "city": "dubai", "title": "Fountain show", "kind": "mast", "after": "m6" },
+    { "id": "s12", "city": "dubai", "title": "One short", "kind": "ghost", "after": "" },
+    { "id": "s13", "city": "sydney", "title": "Rest", "kind": "ghost", "after": "" },
+    { "id": "s14", "city": "sydney", "title": "The Weaver", "kind": "rumor", "after": "m5" },
+    { "id": "s15", "city": "washington-dc", "title": "Countdown", "kind": "mast", "after": "m7" },
+    { "id": "s16", "city": "washington-dc", "title": "By hand", "kind": "ghost", "after": "m7" }
+  ]
+}
