@@ -17,10 +17,17 @@ namespace RepoCity
 
         /// <summary>The name of the last sound played (for tests).</summary>
         public static string Last { get; private set; } = "";
+        static readonly Dictionary<string, int> counts = new Dictionary<string, int>();
+        /// <summary>How many times a sound has been played this session (for tests).</summary>
+        public static int Count(string name) => counts.TryGetValue(name, out int n) ? n : 0;
+        /// <summary>How many sounds have been played this session, all told (for tests).</summary>
+        public static int Total { get; private set; }
 
         public static void Play(string name, float volume = 0.8f)
         {
             Last = name;
+            counts[name] = Count(name) + 1;
+            Total++;
             if (!clips.TryGetValue(name, out var clip))
             {
                 clip = Resources.Load<AudioClip>($"Sounds/{name}");

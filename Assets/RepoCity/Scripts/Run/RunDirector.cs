@@ -485,7 +485,8 @@ namespace RepoCity.Run
         {
             GameSounds.Play("spotted");
             Flash(0.3f); // a glitch burst: he's been seen
-            if (!SayOnce("ow.first", 6f, $"\n{StoryLines.Get("revert.tutorial")}")) Say("ow.spotted", 3f, 8f);
+            if (SayOnce("ow.first", 6f)) Say("revert.tutorial", 5f);
+            else Say("ow.spotted", 3f, 8f);
         }
 
         // Touched by one: Integrity, one carried item knocked onto the street (E picks it back up), and the push resets.
@@ -502,15 +503,15 @@ namespace RepoCity.Run
             {
                 var item = s.Memory.RemoveAt(Random.Range(0, s.Memory.Count));
                 Drop(item, game.Player.transform.position);
-                line = StoryLines.Get(item.kind == ItemKind.CoreShard && StoryLines.Has("m7.drop") ? "m7.drop" : "ow.hit");
+                line = item.kind == ItemKind.CoreShard && StoryLines.Has("m7.drop") ? "m7.drop" : "ow.hit";
             }
-            else line = StoryLines.Get("ow.hit.empty");
+            else line = "ow.hit.empty";
+            Say(line, 3.5f);
             if (s.State == RunState.Extracting)
             {
                 s.ExtractCancel();
-                line += "\n" + StoryLines.Get("push.reset");
+                Say("push.reset", 2.5f);
             }
-            Say(line, 3.5f);
         }
 
         void Drop(MemoryItem item, Vector3 near)
@@ -652,15 +653,37 @@ namespace RepoCity.Run
             return true;
         }
 
-        // A story line as a toast (or plain text), not again within <paramref name="quiet"/> seconds.
-        void Say(string idOrText, float seconds, float quiet = 0f)
+        // Everything Contribution Man says goes through his comm box (CommBox): never a toast, which is for the game's own
+        // notices. In play his lines take their turn and move on by themselves; chatter that waited too long to come up
+        // (an Overwriter's "lost you" ten seconds late) is dropped instead.
+        void Speak(string id, string text, float seconds)
         {
-            string text = StoryLines.Has(idOrText) ? StoryLines.Get(idOrText) : idOrText;
-            if (quiet > 0f && lastSaid.TryGetValue(idOrText, out float at) && Time.time - at < quiet) return;
-            lastSaid[idOrText] = Time.time;
-            LastLine = idOrText;
-            Said.Add(idOrText);
-            hud.Toast(text, seconds);
+            if (string.IsNullOrEmpty(text) || game.Comm == null) return;
+            game.Comm.Say(id, text, seconds, Chatter(id) ? 8f : 0f);
+        }
+
+        /// <summary>One of Contribution Man's lines by its id, in his comm box (recorded as said).</summary>
+        public void Speak(string id, float seconds, params (string, string)[] fill)
+        {
+            if (!StoryLines.Has(id)) return;
+            LastLine = id;
+            Said.Add(id);
+            Speak(id, StoryLines.Get(id, fill), seconds);
+        }
+
+        // Lines about the moment, not the story: out of date if they wait long for their turn.
+        static bool Chatter(string id) =>
+            id.StartsWith("ow.") || id.StartsWith("stage.") || id.StartsWith("weight.") || id.StartsWith("revert.") || id.StartsWith("push.") ||
+            id == "patch.used" || id == "tx.reset" || id == "reading.again" || id == "reading.hint" || id == "exit.far.closed" || id == "storm.walls";
+
+        // A story line in his comm box, not again within <paramref name="quiet"/> seconds.
+        void Say(string id, float seconds, float quiet = 0f)
+        {
+            if (quiet > 0f && lastSaid.TryGetValue(id, out float at) && Time.time - at < quiet) return;
+            lastSaid[id] = Time.time;
+            LastLine = id;
+            Said.Add(id);
+            Speak(id, StoryLines.Has(id) ? StoryLines.Get(id) : id, seconds);
         }
 
         // A story line by id (placeholders filled) when the script has it, else plain words. Recorded by its id either
@@ -671,11 +694,11 @@ namespace RepoCity.Run
             lastSaid[id] = Time.time;
             LastLine = id;
             Said.Add(id);
-            hud.Toast(text, seconds);
+            Speak(id, text, seconds);
         }
 
-        // A line shown once ever (it's saved): the first Overwriter, the tutorials. True if it was shown now.
-        bool SayOnce(string id, float seconds, string more = "")
+        // A line said once ever (it's saved): the first Overwriter, the tutorials. True if it was said now.
+        bool SayOnce(string id, float seconds)
         {
             var seen = Store.Data.seen;
             if (seen.Contains(id)) return false;
@@ -683,7 +706,7 @@ namespace RepoCity.Run
             Store.Save();
             LastLine = id;
             Said.Add(id);
-            hud.Toast(StoryLines.Get(id) + more, seconds);
+            Speak(id, StoryLines.Get(id), seconds);
             return true;
         }
 
@@ -825,13 +848,14 @@ namespace RepoCity.Run
             SetGlitch(0f);
             s.Returned();
             RefreshTerminals(); // a mission just done may have opened one
-            if (screen) yield return ShowScreen(extracted ? CommitLog(record) : LossReport(record, why));
+            var his = new List<(string, string)>(); // what Contribution Man says over the screen
+            if (screen) yield return ShowScreen(extracted ? CommitLog(record, his) : LossReport(record, why, his), his.ToArray());
             // Mission 8: the commit screen's choice, its ending and the credits (RunDirector.Ending.cs).
             var finale = extracted && record != null ? MissionBook.Get(record.mission) : null;
             if (finale != null && finale.ending && s.MissionCompleted) yield return Ending(record, finale);
         }
 
-        string CommitLog(RunRecord r)
+        string CommitLog(RunRecord r, List<(string, string)> his)
         {
             var d = Store.Data;
             var sb = new StringBuilder();
@@ -850,27 +874,34 @@ namespace RepoCity.Run
             if (m != null && Session.MissionCompleted && r.mission == m.id)
             {
                 // The mission's debrief in place of the usual line, then what it opened (and the line about it, if it's built).
+                // The mission's debrief, in his comm box over the screen (in place of the usual line).
                 foreach (var line in m.debrief ?? new string[0])
                 {
                     string id = line == "m6.debrief.1" && WorldBook.Caught(Store.Data, "r4") >= 3 && StoryLines.Has("m6.debrief.alt") ? "m6.debrief.alt" : line;
-                    sb.Append($"\"{StoryLines.Get(id)}\"\n");
+                    His(his, id);
                     // (twist), only if it's switched on: after the first debrief line, who wrote the report.
                     if (id == $"{m.id}.debrief.1")
                         foreach (var twist in new[] { $"{m.id}.twist.2", $"{m.id}.twist.3" })
-                            if (StoryLines.Has(twist)) sb.Append($"\"{StoryLines.Get(twist)}\"\n");
+                            His(his, twist);
                 }
                 var opened = Opened(m);
                 if (opened.Count > 0) sb.Append($"<color=#ffd27a>Unlocked: {string.Join(", ", opened)}</color>\n");
-                if (!string.IsNullOrEmpty(m.unlockLine) && Built(m.unlockLine)) sb.Append($"\"{StoryLines.Get(m.unlockLine)}\"\n");
+                if (!string.IsNullOrEmpty(m.unlockLine) && Built(m.unlockLine)) His(his, m.unlockLine);
                 sb.Append('\n');
                 if (m.ending) { sb.Append("E  Choose what goes into Main"); return sb.ToString(); }
             }
-            else sb.Append($"\"{StoryLines.Get("end.success")}\"\n\n");
+            else His(his, "end.success");
             sb.Append("E  Continue");
             return sb.ToString();
         }
 
-        string LossReport(RunRecord r, string why)
+        // One of his lines for the comm box over a screen, if lines.json has it (a (twist) line only when it's on).
+        static void His(List<(string, string)> his, string id)
+        {
+            if (StoryLines.Has(id)) his.Add((id, StoryLines.Get(id)));
+        }
+
+        string LossReport(RunRecord r, string why, List<(string, string)> his)
         {
             var d = Store.Data;
             var sb = new StringBuilder();
@@ -888,8 +919,7 @@ namespace RepoCity.Run
             var mission = MissionBook.Get(r.mission);
             if (mission != null) sb.Append($"<color=#ffb36b>Mission {mission.number} ({mission.title}) is still open: try it again from Dispatch.</color>\n");
             sb.Append('\n');
-            string ending = Session.End == RunEnd.OutOfTime ? "end.time" : Session.End == RunEnd.IntegrityLost ? "end.decompiled" : "end.abandoned";
-            sb.Append($"\"{StoryLines.Get(ending)}\"\n\n");
+            His(his, Session.End == RunEnd.OutOfTime ? "end.time" : Session.End == RunEnd.IntegrityLost ? "end.decompiled" : "end.abandoned");
             sb.Append("E  Continue");
             return sb.ToString();
         }
@@ -932,26 +962,45 @@ namespace RepoCity.Run
             return shown;
         }
 
-        IEnumerator ShowScreen(string text)
+        /// <summary>The comm box's context for what he says over the commit, loss and ending screens.</summary>
+        public const string ScreenContext = "screen";
+
+        // A screen in the middle (the commit log, the loss report, the ending) until E. What he says about it plays in
+        // his comm box below it: Space, Enter or a click goes through his lines, and E closes the screen either way.
+        IEnumerator ShowScreen(string text, params (string, string)[] his)
         {
             ScreenOpen = true;
             dismissRequested = false;
             var player = game.Player;
             player.Frozen = true;
             hud.SetScreen(text);
+            if (his.Length > 0 && game.Comm != null)
+            {
+                game.Comm.SayOver(ScreenContext, his);
+                foreach (var (id, _) in his) { Said.Add(id); LastLine = id; }
+            }
             yield return null;
             while (ScreenOpen && !dismissRequested)
             {
-                var kb = Keyboard.current;
-                var pad = Gamepad.current;
-                if ((kb != null && (kb.eKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)) ||
-                    (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.buttonWest.wasPressedThisFrame))) break;
+                if (Confirmed()) break;
                 yield return null;
             }
+            if (game.Comm != null) game.Comm.End(ScreenContext);
             hud.SetScreen("");
             ScreenOpen = false;
             yield return null; // the E that closed it doesn't also press something
             if (!Session.InRun && !game.Busy && !game.Paused) player.Frozen = false;
+        }
+
+        // E (or the pad's A or X) on a screen; Space and Enter too, unless they were the comm box's this frame (going
+        // through his lines over the screen).
+        bool Confirmed()
+        {
+            var kb = Keyboard.current;
+            var pad = Gamepad.current;
+            bool his = game.Comm != null && game.Comm.TookInput;
+            return (kb != null && (kb.eKey.wasPressedThisFrame || (!his && (kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)))) ||
+                   (pad != null && (pad.buttonWest.wasPressedThisFrame || (!his && pad.buttonSouth.wasPressedThisFrame)));
         }
 
         /// <summary>Closes the commit or failure screen (E does the same).</summary>
@@ -986,14 +1035,8 @@ namespace RepoCity.Run
                 else if (stage == 3) Field.ClearWalls();
             }
             lines.AddRange(UpdateExitStates());
-            var sb = new StringBuilder(RunSession.StageNames[stage].ToUpperInvariant());
-            foreach (var id in lines)
-            {
-                sb.Append('\n').Append(StoryLines.Get(id, ("left", left)));
-                Said.Add(id);
-            }
-            hud.Toast(sb.ToString(), lines.Count > 1 ? 6.5f : 4.5f);
-            LastLine = lines[lines.Count - 1];
+            hud.Toast(RunSession.StageNames[stage].ToUpperInvariant(), 3.5f);
+            foreach (var id in lines) Speak(id, 3.5f, ("left", left));
             GameSounds.Play("stage");
         }
 
@@ -1140,9 +1183,8 @@ namespace RepoCity.Run
                             (m.puzzle == "pipes" ? ". The fix is a link console: follow the red beacon."
                              : m.HasPuzzle ? ". The fix is a merge console: follow the red beacon." : ". Follow the red beacon.");
                 else first = "Nothing to repair here, so the extraction point is open: follow the gold marker.";
-                string arrive = !string.IsNullOrEmpty(m.arrive) && StoryLines.Has(m.arrive) ? $"\n\"{StoryLines.Get(m.arrive)}\"" : "";
                 return $"MISSION {m.number}: {m.title.ToUpperInvariant()}\n{Clock(s.Length)} on the clock in {city}.\n{first}\n" +
-                       "Repairs are uncommitted until you extract." + arrive + cameOut;
+                       "Repairs are uncommitted until you extract." + cameOut;
             }
             string task = s.Contracts.Count == 0
                 ? "Nothing to repair here, so the extraction point is open: follow the gold marker."
@@ -1152,13 +1194,19 @@ namespace RepoCity.Run
                    "\nRepairs are uncommitted until you extract." + cameOut;
         }
 
-        /// <summary>A story mission's line after a repair lands (mission 1's "m1.fixed"), for the fix's toast ("" if none).</summary>
+        /// <summary>Arriving for a run: the story mission's arrival line, in his comm box (its toast has the rest).</summary>
+        public void SayArrival()
+        {
+            var m = Session.Mission;
+            if (m != null && !string.IsNullOrEmpty(m.arrive)) Speak(m.arrive, 4f);
+        }
+
+        /// <summary>A story mission's line after a repair lands (mission 1's "m1.fixed"), in his comm box ("" if none).</summary>
         public string RepairLine()
         {
             var m = Session.Mission;
             if (m == null || !StoryLines.Has($"{m.id}.fixed")) return "";
-            Said.Add($"{m.id}.fixed");
-            LastLine = $"{m.id}.fixed";
+            Speak($"{m.id}.fixed", 4f);
             return StoryLines.Get($"{m.id}.fixed");
         }
 
@@ -1230,10 +1278,10 @@ namespace RepoCity.Run
                     Session.Reward(Items.Of(ItemKind.DependencyKey, $"{Session.RunId}:key"));
                     string doneLine = StoryLines.Has($"{m.id}.puzzle.done") ? $"{m.id}.puzzle.done" : "pipes.done";
                     string key = StoryLines.Has($"{m.id}.key") ? $"{m.id}.key" : "key.got";
-                    hud.Toast($"{StoryLines.Get(doneLine)}\n{StoryLines.Get(key)}{EarnNoHintBonus(Pipes.Hints)}", 4.5f);
-                    Said.Add(doneLine);
-                    Said.Add(key);
-                    LastLine = key;
+                    string bonus = EarnNoHintBonus(Pipes.Hints);
+                    if (bonus.Length > 0) hud.Toast(bonus, 4f);
+                    Speak(doneLine, 3f);
+                    Speak(key, 3.5f);
                 }
             }
             else
@@ -1244,25 +1292,20 @@ namespace RepoCity.Run
                 if (solved)
                 {
                     string bonus = EarnNoHintBonus(Console.Hints);
-                    if (bonus.Length == 0) SayLine("m3.puzzle.done", "Clean merge.", 2.5f);
-                    else
-                    {
-                        hud.Toast($"{(StoryLines.Has("m3.puzzle.done") ? StoryLines.Get("m3.puzzle.done") : "Clean merge.")}{bonus}", 3.5f);
-                        Said.Add("m3.puzzle.done");
-                        LastLine = "m3.puzzle.done";
-                    }
+                    if (bonus.Length > 0) hud.Toast(bonus, 4f);
+                    SayLine("m3.puzzle.done", "Clean merge.", 2.5f);
                 }
             }
             done?.Invoke(solved);
         }
 
         // A console just solved: with no hint in that sitting, the run earns the no-hint bonus (banked with the push).
-        // The line that says so, on a line of its own, or nothing.
+        // The notice that says so (a toast: it's the game's, not his), or nothing.
         string EarnNoHintBonus(int hints)
         {
             if (hints > 0 || !Session.AddPuzzleBonus(RunSession.NoHintBonus)) return "";
             string score = RunSession.NoHintBonus.ToString();
-            return "\n" + (StoryLines.Has("puzzle.nohint") ? StoryLines.Get("puzzle.nohint", ("score", score)) : $"Solved without a hint: +{score} score when you push.");
+            return StoryLines.Has("puzzle.nohint") ? StoryLines.Get("puzzle.nohint", ("score", score)) : $"Solved without a hint: +{score} score when you push.";
         }
 
         // A bad attempt: loud. The two nearest Overwriters head for the door of the tower he's in.

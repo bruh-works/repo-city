@@ -123,9 +123,9 @@ namespace RepoCity.Run
                 castsHeard.Add(m.id);
                 var def = MastDefFor(m.landmark);
                 string cast = def != null && StoryLines.Has(def.cast) ? StoryLines.Get(def.cast) : "";
-                string first = "";
-                if (!Store.Data.seen.Contains("tx.first")) { Store.Data.seen.Add("tx.first"); Store.Save(); first = StoryLines.Get("tx.first") + "\n"; }
-                if (cast.Length > 0 || first.Length > 0) { hud.Toast(first + Wrap(cast, 72), 6f); LastLine = def?.cast ?? "tx.first"; Said.Add(LastLine); }
+                // The broadcast is the Grounded's (a toast); what Contribution Man says about it is his.
+                if (!Store.Data.seen.Contains("tx.first")) { Store.Data.seen.Add("tx.first"); Store.Save(); Speak("tx.first", 5f); }
+                if (cast.Length > 0) { hud.Toast(Wrap(cast, 72), 6f); LastLine = def.cast; Said.Add(LastLine); }
             }
         }
 
@@ -345,8 +345,7 @@ namespace RepoCity.Run
             if (p.go != null) Destroy(p.go);
             if (!ArchiveBook.File(d, p.id)) return false;
             GameSounds.Play("pickup");
-            string first = "";
-            if (!d.seen.Contains("rumor.first")) { d.seen.Add("rumor.first"); first = StoryLines.Get("rumor.first") + "\n"; }
+            if (!d.seen.Contains("rumor.first")) { d.seen.Add("rumor.first"); Speak("rumor.first", 5f); }
             string src = StoryLines.Has(p.id + ".src") ? $"\n<size=22>{StoryLines.Get(p.id + ".src")}</size>" : "";
             string more = "";
             string topic = p.id.Contains(".p") && !p.id.StartsWith("rumor.") ? p.id.Substring(0, p.id.IndexOf('.')) : null;
@@ -359,7 +358,9 @@ namespace RepoCity.Run
                 if (n >= 3) { Store.Save(); FinishRumor(rumor); return true; }
             }
             Store.Save();
-            hud.Toast($"{first}{Wrap(StoryLines.Get(p.id), 72)}{src}\n{StoryLines.Get("rumor.caught")}{more}", 7f);
+            // The packet is the Relay's (a toast); "caught" is his.
+            hud.Toast($"{Wrap(StoryLines.Get(p.id), 72)}{src}{more}", 7f);
+            Speak("rumor.caught", 2.5f);
             LastLine = p.id;
             Said.Add(p.id);
             return true;
@@ -372,9 +373,13 @@ namespace RepoCity.Run
             var d = Store.Data;
             string tag = StoryLines.Get(r.verdict == "verified" ? "archive.tag.verified" : "archive.tag.debunked");
             d.banked[(int)ItemKind.DependencyKey]++;
-            string done = CompleteSide(r.side);
+            CompleteSide(r.side, out string doneLine, out string closed);
             Store.Save();
-            hud.Toast($"{tag}: {r.title}\n{Wrap(StoryLines.Get(r.topic + ".verdict"), 72)}\n{done}\n{StoryLines.Get("stash.added")} (+1 Dependency Key)", 9f);
+            hud.Toast($"{tag}: {r.title}\n{(closed.Length > 0 ? closed + "\n" : "")}+1 Dependency Key", 6f);
+            // The verdict, the side mission's line and the stash are his.
+            Speak(r.topic + ".verdict", 6f);
+            if (doneLine.Length > 0) Speak(doneLine, 4.5f);
+            Speak("stash.added", 2.5f);
             LastLine = r.topic + ".verdict";
             Said.Add(LastLine);
         }
@@ -413,9 +418,9 @@ namespace RepoCity.Run
             if (ghostRoot == null || ghostStep >= 0) return false;
             var d = Store.Data;
             ghostMet = true;
-            string first = "";
-            if (!d.seen.Contains("ghost.first")) { d.seen.Add("ghost.first"); Store.Save(); first = StoryLines.Get("ghost.first") + "\n"; }
-            hud.Toast($"{first}{ghostDef.name}: \"{StoryLines.Get($"ghost.{ghostDef.city}.intro")}\"", 6f);
+            // The ghost's words are a toast; what Contribution Man says about ghosts is his.
+            if (!d.seen.Contains("ghost.first")) { d.seen.Add("ghost.first"); Store.Save(); Speak("ghost.first", 6f); }
+            hud.Toast($"{ghostDef.name}: \"{StoryLines.Get($"ghost.{ghostDef.city}.intro")}\"", 6f);
             LastLine = $"ghost.{ghostDef.city}.intro";
             Said.Add(LastLine);
             OpenLead(ghostDef.side);
@@ -476,9 +481,11 @@ namespace RepoCity.Run
             string memory = $"ghost.{ghostDef.city}.memory";
             ArchiveBook.File(d, memory);
             d.banked[(int)ItemKind.PatchModule]++;
-            string done = CompleteSide(ghostDef.side);
+            bool fresh = CompleteSide(ghostDef.side, out string doneLine, out string closed);
             Store.Save();
-            hud.Toast($"{(done.Length > 0 ? done : StoryLines.Get("ghost.end"))}\n{StoryLines.Get("stash.added")} (+1 Patch Module)", 7f);
+            hud.Toast($"{(closed.Length > 0 ? closed + "\n" : "")}+1 Patch Module", 5f);
+            Speak(fresh && doneLine.Length > 0 ? doneLine : "ghost.end", 5f);
+            Speak("stash.added", 2.5f);
             LastLine = memory;
             Said.Add(memory);
             if (game.ActiveWaypoint != null && game.ActiveWaypoint.label.StartsWith(ghostDef.name)) game.ClearWaypoint();
@@ -535,16 +542,21 @@ namespace RepoCity.Run
             return true;
         }
 
-        /// <summary>A side mission done (saved once): its done line, or "" if it was done already.</summary>
-        string CompleteSide(string side)
+        /// <summary>
+        /// A side mission done (saved once). False if it was done already. Its done line's id (his to say, "" if none)
+        /// and the notice that its lead is closed (a toast, "" if none) come back for the caller, which says them in order.
+        /// </summary>
+        bool CompleteSide(string side, out string doneLine, out string closed)
         {
+            doneLine = closed = "";
             var d = Store.Data;
-            if (string.IsNullOrEmpty(side) || d.sidesDone.Contains(side)) return "";
+            if (string.IsNullOrEmpty(side) || d.sidesDone.Contains(side)) return false;
             d.sidesDone.Add(side);
             if (!d.leads.Contains(side)) d.leads.Add(side);
             var s = WorldBook.Side(side);
-            string closed = s != null ? StoryLines.Get("lead.done", ("title", s.title)) : "";
-            return (StoryLines.Has(side + ".done") ? StoryLines.Get(side + ".done") + "\n" : "") + closed;
+            if (s != null) closed = StoryLines.Get("lead.done", ("title", s.title));
+            if (StoryLines.Has(side + ".done")) doneLine = side + ".done";
+            return true;
         }
     }
 }

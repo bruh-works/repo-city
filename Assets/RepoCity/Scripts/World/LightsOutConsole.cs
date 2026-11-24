@@ -10,7 +10,7 @@ namespace RepoCity
 {
     /// <summary>
     /// The merge console on screen (mission 3): a 5 x 5 board of lights in the middle of the HUD, a cursor, and
-    /// Contribution Man's panel beside it, where he talks the player through it. The pointer is the console's while
+    /// Contribution Man talking the player through it in his comm box below. The pointer is the console's while
     /// it's open: hovering a light moves the cursor there and a left click presses it (WASD or the arrows and E do the
     /// same). Whichever light the cursor is on shows what a press would do: an outline on each light it would flip, in
     /// the color that light would turn (bright if it would come on, dim if it would go off). Right click, Z or Backspace
@@ -65,6 +65,17 @@ namespace RepoCity
         Vector2? testPointer;
         bool testReset, testQuit, testClick, testRightClick, testUndo, testHint;
 
+        /// <summary>The console's rectangle on the screen, in pixels from the bottom left (x, y, w, h).</summary>
+        public Rect ScreenRect
+        {
+            get
+            {
+                var c = new Vector3[4];
+                rootRect.GetWorldCorners(c);
+                return new Rect(c[0].x, c[0].y, c[2].x - c[0].x, c[2].y - c[0].y);
+            }
+        }
+
         public static LightsOutConsole Create(GameHud hud)
         {
             var console = hud.gameObject.AddComponent<LightsOutConsole>();
@@ -82,7 +93,8 @@ namespace RepoCity
             var rt = rootRect = (RectTransform)root.transform;
             rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
             float board = N * Cell + (N - 1) * Gap;
-            rt.sizeDelta = new Vector2(board + 340f, board + 330f); // in the middle, as always; his panel hangs off its right side
+            rt.sizeDelta = new Vector2(board + 340f, board + 330f);
+            ConsoleUi.FitAboveComm(rt); // in the middle of the band above his comm box
 
             var back = ConsoleUi.Box(root.transform, "Back", Vector2.zero, rt.sizeDelta, new Color(0.01f, 0.03f, 0.02f, 0.96f));
             ConsoleUi.Box(back.transform, "Edge", new Vector2(0f, rt.sizeDelta.y * 0.5f - 3f), new Vector2(rt.sizeDelta.x, 6f), new Color(0.2f, 1f, 0.6f, 0.8f));
@@ -119,8 +131,8 @@ namespace RepoCity
             // The cursor: four bars around the selected light.
             cursorFrame = ConsoleUi.Frame(root.transform, "Cursor", Cell + 16f, 6f, CursorColor, out _);
 
-            // Contribution Man's panel, beside the console: his name, and what he's saying.
-            helper = new HelperPanel(rt, font, Fallback);
+            // Contribution Man talks the player through it in his comm box (CommBox), below the console.
+            helper = new HelperPanel("console.merge", Fallback);
             root.SetActive(false);
         }
 
@@ -322,6 +334,7 @@ namespace RepoCity
             }
             root.SetActive(false);
             IsOpen = false;
+            helper.End(); // he signs off with the console
             done?.Invoke(solved);
         }
 
@@ -378,6 +391,7 @@ namespace RepoCity
         {
             var board = Board;
             if (board == null) return;
+            ConsoleUi.FitAboveComm(rootRect); // the screen may have changed size
             var flips = showPreview ? LightsOutBoard.Flips(Cursor.x, Cursor.y) : null;
             for (int y = 0; y < N; y++)
                 for (int x = 0; x < N; x++)
@@ -399,7 +413,6 @@ namespace RepoCity
                 hintFrame.anchoredPosition = CellCenter(Hint.Value.x, Hint.Value.y);
                 ConsoleUi.Pulse(hintFrame, hintBars, HelperPanel.Cyan);
             }
-            helper.Tick(); // a new line from him: his panel's edge flashes for a moment
             if (line != null) GameFonts.Set(status, line);
         }
     }

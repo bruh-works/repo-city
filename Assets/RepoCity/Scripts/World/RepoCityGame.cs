@@ -92,6 +92,12 @@ namespace RepoCity
         public string LocationText => hud != null ? hud.LocationText : "";
         public Font LocationFont => hud != null ? hud.LocationFont : null;
         public PlayerController Player => player;
+        /// <summary>Contribution Man's comm box: everything he says goes through it.</summary>
+        public CommBox Comm => comm;
+        CommBox comm;
+        /// <summary>The minimap in the bottom-left corner.</summary>
+        public MiniMap MiniMap => miniMap;
+        MiniMap miniMap;
         public Transform ContributionMan => contributionMan != null && contributionMan.gameObject.activeInHierarchy ? contributionMan.transform : null;
 
         /// <summary>A spot Repo Man is heading for, set on the map; the map and the compass show it in its own world.</summary>
@@ -168,6 +174,8 @@ namespace RepoCity
             if (city == null) city = GetComponent<CityBuilder>();
             if (city.Layout == null) city.Build();
             hud = GameHud.Create();
+            comm = CommBox.Create(hud, this);
+            miniMap = MiniMap.Create(hud, this);
             city.Bugs.ShowBeacons(city.GeneratedRoot, glowMaterial);
             InteriorBuilder.TextMaterial = textMaterial;
             WorldMap.Load(worldData);
@@ -564,12 +572,18 @@ namespace RepoCity
                 // The clock starts now. With no contract to take (nothing to repair here), the exit opens right away.
                 runs.Session.Arrived(contracts);
                 hud.Toast(runs.ArrivalText(cameOut), 8f);
+                runs.SayArrival();
                 yield break;
             }
-            string arrive = toReal && Run.StoryLines.Has($"arrive.{realCity.Manifest.slug}") ? $"\"{Run.StoryLines.Get($"arrive.{realCity.Manifest.slug}")}\"\n" : "";
-            hud.Toast(toReal
-                ? $"{arrive}{Run.StoryLines.Get("free.enter")}\n{realCity.Manifest.name}: {realCity.Doors.Count} repos live here. Their map tables shift you back." + cameOut
-                : (to != null ? $"{to.name} isn't ready yet. Back in Repo City." : Run.StoryLines.Get("free.leave")), 6f);
+            // Free roam: the city and its towers stay a toast; what Contribution Man says about it goes to his comm box.
+            if (toReal)
+            {
+                hud.Toast($"{realCity.Manifest.name}: {realCity.Doors.Count} repos live here. Their map tables shift you back." + cameOut, 6f);
+                if (Run.StoryLines.Has($"arrive.{realCity.Manifest.slug}")) runs.Speak($"arrive.{realCity.Manifest.slug}", 4f);
+                runs.Speak("free.enter", 4f);
+            }
+            else if (to != null) hud.Toast($"{to.name} isn't ready yet. Back in Repo City.", 6f);
+            else runs.Speak("free.leave", 3f);
         }
 
         /// <summary>
@@ -856,11 +870,14 @@ namespace RepoCity
                     ? $"+ Commit Fragment (2).   Memory {run.Memory.Used}/{run.Memory.Capacity}, uncommitted until you extract."
                     : run.PendingOffer.HasValue ? "Memory is full: replace something, or leave the Commit Fragment." : "";
                 string contract = run.ContractsDone > done ? $"Contract complete ({run.ContractsDone} of {run.Contracts.Count}). " : "";
-                string line = run.ContractsDone > done ? runs.RepairLine() : ""; // a story mission's word on it
-                hud.Toast($"Fixed {issue}\n{contract}{reward}" + (!wasOpen && run.ExtractionOpen ? "\nThe extraction point is open: follow the gold marker." : "") +
-                          (line.Length > 0 ? $"\n\"{line}\"" : ""), 5f);
+                hud.Toast($"Fixed {issue}\n{contract}{reward}" + (!wasOpen && run.ExtractionOpen ? "\nThe extraction point is open: follow the gold marker." : ""), 5f);
+                if (run.ContractsDone > done) runs.RepairLine(); // a story mission's word on it, in his comm box
             }
-            else if (inRealCity) hud.Toast($"Fixed {issue}\n{Run.StoryLines.Get("free.fix")}", 4.5f); // free roam: it heals, but pays nothing
+            else if (inRealCity)
+            {
+                hud.Toast($"Fixed {issue}", 3f);
+                runs.Speak("free.fix", 4.5f); // free roam: it heals, but pays nothing
+            }
             else hud.Toast($"Fixed {issue}\n+1 contribution{(city.Bugs.AllClear(insideRepo) ? "   (that's every bug here)" : "")}", 3.5f);
             yield return new WaitForSeconds(2.6f); // let the kneeling animation finish before walking off
             player.Frozen = false;

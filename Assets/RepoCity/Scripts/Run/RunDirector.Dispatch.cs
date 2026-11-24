@@ -190,7 +190,7 @@ namespace RepoCity.Run
                 {
                     // After mission 8: the story's told; the city still needs patching.
                     sb.Append(ending == "published" ? "The story's done. Page 14 is in Main.\n\n" : "The story's done. Page 14 is in your Archive, and the rumor keeps its deadline.\n\n");
-                    sb.Append($"\"{StoryLines.Get("end.after")}\"\n\nContracts, Travel and Leads are open.");
+                    sb.Append("Contracts, Travel and Leads are open.");
                     return sb.ToString();
                 }
                 sb.Append("Every story mission so far is done. More come with the next update.\n\n");
@@ -204,8 +204,6 @@ namespace RepoCity.Run
             if (!string.IsNullOrEmpty(next.news) && StoryLines.Has(next.news)) sb.Append($"<color=#ffd27a>{StoryLines.Get(next.news)}</color>\n");
             string last = LastTry(next);
             if (last.Length > 0) sb.Append($"<color=#ffb36b>Last try: {last}. The mission's still open: go again.</color>\n");
-            sb.Append("\nContribution Man:\n");
-            foreach (var id in next.brief) sb.Append($"  \"{StoryLines.Get(id, ("repo", repo), ("city", city))}\"\n");
             if (next.objectives != null && next.objectives.Length > 0)
             {
                 var objectives = new List<string>();
@@ -213,6 +211,49 @@ namespace RepoCity.Run
                 sb.Append($"\n<color=#9fd9ae>Objectives: {string.Join("   ", objectives)}</color>");
             }
             return sb.ToString();
+        }
+
+        /// <summary>The comm box's context for what he's saying on Dispatch's tabs ("dispatch.story.m2", "dispatch.lead.s3"; null when he's quiet).</summary>
+        public string DispatchTalk { get; private set; }
+
+        // What Contribution Man says on the tab showing: the Story tab's brief (or, after the ending, that Dispatch is still
+        // open), the lead picked on the Leads tab. In his comm box below the menu; a new tab or lead starts him over, and
+        // closing Dispatch stops him.
+        void TalkOnTab(MissionDef next, SideDef lead)
+        {
+            string context = null;
+            var lines = new List<(string, string)>();
+            if (Tab == DispatchTab.Story && next != null)
+            {
+                context = $"dispatch.story.{next.id}";
+                string repo = MissionRepo(next), city = CityName(next.city);
+                foreach (var id in next.brief)
+                    if (StoryLines.Has(id)) lines.Add((id, StoryLines.Get(id, ("repo", repo), ("city", city))));
+            }
+            else if (Tab == DispatchTab.Story && (Store.Data.ending == "published" || Store.Data.ending == "kept"))
+            {
+                context = "dispatch.story.after";
+                His(lines, "end.after");
+            }
+            else if (Tab == DispatchTab.Leads && lead != null)
+            {
+                context = $"dispatch.lead.{lead.id}";
+                His(lines, lead.id + ".lead");
+            }
+            if (context == DispatchTalk) return;
+            QuietOnTab();
+            DispatchTalk = context;
+            if (context != null && lines.Count > 0 && game.Comm != null)
+            {
+                game.Comm.SayOver(context, lines.ToArray());
+                foreach (var (id, _) in lines) { Said.Add(id); LastLine = id; }
+            }
+        }
+
+        void QuietOnTab()
+        {
+            if (DispatchTalk != null && game.Comm != null) game.Comm.End(DispatchTalk);
+            DispatchTalk = null;
         }
 
         string CityName(string slug)
@@ -231,6 +272,7 @@ namespace RepoCity.Run
             var player = game.Player;
             player.Frozen = true;
             var next = MissionBook.Next(Store.Data);
+            SideDef talkLead = null; // the lead picked this frame, for what he says about it
             Tab = next != null || !TabOpen(DispatchTab.Contracts) ? DispatchTab.Story : DispatchTab.Contracts;
             // Contracts: the cities with the most contracts first. Travel: every city, by name.
             int Contracts(RealCityEntry c) => ContractBook.For(c.slug)?.contracts.Length ?? 0;
@@ -324,7 +366,8 @@ namespace RepoCity.Run
                             sb.Append('\n');
                         }
                         var pickLead = leads[leadPick];
-                        sb.Append($"\n<color=#9fd9ae>\"{StoryLines.Get(pickLead.id + ".lead")}\"</color>\n{LeadObjective(pickLead)}");
+                        talkLead = pickLead;
+                        sb.Append($"\n{LeadObjective(pickLead)}");
                     }
                 }
                 else
@@ -359,6 +402,8 @@ namespace RepoCity.Run
                               (loadouts.Count > 1 ? "   L change" : ""));
                 }
                 if (refused.Length > 0) sb.Append($"\n<color=#ffb36b>{refused}</color>");
+                TalkOnTab(next, Tab == DispatchTab.Leads ? talkLead : null);
+                talkLead = null;
                 string list = Tab == DispatchTab.Story || !open ? "" : "W/S choose   ";
                 if (Tab == DispatchTab.Leads && open && OpenLeads().Count == 0) list = "";
                 sb.Append($"\n\n{list}{(action.Length > 0 ? action + "   " : "")}A/D tabs   Esc cancel");
@@ -396,8 +441,8 @@ namespace RepoCity.Run
                     testTravel = null;
                     break;
                 }
-                bool confirm = (kb != null && (kb.eKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)) ||
-                               (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.buttonWest.wasPressedThisFrame));
+                // Space and Enter go through his lines while he's talking (the comm box takes them); E always deploys.
+                bool confirm = Confirmed();
                 if (confirm && action.Length > 0)
                 {
                     if (Tab == DispatchTab.Story && next != null)
@@ -427,6 +472,7 @@ namespace RepoCity.Run
                 yield return null;
             }
             testClose = false;
+            QuietOnTab();
             hud.SetScreen("");
             DispatchOpen = false;
             if (terminalLabel != null) terminalLabel.SetActive(true);
@@ -520,6 +566,8 @@ namespace RepoCity.Run
             for (int i = ArchiveBook.Shards; i >= 0; i--) if (ArchiveBook.Unread(d, i) > 0) ArchiveSection = i;
             int selected = 0;
             string aside = null; // an entry Contribution Man has something to say about, while it's open
+            (string id, string text) talk = default; // what he says about the open entry this frame
+            string archiveTalk = null; // the comm box's context for it
             yield return null; // the E that opened it doesn't also close it
             while (ArchiveOpen)
             {
@@ -588,24 +636,43 @@ namespace RepoCity.Run
                         var open = entries[selected];
                         bool firstRead = !open.read;
                         if (firstRead) { open.read = true; Store.Save(); }
-                        sb.Append($"\n<color=#cfe6ff>\"{StoryLines.Get(open.id)}\"</color>\n");
+                        // One of his own memories: he tells it, in his comm box below the panel.
+                        bool his = open.id.StartsWith("mem.");
+                        if (his) talk = (open.id, StoryLines.Get(open.id));
+                        else sb.Append($"\n<color=#cfe6ff>\"{StoryLines.Get(open.id)}\"</color>\n");
                         foreach (var extra in new[] { ".src", ".margin", ".sig" })
                             if (StoryLines.Has(open.id + extra)) sb.Append($"<color=#8fb0c8>{StoryLines.Get(open.id + extra)}</color>\n");
                         // A topic's verdict, once all three of its packets are in.
                         if (open.id.Length == 5 && open.id[0] == 'r' && WorldBook.Rumor(open.id.Substring(0, 2)) is RumorDef topic && WorldBook.Caught(d, topic.topic) >= 3)
                             sb.Append($"<color=#ffd27a>{StoryLines.Get(topic.topic + ".verdict")}</color>\n");
                         // Contribution Man knows page 11's subject: he says so the first time it's read.
-                        if (firstRead && StoryLines.Has(open.id + ".cm")) { aside = open.id; Said.Add(open.id + ".cm"); LastLine = open.id + ".cm"; }
-                        if (aside == open.id) sb.Append($"<color=#a6ffb8>Contribution Man: \"{StoryLines.Get(open.id + ".cm")}\"</color>\n");
+                        if (firstRead && StoryLines.Has(open.id + ".cm")) aside = open.id;
+                        if (aside == open.id) talk = (open.id + ".cm", StoryLines.Get(open.id + ".cm"));
                     }
                 }
                 sb.Append($"\n{(ArchiveSection == ArchiveBook.Ledger ? "" : "W/S choose   ")}A/D sections   Esc close");
                 hud.SetScreen(sb.ToString());
+                // What he says about the open entry, if anything: a new entry starts him over, another stops him.
+                string context = talk.id != null ? $"archive.{talk.id}" : null;
+                if (context != archiveTalk)
+                {
+                    if (archiveTalk != null && game.Comm != null) game.Comm.End(archiveTalk);
+                    archiveTalk = context;
+                    if (context != null && game.Comm != null)
+                    {
+                        game.Comm.SayOver(context, talk);
+                        Said.Add(talk.id);
+                        LastLine = talk.id;
+                    }
+                }
+                talk = default;
                 if (testArchiveClose || (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.qKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame)) ||
                     (pad != null && pad.buttonEast.wasPressedThisFrame)) break;
                 yield return null;
             }
             testArchiveClose = false;
+            if (archiveTalk != null && game.Comm != null) game.Comm.End(archiveTalk);
+            archiveTalk = null;
             hud.SetScreen("");
             ArchiveOpen = false;
             if (archiveLabel != null) archiveLabel.SetActive(true);

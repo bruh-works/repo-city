@@ -35,6 +35,19 @@ namespace RepoCity.Run
         readonly List<Exit> exits = new List<Exit>();
         /// <summary>This run's uplinks, once the exit has opened (one, or mission 4's two).</summary>
         public IReadOnlyList<Exit> Exits => exits;
+
+        /// <summary>
+        /// The run's places for the minimap, as (where, color, a ring?): the contract's red beacon, open uplinks (rings),
+        /// report pages still out, the shard, and live masts. Never the Overwriters: the full map doesn't mark them.
+        /// </summary>
+        public void MapMarks(List<(Vector3, Color, bool)> into)
+        {
+            foreach (var b in beacons.Values) if (b != null) into.Add((b.transform.position, RepoCompass.BugColor, false));
+            foreach (var e in exits) if (e.open) into.Add((e.at, e.Color, true));
+            foreach (var p in pages) if (!p.taken) into.Add((p.at, PageColor, false));
+            if (shardMarker != null) into.Add((shardAt, KeyColor, false));
+            foreach (var m in masts) if (!m.silenced) into.Add((m.at, MastRed, false));
+        }
         /// <summary>Repo Man is standing in an uplink's ring.</summary>
         public bool InRing { get; private set; }
         Exit pushing;
@@ -557,9 +570,8 @@ namespace RepoCity.Run
                 // Mission 8: found inside the tower. Coming out is the hard part.
                 var m = Session.Mission;
                 string found = $"{m.id}.found";
-                hud.Toast($"ASSESSMENT 35-014, PAGE {p.n}\n{(StoryLines.Has(found) ? StoryLines.Get(found) : "That's the page.")}\nThe uplinks are open.", 6f);
-                Said.Add(found);
-                LastLine = found;
+                hud.Toast($"ASSESSMENT 35-014, PAGE {p.n}\nThe uplinks are open.", 6f);
+                SayLine(found, "That's the page.", 4f);
                 StartCoroutine(ReadTowerPage(p));
                 return true;
             }
@@ -650,10 +662,8 @@ namespace RepoCity.Run
             var m = Session.Mission;
             if (m.quiet && StoryLines.Has($"{m.id}.lift"))
             {
-                hud.Toast($"{StoryLines.Get($"{m.id}.lift")}\n{StoryLines.Get($"{m.id}.wake")}", 5f);
-                Said.Add($"{m.id}.lift");
-                Said.Add($"{m.id}.wake");
-                LastLine = $"{m.id}.wake";
+                Speak($"{m.id}.lift", 4f);
+                Speak($"{m.id}.wake", 3.5f);
             }
             else SayLine($"{m.id}.shard", "You've got the Core Shard. It's heavy: no board until you set something down.", 4.5f);
             if (m.quiet) WakeSquad(shardAt);

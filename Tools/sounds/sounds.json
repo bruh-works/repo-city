@@ -115,6 +115,20 @@
       "p_base_freq": 0.5, "p_freq_ramp": -0.35,
       "p_env_attack": 0, "p_env_sustain": 0.25, "p_env_punch": 0.2, "p_env_decay": 0.35,
       "p_lpf_freq": 0.8, "sound_vol": 0.3
+    },
+    "comm-open": {
+      "for": "Contribution Man's comm box opens and his face resolves in the corner: a quick rising handshake chirp.",
+      "wave_type": 0, "p_duty": 0.35,
+      "p_base_freq": 0.34, "p_freq_ramp": 0.08, "p_arp_mod": 0.42, "p_arp_speed": 0.42, "p_vib_strength": 0.12, "p_vib_speed": 0.7,
+      "p_env_attack": 0, "p_env_sustain": 0.14, "p_env_punch": 0.3, "p_env_decay": 0.26,
+      "p_hpf_freq": 0.12, "sound_vol": 0.24
+    },
+    "comm-close": {
+      "for": "He's done talking: the comm box closes and his face decompiles, a short falling chirp.",
+      "wave_type": 0, "p_duty": 0.35,
+      "p_base_freq": 0.46, "p_freq_ramp": -0.12, "p_arp_mod": -0.38, "p_arp_speed": 0.45, "p_vib_strength": 0.12, "p_vib_speed": 0.7,
+      "p_env_attack": 0, "p_env_sustain": 0.1, "p_env_punch": 0.25, "p_env_decay": 0.24,
+      "p_hpf_freq": 0.12, "sound_vol": 0.22
     }
   }
 }

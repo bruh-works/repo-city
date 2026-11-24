@@ -876,10 +876,10 @@ namespace RepoCity
             return text;
         }
 
-        enum Shape { Circle, Ring, Diamond, Arrow }
+        public enum Shape { Circle, Ring, Diamond, Arrow }
 
         // Marks drawn in code: white, soft-edged, tinted by the Image color.
-        static Sprite MakeSprite(Shape shape)
+        public static Sprite MakeSprite(Shape shape)
         {
             const int n = 64;
             var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = $"Map {shape}", wrapMode = TextureWrapMode.Clamp };

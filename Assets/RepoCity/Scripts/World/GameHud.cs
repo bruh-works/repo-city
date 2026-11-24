@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -22,13 +23,28 @@ namespace RepoCity
         /// <summary>A panel in the middle of the screen (the commit log, a full-memory choice). Empty text hides it.</summary>
         public void SetScreen(string text)
         {
-            if (screen.text != text) GameFonts.Set(screen, text ?? "");
+            if (screen.text != text)
+            {
+                GameFonts.Set(screen, text ?? "");
+                if (!string.IsNullOrEmpty(text)) Log(Screens, text);
+            }
             bool on = !string.IsNullOrEmpty(text);
             screen.enabled = on;
             screenBack.enabled = on;
             if (on) toast.text = ""; // nothing shows through the panel
         }
         public string ScreenText => screen.text;
+
+        /// <summary>The middle panel's rectangle on the screen, in pixels from the bottom left (tests: it clears the comm box).</summary>
+        public Rect PanelRect
+        {
+            get
+            {
+                var c = new Vector3[4];
+                screenBack.rectTransform.GetWorldCorners(c);
+                return new Rect(c[0].x, c[0].y, c[2].x - c[0].x, c[2].y - c[0].y);
+            }
+        }
 
         /// <summary>Small text at the bottom right: the map credit while Repo Man is in a real city.</summary>
         public void SetFootnote(string text) => GameFonts.Set(footnote, text);
@@ -60,7 +76,8 @@ namespace RepoCity
             hud.title = MakeText(go.transform, font, 34, TextAnchor.UpperCenter, new Vector2(0.5f, 1f), new Vector2(0, -40), new Color(0.75f, 1f, 0.8f));
             hud.prompt = MakeText(go.transform, font, 30, TextAnchor.LowerCenter, new Vector2(0.5f, 0f), new Vector2(0, 120), Color.white);
             hud.toast = MakeText(go.transform, font, 30, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.62f), Vector2.zero, new Color(0.45f, 1f, 0.55f));
-            hud.help = MakeText(go.transform, font, 20, TextAnchor.LowerLeft, new Vector2(0f, 0f), new Vector2(30, 24), new Color(0.55f, 0.65f, 0.7f));
+            // The controls line starts past the minimap in the bottom-left corner.
+            hud.help = MakeText(go.transform, font, 20, TextAnchor.LowerLeft, new Vector2(0f, 0f), new Vector2(MiniMap.Side + MiniMap.Size + 18f, 24), new Color(0.55f, 0.65f, 0.7f));
             hud.help.text = "WASD move   Shift sprint/boost   Ctrl walk   Space jump   E interact   H hoverboard   M map   Mouse look (click to capture, Esc to release)";
             hud.menu = MakeText(go.transform, font, 30, TextAnchor.MiddleLeft, new Vector2(0.5f, 0.5f), new Vector2(-180, 0), new Color(0.75f, 1f, 0.8f));
             hud.footnote = MakeText(go.transform, font, 18, TextAnchor.LowerRight, new Vector2(1f, 0f), new Vector2(-30, 24), new Color(0.55f, 0.65f, 0.7f));
@@ -76,7 +93,9 @@ namespace RepoCity
             var brt = hud.screenBack.rectTransform;
             brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(0.5f, 0.5f);
             brt.sizeDelta = new Vector2(1240, 700);
-            hud.screen = MakeText(go.transform, font, 28, TextAnchor.UpperLeft, new Vector2(0.5f, 0.5f), Vector2.zero, new Color(0.7f, 1f, 0.76f));
+            // Above the middle of the screen, in the band over Contribution Man's comm box, so the box never covers it.
+            brt.anchoredPosition = new Vector2(0f, ConsoleUi.AboveComm);
+            hud.screen = MakeText(go.transform, font, 28, TextAnchor.UpperLeft, new Vector2(0.5f, 0.5f), new Vector2(0f, ConsoleUi.AboveComm), new Color(0.7f, 1f, 0.76f));
             hud.screen.rectTransform.sizeDelta = new Vector2(1160, 640);
             hud.screen.horizontalOverflow = HorizontalWrapMode.Wrap;
             hud.screen.verticalOverflow = VerticalWrapMode.Overflow;
@@ -114,9 +133,26 @@ namespace RepoCity
             return text;
         }
 
+        /// <summary>Whether the in-game text is showing (not under the title screen, the pause menu or the film).</summary>
+        public bool InfoShown { get; private set; } = true;
+
+        /// <summary>The controls line's rectangle on the screen, in pixels from the bottom left (tests: it clears the minimap).</summary>
+        public Rect HelpRect
+        {
+            get
+            {
+                var rt = help.rectTransform;
+                var c = new Vector3[4];
+                rt.GetWorldCorners(c);
+                float scale = rt.lossyScale.x;
+                return new Rect(c[0].x, c[0].y, help.preferredWidth * scale, help.preferredHeight * scale);
+            }
+        }
+
         /// <summary>Shows or hides the in-game text (prompt, title, toast, control hints); the fade stays.</summary>
         public void ShowInfo(bool visible)
         {
+            InfoShown = visible;
             foreach (var t in new[] { prompt, title, toast, help, menu, footnote, location, run }) t.enabled = visible;
         }
 
@@ -134,6 +170,35 @@ namespace RepoCity
         {
             GameFonts.Set(toast, text);
             toastUntil = Time.unscaledTime + seconds;
+            if (!string.IsNullOrEmpty(text)) Log(Toasts, text);
+        }
+
+        /// <summary>For tests: the last thousand toasts and middle panels shown, so a sweep can check that none of them
+        /// carried Contribution Man's words (his go through his comm box, CommBox).</summary>
+        public readonly List<string> Toasts = new List<string>(), Screens = new List<string>();
+
+        static void Log(List<string> log, string text)
+        {
+            if (log.Count >= 1000) log.RemoveAt(0);
+            log.Add(text);
+        }
+
+        float commLift = -1f;
+
+        /// <summary>
+        /// While Contribution Man's comm box is up (0 gone .. 1 all the way in): the prompt moves up over the box, the
+        /// controls line under it fades out, and the street and map credit in the corner move up over his face.
+        /// </summary>
+        public void LiftForComm(float amount)
+        {
+            if (Mathf.Approximately(commLift, amount)) return;
+            commLift = amount;
+            prompt.rectTransform.anchoredPosition = new Vector2(0f, Mathf.Lerp(120f, CommBox.Margin + CommBox.BoxHeight + 40f, amount));
+            location.rectTransform.anchoredPosition = new Vector2(-30f, 54f + CommBox.AvatarLift * amount);
+            footnote.rectTransform.anchoredPosition = new Vector2(-30f, 24f + CommBox.AvatarLift * amount);
+            var c = help.color;
+            c.a = 1f - amount;
+            help.color = c;
         }
 
         /// <summary>0 = clear, 1 = black.</summary>

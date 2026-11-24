@@ -334,7 +334,7 @@ namespace RepoCity
             yield return new WaitForSecondsRealtime(1.6f);
             squad.HitRepoMan -= onTouch;
             RunLog("OW_LOST", $"{{\"end\":\"{s.End}\",\"touches\":{touched},\"afterPush\":{touched - touchedBefore},\"agentsLeft\":{squad.Agents.Count},\"droppedLeft\":{runs.DroppedCount},\"inRealCity\":{B(game.InRealCity)}," +
-                              $"\"lossScreen\":{B(runs.ScreenText.Contains(Run.StoryLines.Get("end.decompiled")))},\"bankedStill\":{runs.Store.Data.banked[0]}," +
+                              $"\"lossScreen\":{B(runs.ScreenOpen && CommBox.Instance != null && CommBox.Instance.LineId == "end.decompiled")},\"bankedStill\":{runs.Store.Data.banked[0]}," +
                               $"\"skinHome\":{F(player.character.Body.sharedMaterial.GetFloat("_Integrity") * 100f)}}}");
             yield return new WaitForSecondsRealtime(0.8f);
             runs.DismissScreen();
@@ -356,11 +356,20 @@ namespace RepoCity
             var at = player.transform.position;
             foreach (var a in squad.Agents) a.Force(Run.Overwriter.State.Chase, at);
             int searches0 = squad.Graph?.Searches ?? 0;
+            // Contribution Man talks all through it: his face on screen (the portrait camera), and the minimap up, as in play.
+            var comm = CommBox.Instance;
+            var mini = UnityEngine.Object.FindAnyObjectByType<MiniMap>();
+            runs.Speak("m4.signal.2", 3f);
+            runs.Speak("push.dome", 3f);
+            yield return new WaitForSecondsRealtime(0.5f);
+            bool faceOn = comm != null && comm.Portrait.Rendering, miniOn = mini != null && mini.Shown;
             var load = new FrameWindow();
             yield return load.Measure(3f);
+            faceOn &= comm != null && comm.Portrait.Rendering;
+            miniOn &= mini != null && mini.Shown;
             RunLog("OW_PERF", $"{{\"stage\":{s.Stage},\"agents\":{squad.Agents.Count},\"coneDrawing\":{squad.Agents.FindAll(a => a.Current != Run.Overwriter.State.Patrol && a.Current != Run.Overwriter.State.Return).Count}," +
                               $"\"domes\":{runs.Field.Hazards.Count},\"searches\":{(squad.Graph?.Searches ?? 0) - searches0},\"integrity\":{s.Integrity}," +
-                              $"\"without\":{quiet.Json()},\"with\":{load.Json()}}}");
+                              $"\"faceOn\":{B(faceOn)},\"minimapOn\":{B(miniOn)},\"without\":{quiet.Json()},\"with\":{load.Json()}}}");
             s.SetRemaining(1.5f);
             t0 = Time.realtimeSinceStartup;
             while ((s.State != Run.RunState.Hub || game.Busy || !runs.ScreenOpen) && Time.realtimeSinceStartup - t0 < 20f) yield return null;
@@ -386,6 +395,8 @@ namespace RepoCity
             yield return new WaitForSecondsRealtime(0.6f);
             RunLog("M_DISPATCH", $"{{\"open\":{B(runs.DispatchOpen)},\"tab\":\"{runs.Tab}\",\"m4\":{B(runs.ScreenText.Contains("MISSION 4: NETWORK INCIDENT"))},\"upgradeTerminal\":{B(runs.UpgradeShown)}}}");
             yield return new WaitForSecondsRealtime(1.5f);
+            CommLog("C_STORY", runs);
+            yield return new WaitForSecondsRealtime(1f);
             runs.DispatchClose();
             yield return new WaitForSecondsRealtime(0.5f);
 
@@ -472,6 +483,7 @@ namespace RepoCity
             runs.Squad.enabled = false;
             runs.Field.enabled = false; // the pages, the uplinks and the signal on their own
             yield return new WaitForSecondsRealtime(1f);
+            yield return CommInRun(game, runs);
             int placed = runs.PagesPlaced;
             for (int i = 0; i < placed; i++) runs.TakePage(i);
             yield return new WaitForSecondsRealtime(0.5f);
@@ -616,6 +628,68 @@ namespace RepoCity
         static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
 
         static void RunLog(string kind, string json) => Debug.Log($"REPO_CITY_RUN {kind} {json}");
+
+        // Contribution Man's comm box as it stands: his line, how much of it is in, and his face (the portrait camera).
+        static void CommLog(string kind, Run.RunDirector runs)
+        {
+            var comm = CommBox.Instance;
+            if (comm == null) { RunLog(kind, "{\"error\":\"no comm box\"}"); return; }
+            var r = comm.ScreenRect;
+            var mini = UnityEngine.Object.FindAnyObjectByType<MiniMap>();
+            RunLog(kind, $"{{\"open\":{B(comm.IsOpen)},\"line\":\"{comm.LineId}\",\"mode\":\"{comm.CurrentMode}\",\"letters\":{comm.CharsShown},\"of\":{comm.CharsTotal}," +
+                         $"\"minimap\":{B(mini != null && mini.Shown)},\"miniMarks\":{(mini != null ? mini.Marks : 0)},\"miniDraws\":{(mini != null ? mini.Draws : 0)}," +
+                         $"\"face\":{B(comm.Portrait != null && comm.Portrait.Rendering)},\"head\":\"{comm.Portrait?.Head?.name}\",\"opens\":{comm.Opens}," +
+                         $"\"panelHasIt\":{B(comm.LineId != null && Run.StoryLines.Has(comm.LineId) && runs.ScreenText.Contains(Run.StoryLines.Get(comm.LineId)))}," +
+                         $"\"box\":\"{r.x:0},{r.y:0},{r.width:0},{r.height:0}\",\"screen\":\"{Screen.width}x{Screen.height}\"}}");
+        }
+
+        // In a run: two of his lines take their turn (C_RUN, the shot: the minimap, the box and his face on screen together,
+        // while the first types out). Then the frame time over two seconds with both small cameras drawing (the minimap's
+        // and the portrait's) against two with the box gone and the minimap held off (C_FRAME); and whether his second line
+        // came up by itself. The load with six Overwriters chasing, his face and the minimap is OW_PERF's.
+        IEnumerator CommInRun(RepoCityGame game, Run.RunDirector runs)
+        {
+            var comm = CommBox.Instance;
+            var mini = UnityEngine.Object.FindAnyObjectByType<MiniMap>();
+            if (comm == null || mini == null) { RunLog("C_RUN", "{\"error\":\"no comm box or minimap\"}"); yield break; }
+            comm.Silence();
+            yield return new WaitForSecondsRealtime(0.6f);
+            runs.Speak("arrive.new-york-city", 4f);
+            runs.Speak("m4.signal.1", 4f);
+            yield return new WaitForSecondsRealtime(1.2f);
+            CommLog("C_RUN", runs);
+            var on = new List<float>();
+            float t0 = Time.realtimeSinceStartup;
+            bool allOn = true;
+            while (Time.realtimeSinceStartup - t0 < 2f)
+            {
+                yield return null;
+                on.Add(Time.unscaledDeltaTime * 1000f);
+                allOn &= comm.Portrait.Rendering && mini.Shown;
+            }
+            float moved = 0f;
+            while (comm.IsOpen && moved < 12f) { yield return null; moved += Time.unscaledDeltaTime; }
+            bool second = comm.HasShown("m4.signal.1");
+            mini.TestHidden = true;
+            yield return new WaitForSecondsRealtime(0.5f);
+            var off = new List<float>();
+            t0 = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - t0 < 2f) { yield return null; off.Add(Time.unscaledDeltaTime * 1000f); }
+            bool bothOff = !comm.Portrait.Rendering && !mini.Shown;
+            mini.TestHidden = false;
+            RunLog("C_FRAME", $"{{\"allOn\":{B(allOn)},\"withMs\":{F(Mean(on))},\"withP95\":{F(P95(on))},\"frames\":{on.Count}," +
+                              $"\"withoutMs\":{F(Mean(off))},\"withoutP95\":{F(P95(off))},\"framesOff\":{off.Count},\"bothOff\":{B(bothOff)}," +
+                              $"\"movedOn\":{B(second)},\"closedAfter\":{F(moved)},\"miniDraws\":{mini.Draws}}}");
+        }
+
+        static float Mean(List<float> v) { float s = 0f; foreach (var x in v) s += x; return v.Count > 0 ? s / v.Count : 0f; }
+        static float P95(List<float> v)
+        {
+            if (v.Count == 0) return 0f;
+            var sorted = new List<float>(v);
+            sorted.Sort();
+            return sorted[Mathf.Min(sorted.Count - 1, Mathf.FloorToInt(sorted.Count * 0.95f))];
+        }
 
         // The board camera's rides, as the smoke test's camera checks ride them (Scripts/Player/CameraRide.cs).
         IEnumerator CameraTest(RepoCityGame game)

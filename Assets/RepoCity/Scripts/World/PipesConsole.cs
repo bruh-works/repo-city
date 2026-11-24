@@ -9,8 +9,8 @@ namespace RepoCity
 {
     /// <summary>
     /// The link console on screen (mission 5): a 5 x 5 board of pipe tiles in the middle of the HUD, the source in the
-    /// middle, the tiles connected to it lit, and Contribution Man's panel beside it, where he talks the player through
-    /// it. The pointer is the console's while it's open: hovering a tile moves the cursor there and a left click turns it
+    /// middle, the tiles connected to it lit, and Contribution Man talking the player through it in his comm box
+    /// below. The pointer is the console's while it's open: hovering a tile moves the cursor there and a left click turns it
     /// a quarter clockwise (WASD or the arrows and E do the same). The tile under the cursor shows a faint copy of its
     /// pipes as they'd point after the turn. Right click, Z or Backspace takes the last turn back, quietly. H marks the
     /// tile to turn next on the shortest way to linked, from the board as it is (its background glows and a frame
@@ -71,6 +71,17 @@ namespace RepoCity
         Vector2? testPointer;
         bool testReset, testQuit, testClick, testRightClick, testUndo, testHint;
 
+        /// <summary>The console's rectangle on the screen, in pixels from the bottom left (x, y, w, h).</summary>
+        public Rect ScreenRect
+        {
+            get
+            {
+                var c = new Vector3[4];
+                rootRect.GetWorldCorners(c);
+                return new Rect(c[0].x, c[0].y, c[2].x - c[0].x, c[2].y - c[0].y);
+            }
+        }
+
         public static PipesConsole Create(GameHud hud)
         {
             var console = hud.gameObject.AddComponent<PipesConsole>();
@@ -88,7 +99,8 @@ namespace RepoCity
             var rt = rootRect = (RectTransform)root.transform;
             rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
             float board = N * Cell + (N - 1) * Gap;
-            rt.sizeDelta = new Vector2(board + 340f, board + 330f); // in the middle; his panel hangs off its right side
+            rt.sizeDelta = new Vector2(board + 340f, board + 330f);
+            ConsoleUi.FitAboveComm(rt); // in the middle of the band above his comm box
             var back = ConsoleUi.Box(root.transform, "Back", Vector2.zero, rt.sizeDelta, new Color(0.01f, 0.03f, 0.02f, 0.96f));
             ConsoleUi.Box(back.transform, "Edge", new Vector2(0f, rt.sizeDelta.y * 0.5f - 3f), new Vector2(rt.sizeDelta.x, 6f), new Color(0.2f, 1f, 0.6f, 0.8f));
             title = ConsoleUi.Label(root.transform, font, 34, new Vector2(0f, board * 0.5f + 92f), new Color(0.75f, 1f, 0.8f));
@@ -121,8 +133,8 @@ namespace RepoCity
             hintFrame.gameObject.SetActive(false);
             cursorFrame = ConsoleUi.Frame(root.transform, "Cursor", Cell + 10f, 6f, CursorColor, out _);
 
-            // Contribution Man's panel, beside the console: his name, and what he's saying.
-            helper = new HelperPanel(rt, font, Fallback);
+            // Contribution Man talks the player through it in his comm box (CommBox), below the console.
+            helper = new HelperPanel("console.link", Fallback);
             root.SetActive(false);
         }
 
@@ -326,6 +338,7 @@ namespace RepoCity
             }
             root.SetActive(false);
             IsOpen = false;
+            helper.End(); // he signs off with the console
             done?.Invoke(solved);
         }
 
@@ -372,6 +385,7 @@ namespace RepoCity
         {
             var board = Board;
             if (board == null) return;
+            ConsoleUi.FitAboveComm(rootRect); // the screen may have changed size
             hintFrame.gameObject.SetActive(Hint.HasValue);
             float glow = 0f;
             if (Hint.HasValue)
@@ -401,7 +415,6 @@ namespace RepoCity
             GhostBits = PipesBoard.Turn(board[Cursor.x, Cursor.y]);
             ghostFrame.anchoredPosition = CellCenter(Cursor.x, Cursor.y);
             for (int k = 0; k < 4; k++) ghost.arms[k].enabled = (GhostBits & (1 << k)) != 0;
-            helper.Tick();
             if (line != null) GameFonts.Set(status, line);
         }
     }

@@ -1,0 +1,574 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace RepoCity
+{
+    /// <summary>
+    /// Everything Contribution Man says: a dialogue box along the bottom of the screen, between the minimap and his face,
+    /// in the game's own colors (Dispatch's and the consoles' dark green panel, green text and glowing edge, his cyan for
+    /// his name). The line types itself out letter by letter like an old terminal, with a blinking block cursor at its
+    /// end, and no sound. His face is in the bottom-right corner (CommPortrait: his own code body, filmed close up) in a
+    /// frame with cut corners and cyan edges, his name on a tab across its bottom edge. Both come in with a glitch and the
+    /// comm-open sound when he starts, and leave the same way with comm-close when he's done.
+    /// How a line moves on depends on where he's saying it:
+    /// <list type="bullet">
+    /// <item>In play (a run, free roam, the plaza): by itself, after a pause long enough to read it, so the box never
+    /// stops play. Lines that come together wait their turn, and chatter that waited too long is dropped. Enter (or a
+    /// click on the box) finishes a line sooner; Space stays the jump.</item>
+    /// <item>Over a screen (Dispatch's Story and Leads tabs, the Archive, the commit screen, the endings): when the player
+    /// says so. Space, Enter or a click shows the rest of the line at once; pressing again goes to the next line, and
+    /// after the last one closes the box. Those lines belong to the screen (its context) and stop when it closes, and
+    /// the press is the box's (<see cref="TookInput"/>), so it doesn't also confirm on the screen.</item>
+    /// <item>At a console (the merge and link consoles): his latest line stays until the next, and the keys stay the
+    /// console's; a click on the box finishes the line.</item>
+    /// </list>
+    /// E is never his: it interacts and deploys.
+    /// </summary>
+    public sealed class CommBox : MonoBehaviour
+    {
+        /// <summary>How fast a line types itself out, in letters a second. Change it here.</summary>
+        public static float CharsPerSecond = 30f;
+        /// <summary>In play: how long a finished line stays before the next one (seconds, plus a little per letter).</summary>
+        public const float ReadPause = 1.4f, PausePerChar = 0.008f;
+        /// <summary>The transitions in and out, in seconds.</summary>
+        public const float OpenSeconds = 0.45f, CloseSeconds = 0.35f;
+        /// <summary>Layout, in the HUD's 1920 x 1080 reference pixels: the box's height and its gap from the bottom, his
+        /// face's size, and the gap from the screen's sides.</summary>
+        public const float BoxHeight = 164f, Margin = 20f, AvatarSize = 236f, Side = 24f;
+        // His face sits a little higher than the box, so his name's tab can cross its bottom edge.
+        const float FaceBottom = Margin + 14f, TabHeight = 30f, Cut = 14f;
+        /// <summary>How far the HUD's bottom-right lines (street, map credit) move up while his face is there.</summary>
+        public const float AvatarLift = FaceBottom + AvatarSize;
+        /// <summary>His cyan: his name, his face's frame, the hint frames on the consoles.</summary>
+        public static readonly Color Cyan = new Color(0.5f, 0.89f, 1f);
+        // The game's console colors (Dispatch's panel and the consoles): the dark green panel, its glowing edge, the text.
+        static readonly Color Panel = new Color(0.01f, 0.03f, 0.02f, 0.96f);
+        static readonly Color Edge = new Color(0.2f, 1f, 0.6f, 0.8f);
+        static readonly Color Ink = new Color(0.7f, 1f, 0.76f);
+        static readonly Color Dim = new Color(0.55f, 0.7f, 0.65f);
+
+        public enum Mode { Play, Screen, Console }
+
+        sealed class Entry
+        {
+            public string id, text, context;
+            public Mode mode;
+            public float seconds, staleAt;
+        }
+
+        public static CommBox Instance { get; private set; }
+
+        readonly List<Entry> queue = new List<Entry>();
+        readonly HashSet<string> said = new HashSet<string>(), shownIds = new HashSet<string>();
+        Entry current, last, laidOut;
+        int shown, drawn = -1;
+        float charClock, heldFor, flash, open;
+        bool up, testSkip;
+        int tookFrame = -1;
+        RepoCityGame game;
+        GameHud hud;
+        CommPortrait portrait;
+        RectTransform box, avatar;
+        CanvasGroup boxGroup, avatarGroup;
+        Text words, hint;
+        Image edge, cursor;
+        RawImage face;
+        readonly Image[] glitch = new Image[5];
+        readonly TextGenerator layout = new TextGenerator();
+        Vector2 laidOutSize;
+
+        // ---------- for tests ----------
+        /// <summary>Whether the box is up (a line showing, or on its way in or out).</summary>
+        public bool IsOpen => up || open > 0f;
+        /// <summary>The line on screen: its id in lines.json (or the words, for a line with no id).</summary>
+        public string LineId => current?.id;
+        /// <summary>The screen or console the line on screen belongs to (null in play).</summary>
+        public string Context => current?.context;
+        public Mode CurrentMode => current?.mode ?? Mode.Play;
+        /// <summary>The whole line on screen, and how many of its letters have typed out.</summary>
+        public string FullText => current?.text ?? "";
+        public int CharsShown => current == null ? 0 : shown;
+        public int CharsTotal => current?.text.Length ?? 0;
+        public bool Typing => current != null && shown < current.text.Length;
+        public int Queued => queue.Count;
+        /// <summary>Every line sent to him this session, by id: the sweep's record that each one came through here.</summary>
+        public bool HasSaid(string id) => said.Contains(id);
+        public IEnumerable<string> SaidIds => said;
+        /// <summary>Every line that reached the screen, by id.</summary>
+        public bool HasShown(string id) => shownIds.Contains(id);
+        /// <summary>How many times the box has opened and closed (each with its sound).</summary>
+        public int Opens { get; private set; }
+        public int Closes { get; private set; }
+        /// <summary>This frame's Space, Enter or click was the box's: a screen under it shouldn't act on it too.</summary>
+        public bool TookInput => tookFrame == Time.frameCount;
+        /// <summary>The words on screen (the rest of the line is there but clear, so its lines don't reflow).</summary>
+        public string ShownText => words != null ? words.text : "";
+        public string HintText => hint != null ? hint.text : "";
+        /// <summary>The block cursor: on screen (in its blink), and where, in the text's own units from its top left.</summary>
+        public bool CursorShown => cursor != null && cursor.gameObject.activeInHierarchy && cursor.enabled;
+        public Vector2 CursorAt => cursor != null ? cursor.rectTransform.anchoredPosition : Vector2.zero;
+        public CommPortrait Portrait => portrait;
+        /// <summary>0 = gone, 1 = all the way in.</summary>
+        public float Openness => open;
+        /// <summary>The box's and his face's rectangles on the screen, in pixels from the bottom left (x, y, w, h).</summary>
+        public Rect ScreenRect => Corners(box);
+        public Rect FaceRect => Corners(avatar);
+        static Rect Corners(RectTransform rt)
+        {
+            var c = new Vector3[4];
+            rt.GetWorldCorners(c);
+            return new Rect(c[0].x, c[0].y, c[2].x - c[0].x, c[2].y - c[0].y);
+        }
+        /// <summary>For tests: as if Space or Enter were pressed (on a screen) or Enter (in play).</summary>
+        public void TestSkip() => testSkip = true;
+
+        public static CommBox Create(GameHud hud, RepoCityGame game)
+        {
+            var go = new GameObject("Comm");
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 150; // over the HUD and its consoles, under the menus and the film
+            var scaler = go.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.matchWidthOrHeight = 0.5f;
+            var comm = go.AddComponent<CommBox>();
+            comm.game = game;
+            comm.hud = hud;
+            comm.Build();
+            Instance = comm;
+            return comm;
+        }
+
+        void Build()
+        {
+            var font = GameFonts.Latin;
+            // The box: from just past the minimap to just short of his face, along the bottom.
+            box = Rect("Box", transform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f));
+            box.offsetMin = new Vector2(Side + MiniMap.Size + 14f, Margin);
+            box.offsetMax = new Vector2(-(Side + AvatarSize + 14f), Margin + BoxHeight);
+            boxGroup = box.gameObject.AddComponent<CanvasGroup>();
+            boxGroup.blocksRaycasts = false;
+            Fill(box, Panel);
+            edge = Bar(box, "Edge", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -6f), Vector2.zero, Edge);
+            var who = Label(box, font, 24, Cyan, TextAnchor.UpperLeft, new Vector2(28f, -16f), new Vector2(-56f, 32f));
+            who.text = "CONTRIBUTION MAN";
+            who.fontStyle = FontStyle.Bold;
+            words = Label(box, font, 30, Ink, TextAnchor.UpperLeft, new Vector2(28f, -52f), new Vector2(-56f, BoxHeight - 66f));
+            words.horizontalOverflow = HorizontalWrapMode.Wrap;
+            words.verticalOverflow = VerticalWrapMode.Overflow;
+            words.supportRichText = true;
+            // The block cursor, at the end of what's typed.
+            cursor = new GameObject("Cursor", typeof(RectTransform)).AddComponent<Image>();
+            cursor.transform.SetParent(words.transform, false);
+            cursor.color = Ink;
+            cursor.raycastTarget = false;
+            var crt = cursor.rectTransform;
+            crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(0f, 1f);
+            crt.sizeDelta = new Vector2(words.fontSize * 0.55f, words.fontSize * 1.02f);
+            hint = Label(box, font, 20, Dim, TextAnchor.LowerRight, new Vector2(-22f, 12f), new Vector2(-56f, 26f), true);
+
+            // His face: the bottom-right corner, in a frame with cut corners, his name on a tab across its bottom edge.
+            avatar = Rect("Avatar", transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0.5f));
+            avatar.sizeDelta = new Vector2(AvatarSize, AvatarSize);
+            avatar.anchoredPosition = FacePlace();
+            avatarGroup = avatar.gameObject.AddComponent<CanvasGroup>();
+            avatarGroup.blocksRaycasts = false;
+            var fillShape = CutSquare(false);
+            Sliced(avatar, "Back", fillShape, Panel, 0f);
+            var maskImage = Sliced(avatar, "Mask", fillShape, Color.white, 4f);
+            maskImage.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            portrait = CommPortrait.Create(transform, game);
+            var faceRect = Rect("Face", maskImage.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f));
+            faceRect.offsetMin = faceRect.offsetMax = Vector2.zero;
+            face = faceRect.gameObject.AddComponent<RawImage>();
+            face.texture = portrait.Texture;
+            face.raycastTarget = false;
+            for (int i = 0; i < glitch.Length; i++)
+            {
+                glitch[i] = ConsoleUi.Box(avatar, $"Glitch {i}", Vector2.zero, new Vector2(AvatarSize, 4f), Cyan);
+                glitch[i].enabled = false;
+            }
+            // The frame's edge in his cyan, with a faint glow outside it.
+            Sliced(avatar, "Glow", CutSquare(true, 7f), new Color(Cyan.r, Cyan.g, Cyan.b, 0.5f), -6f);
+            Sliced(avatar, "Frame", CutSquare(true, 2.5f), Cyan, 0f);
+            // His name, on a tab across the frame's bottom edge, at its right.
+            var tab = Rect("Name tab", avatar, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0.5f));
+            tab.anchoredPosition = new Vector2(-Cut, 0f);
+            tab.sizeDelta = new Vector2(196f, TabHeight);
+            Fill(tab, Panel);
+            Bar(tab, "Top", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -2f), Vector2.zero, Cyan);
+            Bar(tab, "Bottom", new Vector2(0f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, 2f), Cyan);
+            Bar(tab, "Left", new Vector2(0f, 0f), new Vector2(0f, 1f), Vector2.zero, new Vector2(2f, 0f), Cyan);
+            var name = Label(tab, font, 17, Cyan, TextAnchor.MiddleCenter, new Vector2(0f, 0f), new Vector2(0f, TabHeight), false, true);
+            name.text = "CONTRIBUTION MAN";
+            name.fontStyle = FontStyle.Bold;
+            box.gameObject.SetActive(false);
+            avatar.gameObject.SetActive(false);
+        }
+
+        static Vector2 FacePlace() => new Vector2(-Side - AvatarSize * 0.5f, FaceBottom + AvatarSize * 0.5f);
+
+        static RectTransform Rect(string name, Transform parent, Vector2 min, Vector2 max, Vector2 pivot)
+        {
+            var rt = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
+            rt.SetParent(parent, false);
+            rt.anchorMin = min;
+            rt.anchorMax = max;
+            rt.pivot = pivot;
+            return rt;
+        }
+
+        static void Fill(RectTransform rt, Color color)
+        {
+            var image = rt.gameObject.AddComponent<Image>();
+            image.color = color;
+            image.raycastTarget = false;
+        }
+
+        static Image Bar(RectTransform parent, string name, Vector2 min, Vector2 max, Vector2 offsetMin, Vector2 offsetMax, Color color)
+        {
+            var rt = Rect(name, parent, min, max, new Vector2(0.5f, 0.5f));
+            rt.offsetMin = offsetMin;
+            rt.offsetMax = offsetMax;
+            var image = rt.gameObject.AddComponent<Image>();
+            image.color = color;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        // A sliced image filling its parent (inset by <paramref name="inset"/>; negative reaches outside it).
+        static Image Sliced(RectTransform parent, string name, Sprite sprite, Color color, float inset)
+        {
+            var rt = Rect(name, parent, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f));
+            rt.offsetMin = new Vector2(inset, inset);
+            rt.offsetMax = new Vector2(-inset, -inset);
+            var image = rt.gameObject.AddComponent<Image>();
+            image.sprite = sprite;
+            image.type = Image.Type.Sliced;
+            image.color = color;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        // Text stretched across its parent, inset from its top left (or bottom right, or filling it).
+        static Text Label(RectTransform parent, Font font, int size, Color color, TextAnchor anchor, Vector2 at, Vector2 widthAndHeight,
+                          bool bottom = false, bool fill = false)
+        {
+            var rt = fill ? Rect("Text", parent, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f))
+                          : Rect("Text", parent, bottom ? new Vector2(0f, 0f) : new Vector2(0f, 1f), bottom ? new Vector2(1f, 0f) : new Vector2(1f, 1f),
+                                 bottom ? new Vector2(1f, 0f) : new Vector2(0f, 1f));
+            if (fill) { rt.offsetMin = rt.offsetMax = Vector2.zero; }
+            else { rt.anchoredPosition = at; rt.sizeDelta = widthAndHeight; }
+            var text = rt.gameObject.AddComponent<Text>();
+            text.font = font;
+            text.fontSize = size;
+            text.color = color;
+            text.alignment = anchor;
+            text.raycastTarget = false;
+            return text;
+        }
+
+        // A square with its corners cut at 45 degrees, filled or as an edge of this width (with a soft fall-off outside
+        // a wide one, for the glow), sliced so the corners keep their size however big it's drawn.
+        static readonly Dictionary<string, Sprite> shapes = new Dictionary<string, Sprite>();
+        static Sprite CutSquare(bool outline, float width = 0f)
+        {
+            string key = $"{outline}:{width}";
+            if (shapes.TryGetValue(key, out var made) && made != null) return made;
+            const int n = 64;
+            float cut = Cut, pad = outline && width > 4f ? 8f : 0f; // a glow reaches past the edge
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = $"Comm frame {key}", wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    // Distance in from the cut square's edge (negative outside it), in texels.
+                    float fx = x + 0.5f - pad, fy = y + 0.5f - pad, size = n - 2f * pad;
+                    float d = Mathf.Min(Mathf.Min(fx, fy), Mathf.Min(size - fx, size - fy));
+                    float c1 = (fx + fy - cut) * 0.7071f, c2 = (size - fx + fy - cut) * 0.7071f;
+                    float c3 = (fx + size - fy - cut) * 0.7071f, c4 = (size - fx + size - fy - cut) * 0.7071f;
+                    d = Mathf.Min(d, Mathf.Min(Mathf.Min(c1, c2), Mathf.Min(c3, c4)));
+                    float a;
+                    if (!outline) a = Mathf.Clamp01(d + 0.5f);
+                    else if (width <= 4f) a = Mathf.Clamp01(d + 0.5f) * Mathf.Clamp01(width - d + 0.5f);
+                    else a = Mathf.Clamp01(1f - Mathf.Abs(d) / width) * 0.6f;
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(255f * a));
+                }
+            t.SetPixels32(px);
+            t.Apply();
+            float border = cut + pad + Mathf.Max(width, 2f) + 2f;
+            var sprite = Sprite.Create(t, new Rect(0f, 0f, n, n), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect,
+                                       new Vector4(border, border, border, border));
+            shapes[key] = sprite;
+            return sprite;
+        }
+
+        // ---------- what he says ----------
+
+        /// <summary>
+        /// A line in play: it waits its turn behind what he's saying and moves on by itself, staying at least
+        /// <paramref name="seconds"/> in all. A line with <paramref name="stale"/> seconds that hasn't come up by then is
+        /// dropped (chatter that would be out of date); 0 keeps it however long it waits. The same line twice in the
+        /// queue is said once.
+        /// </summary>
+        public void Say(string id, string text, float seconds = 0f, float stale = 0f)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            said.Add(id);
+            // At a console he answers at once, in the console's place (a bad merge): it stays until his next line there.
+            if (current != null && current.mode == Mode.Console) { Begin(Make(id, text, Mode.Console, current.context, seconds, 0f)); return; }
+            if ((current != null && current.id == id && current.mode == Mode.Play) || queue.Exists(e => e.id == id)) return;
+            Add(Make(id, text, Mode.Play, null, seconds, stale > 0f ? Time.unscaledTime + stale : 0f));
+        }
+
+        /// <summary>
+        /// Lines he says over a screen: they take over from whatever he was saying, and each waits for Space, Enter or a
+        /// click. They stop when <see cref="End"/> closes the screen's context.
+        /// </summary>
+        public void SayOver(string context, params (string id, string text)[] lines)
+        {
+            queue.Clear();
+            current = null;
+            foreach (var (id, text) in lines)
+            {
+                if (string.IsNullOrEmpty(text)) continue;
+                said.Add(id);
+                queue.Add(Make(id, text, Mode.Screen, context, 0f, 0f));
+            }
+            Next();
+        }
+
+        /// <summary>A line at a console: it takes the place of his last one there and stays until the next.</summary>
+        public void SayAtConsole(string context, string id, string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            said.Add(id);
+            queue.RemoveAll(e => e.context == context);
+            if (current != null && current.mode != Mode.Console) queue.Clear(); // the console has him now
+            Begin(Make(id, text, Mode.Console, context, 0f, 0f));
+        }
+
+        /// <summary>Whether he's saying (or about to say) something for this screen or console.</summary>
+        public bool Saying(string context) => (current != null && current.context == context) || queue.Exists(e => e.context == context);
+
+        /// <summary>The screen or console closed: its lines stop, and he signs off unless something else is waiting.</summary>
+        public void End(string context)
+        {
+            if (context == null) return;
+            queue.RemoveAll(e => e.context == context);
+            if (current != null && current.context == context) Next();
+        }
+
+        /// <summary>Everything stops at once.</summary>
+        public void Silence()
+        {
+            queue.Clear();
+            current = null;
+        }
+
+        static Entry Make(string id, string text, Mode mode, string context, float seconds, float staleAt) =>
+            new Entry { id = id ?? text, text = text, mode = mode, context = context, seconds = seconds, staleAt = staleAt };
+
+        void Add(Entry e)
+        {
+            // In play he never stacks up: past six waiting, the oldest goes.
+            if (queue.Count >= 6) queue.RemoveAt(0);
+            queue.Add(e);
+            if (current == null) Next();
+        }
+
+        void Next()
+        {
+            current = null;
+            while (queue.Count > 0)
+            {
+                var e = queue[0];
+                queue.RemoveAt(0);
+                if (e.mode == Mode.Play && e.staleAt > 0f && Time.unscaledTime > e.staleAt) continue;
+                Begin(e);
+                return;
+            }
+        }
+
+        void Begin(Entry e)
+        {
+            current = last = e;
+            shown = 0;
+            charClock = 1f; // the first letter comes at once
+            heldFor = 0f;
+            flash = 1f;
+            drawn = -1;
+            shownIds.Add(e.id);
+        }
+
+        // How long a finished line stays in play before the next one.
+        static float Hold(Entry e) =>
+            Mathf.Max(ReadPause + PausePerChar * e.text.Length, e.seconds - e.text.Length / Mathf.Max(1f, CharsPerSecond));
+
+        // ---------- each frame ----------
+
+        void Update()
+        {
+            bool paused = (game != null && game.Paused) || Time.timeScale == 0f;
+            float dt = paused ? 0f : Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            if (current != null && !paused && Pressed())
+            {
+                tookFrame = Time.frameCount;
+                if (Typing) shown = current.text.Length;
+                else if (current.mode != Mode.Console) Next();
+            }
+            if (current != null && dt > 0f)
+            {
+                if (Typing)
+                {
+                    // Letters start once the box is mostly in; a space after a word gives his face a small nod.
+                    if (open > 0.6f) charClock += dt * CharsPerSecond;
+                    while (charClock >= 1f && shown < current.text.Length)
+                    {
+                        shown++;
+                        charClock -= 1f;
+                        if (shown < current.text.Length && char.IsWhiteSpace(current.text[shown]) && !char.IsWhiteSpace(current.text[shown - 1])) portrait.Word();
+                    }
+                }
+                else
+                {
+                    heldFor += dt;
+                    if (current.mode == Mode.Play && heldFor >= Hold(current)) Next();
+                }
+            }
+
+            // In and out, with their sounds (and none for the letters).
+            bool want = current != null;
+            if (want && !up) { up = true; Opens++; GameSounds.Play("comm-open", 0.7f); }
+            else if (!want && up) { up = false; Closes++; GameSounds.Play("comm-close", 0.7f); }
+            float before = open;
+            open = Mathf.MoveTowards(open, up ? 1f : 0f, Time.unscaledDeltaTime / (up ? OpenSeconds : CloseSeconds));
+            bool visible = open > 0f;
+            if (box.gameObject.activeSelf != visible) { box.gameObject.SetActive(visible); avatar.gameObject.SetActive(visible); }
+            portrait.Shown = visible;
+            if (hud != null) hud.LiftForComm(open);
+            if (!visible) return;
+            Draw(before != open);
+        }
+
+        bool Pressed()
+        {
+            if (testSkip) { testSkip = false; return true; }
+            var kb = Keyboard.current;
+            var mouse = Mouse.current;
+            var pad = Gamepad.current;
+            bool enter = kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame);
+            bool space = kb != null && kb.spaceKey.wasPressedThisFrame;
+            bool padA = pad != null && pad.buttonSouth.wasPressedThisFrame;
+            bool click = mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked;
+            bool onBox = click && RectTransformUtility.RectangleContainsScreenPoint(box, mouse.position.ReadValue(), null);
+            switch (current.mode)
+            {
+                case Mode.Screen: return enter || space || padA || click;
+                case Mode.Play:
+                    // Space is the jump and a click looks around: in play only Enter, or a click on the box itself.
+                    bool walking = game != null && game.Player != null && !game.Player.Frozen;
+                    return (enter && walking) || onBox;
+                default: return onBox;
+            }
+        }
+
+        void Draw(bool moving)
+        {
+            // The box slides up from under the screen's edge; his face resolves in its corner.
+            float ease = 1f - Mathf.Pow(1f - open, 3f);
+            box.anchoredPosition = new Vector2(box.anchoredPosition.x, Mathf.Lerp(-(BoxHeight + 12f), Margin, ease));
+            boxGroup.alpha = Mathf.Clamp01(open * 1.6f);
+            portrait.Resolve = Mathf.Clamp01((open - 0.15f) / 0.85f);
+            bool glitching = open < 1f;
+            if (glitching || (current != null && flash > 0.6f))
+            {
+                // The glitch: a squeezed, jittering frame, the picture's rows slipping sideways, and bright bars.
+                avatar.localScale = new Vector3(1f, Mathf.Lerp(0.06f, 1f, Mathf.SmoothStep(0f, 1f, open)), 1f);
+                float jitter = glitching && Random.value < 0.5f ? Random.Range(-10f, 10f) * (1f - open) : 0f;
+                avatar.anchoredPosition = FacePlace() + new Vector2(jitter, 0f);
+                face.uvRect = new Rect(glitching ? Random.Range(-0.04f, 0.04f) * (1f - open) : 0f, 0f, 1f, 1f);
+                avatarGroup.alpha = Mathf.Clamp01(open * 2f) * (glitching && Random.value < 0.25f ? 0.45f : 1f);
+                for (int i = 0; i < glitch.Length; i++)
+                {
+                    bool on = glitching && Random.value < 0.55f;
+                    glitch[i].enabled = on;
+                    if (!on) continue;
+                    var rt = glitch[i].rectTransform;
+                    rt.sizeDelta = new Vector2(AvatarSize * Random.Range(0.3f, 1f), Random.Range(2f, 7f));
+                    rt.anchoredPosition = new Vector2(Random.Range(-40f, 40f), Random.Range(-AvatarSize * 0.5f, AvatarSize * 0.5f));
+                    glitch[i].color = Random.value < 0.5f ? Cyan : new Color(1f, 1f, 1f, 0.8f);
+                }
+            }
+            else if (moving || avatar.localScale.y < 1f || glitch[0].enabled)
+            {
+                avatar.localScale = Vector3.one;
+                avatar.anchoredPosition = FacePlace();
+                face.uvRect = new Rect(0f, 0f, 1f, 1f);
+                avatarGroup.alpha = 1f;
+                foreach (var g in glitch) g.enabled = false;
+            }
+
+            // A new line flashes the box's top edge.
+            flash = Mathf.MoveTowards(flash, 0f, Time.unscaledDeltaTime * 1.6f);
+            edge.color = Color.Lerp(Edge, Ink, flash);
+            var e = current ?? last;
+            if (e == null) return;
+            int count = current == null ? e.text.Length : Mathf.Clamp(shown, 0, e.text.Length);
+            if (count != drawn || current == null)
+            {
+                drawn = count;
+                GameFonts.Set(words, Visible(e, count));
+            }
+            PlaceCursor(e, count);
+            string want = "";
+            if (current != null && current.mode == Mode.Screen && !Typing)
+                want = queue.Exists(q => q.context == current.context) ? "Space / Enter  next" : "Space / Enter  close";
+            if (hint.text != want) hint.text = want;
+        }
+
+        // The block cursor after the last letter typed, blinking, until the line moves on. Where the letters fall comes
+        // from laying the whole line out the way the box does (the rest of the line is already there, clear).
+        void PlaceCursor(Entry e, int count)
+        {
+            bool on = current != null && Mathf.Repeat(Time.unscaledTime, 1.06f) < 0.62f;
+            if (cursor.enabled != on) cursor.enabled = on;
+            var size = words.rectTransform.rect.size;
+            if (laidOut != e || laidOutSize != size || words.font != layoutFont)
+            {
+                laidOut = e;
+                laidOutSize = size;
+                layoutFont = words.font;
+                layout.Populate(e.text, words.GetGenerationSettings(size));
+            }
+            var chars = layout.characters;
+            if (chars.Count == 0) return;
+            float ppu = Mathf.Max(words.pixelsPerUnit, 0.01f);
+            Vector2 at;
+            if (count < chars.Count && count < e.text.Length) at = chars[count].cursorPos;
+            else
+            {
+                var lastChar = chars[Mathf.Min(chars.Count, e.text.Length) - 1];
+                at = new Vector2(lastChar.cursorPos.x + lastChar.charWidth, lastChar.cursorPos.y);
+            }
+            cursor.rectTransform.anchoredPosition = new Vector2(at.x / ppu + 2f, at.y / ppu - 2f);
+        }
+
+        Font layoutFont;
+
+        // The letters so far, and the rest of the line there but clear, so its lines wrap where they will at the end.
+        static string Visible(Entry e, int count)
+        {
+            if (count >= e.text.Length) return e.text;
+            return e.text.Substring(0, count) + "<color=#00000000>" + e.text.Substring(count) + "</color>";
+        }
+
+        void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
+    }
+}

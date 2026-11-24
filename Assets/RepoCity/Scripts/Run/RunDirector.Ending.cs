@@ -41,9 +41,7 @@ namespace RepoCity.Run
                     if (pad.dpad.up.wasPressedThisFrame) selected = 0;
                     if (pad.dpad.down.wasPressedThisFrame) selected = 1;
                 }
-                if ((kb != null && (kb.eKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)) ||
-                    (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.buttonWest.wasPressedThisFrame)))
-                    choice = selected;
+                if (Confirmed()) choice = selected;
                 yield return null;
             }
             ChoosingEnding = false;
@@ -59,7 +57,12 @@ namespace RepoCity.Run
             Said.Add(chosen);
             LastLine = chosen;
             GameSounds.Play("merge");
-            yield return ShowScreen(EndingText(r, published));
+            // His three lines about it play in his comm box below the screen; the Relay's packets stay on it.
+            string k = published ? "a" : "b";
+            var his = new System.Collections.Generic.List<(string, string)>();
+            for (int i = 1; i <= 3; i++) His(his, $"end.{k}.{i}");
+            His(his, $"end.twist.{k}");
+            yield return ShowScreen(EndingText(r, published), his.ToArray());
             yield return ShowScreen(CreditsText());
             SayLine("end.after", "Dispatch is open.", 7f);
         }
@@ -86,9 +89,7 @@ namespace RepoCity.Run
             var sb = new StringBuilder();
             sb.Append(published ? "PUBLISHED: PAGE 14 IS IN MAIN\n\n" : "KEPT: THE RUMOR KEEPS ITS DEADLINE\n\n");
             if (r != null) sb.Append($"commit {r.hash}  (HEAD -> main)\n      {r.message}\n\n");
-            for (int i = 1; i <= 3; i++) sb.Append($"\"{StoryLines.Get($"end.{k}.{i}")}\"\n");
-            if (StoryLines.Has($"end.twist.{k}")) sb.Append($"\"{StoryLines.Get($"end.twist.{k}")}\"\n");
-            sb.Append("\nOn the Relay this morning:\n");
+            sb.Append("On the Relay this morning:\n");
             foreach (var packet in new[] { "relay", "feeds", "grounded" })
                 sb.Append($"<color=#7fd8ff>      {StoryLines.Get($"end.{k}.{packet}")}</color>\n");
             sb.Append("\nE  Continue");

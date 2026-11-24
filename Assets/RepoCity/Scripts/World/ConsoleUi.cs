@@ -9,6 +9,27 @@ namespace RepoCity
     /// </summary>
     public static class ConsoleUi
     {
+        /// <summary>The band the consoles and the HUD's middle panel sit in: from just above Contribution Man's comm box
+        /// along the bottom (CommBox) to just under the HUD's title and the compass at the top.</summary>
+        public const float BandBottom = CommBox.Margin + CommBox.BoxHeight + 12f, BandTop = 90f;
+        /// <summary>The middle of that band, from the middle of the screen, so the box never covers a console or a panel,
+        /// and they never cover the title or the compass.</summary>
+        public const float AboveComm = (BandBottom - BandTop) * 0.5f;
+
+        /// <summary>
+        /// Puts a console in the band between Contribution Man's comm box and the HUD's title, shrunk to fit where the band
+        /// is shorter than the console (a little, at 1080 lines; more in a window wider than 16:9, which is shorter in the
+        /// HUD's units), so its board and footer stay clear of the box and its top clear of the title.
+        /// </summary>
+        public static void FitAboveComm(RectTransform console)
+        {
+            if (!(console.parent is RectTransform canvas)) return;
+            float room = canvas.rect.height - BandBottom - BandTop;
+            float scale = Mathf.Clamp(room / Mathf.Max(1f, console.sizeDelta.y), 0.5f, 1f);
+            if (!Mathf.Approximately(console.localScale.x, scale)) console.localScale = new Vector3(scale, scale, 1f);
+            console.anchoredPosition = new Vector2(0f, AboveComm);
+        }
+
         public static Image Box(Transform parent, string name, Vector2 at, Vector2 size, Color color)
         {
             var go = new GameObject(name, typeof(RectTransform));

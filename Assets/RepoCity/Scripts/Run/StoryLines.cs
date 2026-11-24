@@ -47,6 +47,30 @@ namespace RepoCity.Run
 
         public static bool Has(string id) => Lines.ContainsKey(id);
 
+        /// <summary>Every line's id (the (twist) ones only while they're on).</summary>
+        public static IEnumerable<string> Ids => Lines.Keys;
+
+        /// <summary>
+        /// Whether a line is Contribution Man's to say (in his comm box, CommBox), not the game's own text (objectives,
+        /// labels, prompts, tips, notices), another speaker's (the Relay's packets and their sources, the Feeds, Grounded
+        /// Radio, the ghosts, the Weaver) or the report's. He speaks unless the id says otherwise.
+        /// </summary>
+        public static bool IsHis(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return false;
+            if (id.StartsWith("doc.")) return id.EndsWith(".cm"); // the report's text; his aside on it is his
+            if (id.StartsWith("archive.")) return id == "archive.intro"; // the Archive's labels
+            if (id.StartsWith("ghost.")) return id == "ghost.first" || id == "ghost.end"; // the ghosts' words, objectives, records
+            if (id.StartsWith("tut.") || id.StartsWith("shard.") || id.StartsWith("rumor.loose.") || id.StartsWith("lead.")) return false;
+            if (id.Contains(".obj") || id.Contains(".commit.") || id.Contains(".cast")) return false;
+            if (id.EndsWith(".new") || id.EndsWith(".hud") || id.EndsWith(".src") || id.EndsWith(".margin") || id.EndsWith(".sig")) return false;
+            if (id.EndsWith(".relay") || id.EndsWith(".feeds") || id.EndsWith(".grounded")) return false; // the endings' packets
+            if (id == "puzzle.nohint" || id == "exit.key.locked" || id == "pipes.intro") return false; // a notice, a prompt, the console's rule
+            // A rumor's packets: r1.p1 and the like.
+            if (id.Length >= 5 && id[0] == 'r' && char.IsDigit(id[1]) && id.Contains(".p")) return false;
+            return true;
+        }
+
         /// <summary>A line by its id, placeholders filled: Get("stage.1", ("left", "4:40")).</summary>
         public static string Get(string id, params (string key, string value)[] fill)
         {

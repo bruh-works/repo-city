@@ -152,23 +152,29 @@ namespace RepoCity.Run
             string city = game.Real.Manifest != null ? game.Real.Manifest.name : mastWorld;
             // What it gives: the first mast ever, one of Contribution Man's memories (mem.1); a side mast, its own memory
             // and the side mission done.
-            var lines = new List<string>();
+            // All of it is his to say, in his comm box, in this order: dead air, the Noise, his memory (and the memory
+            // itself, which he tells), the side mission's line, the mission's page. The lead closing is a toast.
             var mission = Session.ClockRunning ? Session.Mission : null;
             bool missionMast = mission != null && mission.transmitter == m.landmark;
-            lines.Add(missionMast && StoryLines.Has($"{mission.id}.done") ? StoryLines.Get($"{mission.id}.done") : StoryLines.Get("tx.done"));
+            string doneId = missionMast && StoryLines.Has($"{mission.id}.done") ? $"{mission.id}.done" : "tx.done";
+            Speak(doneId, 3f);
             string noise = $"tx.noise.{Noise}";
-            if (StoryLines.Has(noise)) lines.Add(StoryLines.Get(noise, ("city", city)));
+            if (StoryLines.Has(noise)) Speak(noise, 3.5f, ("city", city));
             var def = MastDefFor(m.landmark);
             string memory = def != null && !string.IsNullOrEmpty(def.memory) ? def.memory : !ArchiveBook.Has(d, "mem.1") ? "mem.1" : null;
-            if (memory != null && ArchiveBook.File(d, memory)) lines.Add(StoryLines.Get("mem.recovered"));
-            if (def != null && !string.IsNullOrEmpty(def.side)) { string done = CompleteSide(def.side); if (done.Length > 0) lines.Add(done); }
-            if (missionMast && StoryLines.Has($"{mission.id}.page")) lines.Add(StoryLines.Get($"{mission.id}.page"));
+            if (memory != null && ArchiveBook.File(d, memory))
+            {
+                Speak("mem.recovered", 3f);
+                if (memory.StartsWith("mem.")) Speak(memory, 6f);
+            }
+            string closed = "";
+            if (def != null && !string.IsNullOrEmpty(def.side) && CompleteSide(def.side, out string doneLine, out closed) && doneLine.Length > 0) Speak(doneLine, 4.5f);
+            if (missionMast && StoryLines.Has($"{mission.id}.page")) Speak($"{mission.id}.page", 4f);
             if (missionMast && mission.rolling) Field.Calm = true; // the storms were its broadcast
             Store.Save();
-            hud.Toast(string.Join("\n", lines), 6f);
-            LastLine = missionMast ? $"{mission.id}.done" : "tx.done";
+            hud.Toast($"Silenced: {m.landmark}{(closed.Length > 0 ? "\n" + closed : "")}", 4f);
+            LastLine = doneId;
             Said.Add(LastLine);
-            if (memory != null) Said.Add(memory);
             Session.SilencedTransmitter(m.landmark);
             StartCoroutine(FadeWoken());
         }
