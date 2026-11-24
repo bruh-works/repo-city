@@ -9,7 +9,8 @@ namespace RepoCity
     /// Everything Contribution Man says: a dialogue box along the bottom of the screen, between the minimap and his face,
     /// in the game's own colors (Dispatch's and the consoles' dark green panel, green text and glowing edge, his cyan for
     /// his name). The line types itself out letter by letter like an old terminal, with a blinking block cursor at its
-    /// end, and no sound. His face is in the bottom-right corner (CommPortrait: his own code body, filmed close up) in a
+    /// end and no sound for the letters, while he says it (VoiceLines: his recorded lines; the music dips under him). His
+    /// face is in the bottom-right corner (CommPortrait: his own code body, filmed close up) in a
     /// frame with cut corners and cyan edges, his name on a tab across its bottom edge. Both come in with a glitch and the
     /// comm-open sound when he starts, and leave the same way with comm-close when he's done.
     /// How a line moves on depends on where he's saying it:
@@ -78,6 +79,13 @@ namespace RepoCity
         readonly Image[] glitch = new Image[5];
         readonly TextGenerator layout = new TextGenerator();
         Vector2 laidOutSize;
+        AudioSource voice;
+        string voiceKey;
+        bool voiceStarted, voicePaused;
+        /// <summary>How loud his voice plays.</summary>
+        public const float VoiceVolume = 1f;
+        /// <summary>The music's level while he talks (GameMusic.Duck).</summary>
+        public const float MusicUnderVoice = 0.45f;
 
         // ---------- for tests ----------
         /// <summary>Whether the box is up (a line showing, or on its way in or out).</summary>
@@ -110,6 +118,10 @@ namespace RepoCity
         public bool CursorShown => cursor != null && cursor.gameObject.activeInHierarchy && cursor.enabled;
         public Vector2 CursorAt => cursor != null ? cursor.rectTransform.anchoredPosition : Vector2.zero;
         public CommPortrait Portrait => portrait;
+        /// <summary>The recording for the line on screen (its key in Resources/Voice; null: none), and whether he's saying
+        /// it now.</summary>
+        public string VoiceKey => current != null ? voiceKey : null;
+        public bool VoicePlaying => voice != null && (voice.isPlaying || voicePaused);
         /// <summary>0 = gone, 1 = all the way in.</summary>
         public float Openness => open;
         /// <summary>The box's and his face's rectangles on the screen, in pixels from the bottom left (x, y, w, h).</summary>
@@ -207,6 +219,12 @@ namespace RepoCity
             name.fontStyle = FontStyle.Bold;
             box.gameObject.SetActive(false);
             avatar.gameObject.SetActive(false);
+            // His voice: flat (2D), and first in line for a channel.
+            voice = gameObject.AddComponent<AudioSource>();
+            voice.playOnAwake = false;
+            voice.spatialBlend = 0f;
+            voice.volume = VoiceVolume;
+            voice.priority = 0;
         }
 
         static Vector2 FacePlace() => new Vector2(-Side - AvatarSize * 0.5f, FaceBottom + AvatarSize * 0.5f);
@@ -367,6 +385,13 @@ namespace RepoCity
         {
             queue.Clear();
             current = null;
+            StopVoice();
+        }
+
+        void StopVoice()
+        {
+            if (voice != null && (voice.isPlaying || voicePaused)) voice.Stop();
+            voicePaused = false;
         }
 
         static Entry Make(string id, string text, Mode mode, string context, float seconds, float staleAt) =>
@@ -383,6 +408,7 @@ namespace RepoCity
         void Next()
         {
             current = null;
+            StopVoice();
             while (queue.Count > 0)
             {
                 var e = queue[0];
@@ -395,6 +421,9 @@ namespace RepoCity
 
         void Begin(Entry e)
         {
+            StopVoice();
+            voiceKey = VoiceLines.KeyFor(e.id, e.text);
+            voiceStarted = false;
             current = last = e;
             shown = 0;
             charClock = 1f; // the first letter comes at once
@@ -420,6 +449,16 @@ namespace RepoCity
                 if (Typing) shown = current.text.Length;
                 else if (current.mode != Mode.Console) Next();
             }
+            // His voice: it starts with the letters, waits with the game while it's paused, and the music dips under it.
+            if (current != null && !voiceStarted && open > 0.6f && !paused)
+            {
+                voiceStarted = true;
+                var clip = VoiceLines.Load(voiceKey);
+                if (clip != null) { voice.clip = clip; voice.Play(); }
+            }
+            if (paused && voice.isPlaying) { voice.Pause(); voicePaused = true; }
+            else if (!paused && voicePaused) { voice.UnPause(); voicePaused = false; }
+            GameMusic.Duck = VoicePlaying ? MusicUnderVoice : 1f;
             if (current != null && dt > 0f)
             {
                 if (Typing)
@@ -436,7 +475,8 @@ namespace RepoCity
                 else
                 {
                     heldFor += dt;
-                    if (current.mode == Mode.Play && heldFor >= Hold(current)) Next();
+                    // In play a line moves on once it's been up long enough to read and he's finished saying it.
+                    if (current.mode == Mode.Play && heldFor >= Hold(current) && !VoicePlaying) Next();
                 }
             }
 

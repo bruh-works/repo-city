@@ -3173,6 +3173,28 @@ namespace RepoCity.EditorTools
                       !mini.ScreenRect.Overlaps(UnityEngine.Object.FindAnyObjectByType<GameHud>().HelpRect),
                       $"on the plaza the minimap is up in the bottom-left corner, Repo Man's arrow in its middle, {mini.Marks} marks on it " +
                       $"(drawn {mini.Draws} times), clear of the controls line");
+                {
+                    // His voice: every line of his in lines.json has a recording, each loads, and a line whose words
+                    // change picks the recording made for its words (or the one that leaves the changing part out).
+                    var unvoiced = new List<string>();
+                    foreach (var id in StoryLines.Ids) if (StoryLines.IsHis(id) && !VoiceLines.Has(id)) unvoiced.Add(id);
+                    int clips = 0, badClips = 0;
+                    float longest = 0f;
+                    foreach (var key in VoiceLines.Keys)
+                    {
+                        clips++;
+                        var clip = VoiceLines.Load(key);
+                        if (clip == null || clip.length < 0.3f) badClips++;
+                        else longest = Mathf.Max(longest, clip.length);
+                    }
+                    string cityKey = VoiceLines.KeyFor("tx.noise.2", StoryLines.Get("tx.noise.2", ("city", "Toronto")));
+                    string page = VoiceLines.KeyFor("reading.done", StoryLines.Get("reading.done", ("n", "4")));
+                    string time = VoiceLines.KeyFor("stage.1", StoryLines.Get("stage.1", ("left", "4:40")));
+                    Check(unvoiced.Count == 0 && clips >= 221 && badClips == 0 && cityKey == "tx_noise_2__toronto" && page == "reading_done__4" && time == "stage_1",
+                          $"every line of Contribution Man's has his voice: {clips} recordings load (the longest {longest:0.0} s)" +
+                          (unvoiced.Count > 0 ? $"; none for {string.Join(", ", unvoiced)}" : "") +
+                          $"; a city's line picks its own ({cityKey}), a page's its own ({page}), and a line with the time left the one without it ({time})");
+                }
                 player.Teleport(runs.DispatchSpot + Vector3.up * 0.1f, Quaternion.identity);
                 yield return 0.5f;
                 Check(Prompt(player).StartsWith("E  Dispatch"), $"at the Dispatch terminal on the plaza the prompt reads \"{Prompt(player)}\"");
@@ -3203,6 +3225,8 @@ namespace RepoCity.EditorTools
                       $"\"m1.brief.1\" types out letter by letter: {c1}, then {c2} of {letters} ({CommBox.CharsPerSecond:0} a second), the block cursor " +
                       $"blinking at the end and moving with it ({x1:0} to {x2:0}; seen {cursorSeen}), and no sound for the letters ({GameSounds.Total - sounds} played)");
                 var hudNow = UnityEngine.Object.FindAnyObjectByType<GameHud>();
+                Check(comm.VoiceKey == "m1_brief_1" && comm.VoicePlaying && GameMusic.Duck < 1f,
+                      $"he says the line too: \"{comm.VoiceKey}\" plays while it types, and the music dips under him (to {GameMusic.Duck:0.00})");
                 Check(!game.MiniMap.Shown && !hudNow.PanelRect.Overlaps(comm.ScreenRect) && !hudNow.PanelRect.Overlaps(comm.FaceRect),
                       $"the minimap hides under Dispatch, and the comm box and his face stay clear of its panel (panel {hudNow.PanelRect.yMin:0} px up, box top {comm.ScreenRect.yMax:0})");
                 comm.TestSkip();
@@ -3212,14 +3236,14 @@ namespace RepoCity.EditorTools
                 comm.TestSkip();
                 yield return null;
                 yield return null;
-                bool nextLine = comm.LineId == "m1.brief.2" && comm.CharsShown < comm.CharsTotal;
+                bool nextLine = comm.LineId == "m1.brief.2" && comm.CharsShown < comm.CharsTotal && comm.VoiceKey == "m1_brief_2";
                 Check(whole && nextLine && runs.DispatchOpen,
                       $"the skip key (Space, Enter or a click) shows the rest of the line at once (\"{comm.HintText}\"), and again goes to his next line, \"m1.brief.2\"");
                 int closes = comm.Closes, closeSounds = GameSounds.Count("comm-close");
                 for (int i = 0; i < 12 && comm.LineId != null; i++) { comm.TestSkip(); yield return null; yield return null; }
                 yield return 0.6f;
                 Check(comm.LineId == null && !comm.IsOpen && comm.Closes == closes + 1 && GameSounds.Count("comm-close") == closeSounds + 1 &&
-                      !comm.Portrait.Rendering && runs.DispatchOpen && runs.ScreenText.Contains("MISSION 1: FIRST PATCH"),
+                      !comm.Portrait.Rendering && !comm.VoicePlaying && GameMusic.Duck == 1f && runs.DispatchOpen && runs.ScreenText.Contains("MISSION 1: FIRST PATCH"),
                       "after his last line the next press closes the box: the comm-close sound, his face decompiles and the portrait camera stops; Dispatch stays open");
                 yield return 0.3f;
                 Check(runs.TutorialStep == "tut.deploy", $"with Dispatch open, the hint says how to deploy: \"{StoryLines.Get("tut.deploy")}\"");

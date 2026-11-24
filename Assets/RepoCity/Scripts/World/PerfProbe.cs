@@ -639,6 +639,7 @@ namespace RepoCity
             RunLog(kind, $"{{\"open\":{B(comm.IsOpen)},\"line\":\"{comm.LineId}\",\"mode\":\"{comm.CurrentMode}\",\"letters\":{comm.CharsShown},\"of\":{comm.CharsTotal}," +
                          $"\"minimap\":{B(mini != null && mini.Shown)},\"miniMarks\":{(mini != null ? mini.Marks : 0)},\"miniDraws\":{(mini != null ? mini.Draws : 0)}," +
                          $"\"face\":{B(comm.Portrait != null && comm.Portrait.Rendering)},\"head\":\"{comm.Portrait?.Head?.name}\",\"opens\":{comm.Opens}," +
+                         $"\"voice\":\"{comm.VoiceKey}\",\"voicePlaying\":{B(comm.VoicePlaying)}," +
                          $"\"panelHasIt\":{B(comm.LineId != null && Run.StoryLines.Has(comm.LineId) && runs.ScreenText.Contains(Run.StoryLines.Get(comm.LineId)))}," +
                          $"\"box\":\"{r.x:0},{r.y:0},{r.width:0},{r.height:0}\",\"screen\":\"{Screen.width}x{Screen.height}\"}}");
         }

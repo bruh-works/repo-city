@@ -394,6 +394,13 @@ The film on New Game (`Assets/StreamingAssets/Video/opening_shift_v1.mp4` and it
 AI disclosure: its footage, stills, voice and effects are AI-generated on Higgsfield; the Hum and the two
 motion-graphics shots are our own, made with ffmpeg.
 
+## Contribution Man's voice
+
+His spoken lines (`Assets/RepoCity/Resources/Voice`, 221 clips indexed in `voice.json`) were made for Repo City from
+our own script (`Assets/RepoCity/Resources/Story/lines.json`). AI disclosure: they are AI-generated text-to-speech,
+made with ElevenLabs' Eleven v4 model on Higgsfield in its preset voice "Knox", directed to an Australian accent, on the
+project owner's paid plan. No real person's voice was cloned.
+
 ## Patterns we followed
 
 No code was copied from these; Repo City's own code follows their designs and names them where it does.

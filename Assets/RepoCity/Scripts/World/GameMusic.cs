@@ -12,6 +12,8 @@ namespace RepoCity
     public class GameMusic : MonoBehaviour
     {
         public const float Volume = 0.3f, TitleLevel = 0.6f, FadeSeconds = 2f;
+        /// <summary>How far the music dips under Contribution Man's voice (1 = not at all; CommBox sets it).</summary>
+        public static float Duck { get; set; } = 1f;
         const string PrefKey = "repo-city.music";
 
         RepoCityGame game;
@@ -77,7 +79,7 @@ namespace RepoCity
                     if (clip != null) s.Play();
                 }
             }
-            float level = playing.Length == 0 ? 0f : Volume * (game != null && !game.Started ? TitleLevel : 1f);
+            float level = playing.Length == 0 ? 0f : Volume * (game != null && !game.Started ? TitleLevel : 1f) * Duck;
             float step = Time.unscaledDeltaTime / FadeSeconds * Volume;
             for (int i = 0; i < sources.Length; i++)
             {
