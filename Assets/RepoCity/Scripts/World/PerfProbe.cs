@@ -389,17 +389,79 @@ namespace RepoCity
             runs.DispatchClose();
             yield return new WaitForSecondsRealtime(0.5f);
 
-            // The console on its own, solved with its layout's presses.
+            // The console on its own, with the mouse: M_POINT says where light (1, 1) is on the screen, and the browser
+            // tour moves the real mouse there (M_HOVER: the cursor and the outline follow it), clicks it (M_CLICK), and
+            // right clicks to take it back (M_UNDO). Each waits 5 s for the tour, then does it with the test hooks and
+            // says so ("real": false). Then a hint (M_HINT), and the hints followed to a clean merge.
             bool solved = false, closed = false;
             var board = new Run.LightsOutBoard(1);
-            StartCoroutine(runs.Console.Play(board, "MERGE CONFLICT   web test", null, r => { solved = r; closed = true; }));
+            var console = runs.Console;
+            var light = new Vector2Int(1, 1);
+            StartCoroutine(console.Play(board, "MERGE CONFLICT   web test", null, r => { solved = r; closed = true; }));
             yield return new WaitForSecondsRealtime(0.5f);
-            RunLog("M_CONSOLE", $"{{\"open\":{B(runs.Console.IsOpen)},\"lit\":{board.Lit}}}");
+            RunLog("M_CONSOLE", $"{{\"open\":{B(console.IsOpen)},\"lit\":{board.Lit},\"helper\":\"{console.HelperLine}\"}}");
             yield return new WaitForSecondsRealtime(1.5f);
-            foreach (var p in board.Solution) { runs.Console.TestPress(p.x, p.y); yield return new WaitForSecondsRealtime(0.2f); }
+            var at = console.ScreenPointOf(light.x, light.y);
+            RunLog("M_POINT", $"{{\"x\":{at.x:0},\"y\":{at.y:0},\"w\":{Screen.width},\"h\":{Screen.height}}}");
             float t0 = Time.realtimeSinceStartup;
+            while (!(console.PointerOnBoard && console.Cursor == light) && Time.realtimeSinceStartup - t0 < 5f) yield return null;
+            bool real = console.PointerOnBoard && console.Cursor == light;
+            if (!real) { console.TestHover(light.x, light.y); yield return null; yield return null; }
+            int outlined = 0;
+            for (int y = 0; y < Run.LightsOutBoard.Size; y++)
+                for (int x = 0; x < Run.LightsOutBoard.Size; x++)
+                    if (console.OutlineShown(x, y, out _)) outlined++;
+            RunLog("M_HOVER", $"{{\"real\":{B(real)},\"cursor\":\"{console.Cursor.x},{console.Cursor.y}\",\"outlined\":{outlined},\"pointerFree\":{B(UnityEngine.Cursor.lockState == CursorLockMode.None)}}}");
+            t0 = Time.realtimeSinceStartup;
+            while (board.Moves == 0 && Time.realtimeSinceStartup - t0 < 5f) yield return null;
+            real = board.Moves == 1;
+            if (!real) { console.TestClick(light.x, light.y); yield return null; yield return null; }
+            RunLog("M_CLICK", $"{{\"real\":{B(real)},\"moves\":{board.Moves},\"lit\":{board.Lit},\"pointerFree\":{B(UnityEngine.Cursor.lockState == CursorLockMode.None)}}}");
+            t0 = Time.realtimeSinceStartup;
+            while (board.Moves > 0 && Time.realtimeSinceStartup - t0 < 5f) yield return null;
+            real = board.Moves == 0;
+            if (!real) { console.TestRightClick(); yield return null; yield return null; }
+            RunLog("M_UNDO", $"{{\"real\":{B(real)},\"moves\":{board.Moves},\"lit\":{board.Lit},\"undos\":{console.Undos},\"noises\":{console.Noises}}}");
+            yield return new WaitForSecondsRealtime(0.5f);
+            int shortest = board.PressesLeft;
+            console.TestHint();
+            yield return new WaitForSecondsRealtime(0.3f);
+            RunLog("M_HINT", $"{{\"hint\":\"{console.Hint?.x},{console.Hint?.y}\",\"shortest\":{shortest},\"status\":\"{Esc(console.Status)}\",\"helper\":\"{console.HelperLine}\"}}");
+            yield return new WaitForSecondsRealtime(1.5f);
+            for (int i = 0; i < 12 && !closed && console.Hint.HasValue; i++)
+            {
+                var h = console.Hint.Value;
+                console.TestPress(h.x, h.y);
+                yield return new WaitForSecondsRealtime(0.25f);
+            }
+            t0 = Time.realtimeSinceStartup;
             while (!closed && Time.realtimeSinceStartup - t0 < 4f) yield return null;
-            RunLog("M_SOLVED", $"{{\"solved\":{B(solved)},\"moves\":{board.Moves},\"open\":{B(runs.Console.IsOpen)}}}");
+            RunLog("M_SOLVED", $"{{\"solved\":{B(solved)},\"moves\":{board.Moves},\"shortest\":{shortest},\"open\":{B(console.IsOpen)}}}");
+            player.Frozen = false;
+
+            // The link console's hint (L_HINT: the tile it marks, the turns left, Contribution Man's line), and the marks
+            // followed until it's linked (L_SOLVED).
+            bool linked = false, linkClosed = false;
+            var links = new Run.PipesBoard(1);
+            var pipes = runs.Pipes;
+            StartCoroutine(pipes.Play(links, "DEPENDENCY LINK   web test", null, r => { linked = r; linkClosed = true; }));
+            yield return new WaitForSecondsRealtime(0.8f);
+            int fewest = links.TurnsLeft;
+            pipes.TestHint();
+            yield return new WaitForSecondsRealtime(0.4f);
+            RunLog("L_HINT", $"{{\"open\":{B(pipes.IsOpen)},\"hint\":\"{pipes.Hint?.x},{pipes.Hint?.y}\",\"shortest\":{fewest},\"status\":\"{Esc(pipes.Status)}\",\"helper\":\"{pipes.HelperLine}\"}}");
+            yield return new WaitForSecondsRealtime(1.5f);
+            for (int i = 0; i < 80 && !linkClosed && pipes.Hint.HasValue; i++)
+            {
+                var h = pipes.Hint.Value;
+                int moves = links.Moves;
+                pipes.TestPress(h.x, h.y);
+                t0 = Time.realtimeSinceStartup;
+                while (links.Moves == moves && !links.Solved && Time.realtimeSinceStartup - t0 < 1f) yield return null;
+            }
+            t0 = Time.realtimeSinceStartup;
+            while (!linkClosed && Time.realtimeSinceStartup - t0 < 4f) yield return null;
+            RunLog("L_SOLVED", $"{{\"solved\":{B(linked)},\"turns\":{links.Moves},\"shortest\":{fewest},\"hints\":{pipes.Hints},\"open\":{B(pipes.IsOpen)}}}");
             player.Frozen = false;
 
             // Mission 4.

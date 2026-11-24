@@ -119,6 +119,21 @@ namespace RepoCity.Run
         public IReadOnlyList<string> RepairLog => repairs;
         /// <summary>A reward that didn't fit, waiting for Replace or Leave.</summary>
         public MemoryItem? PendingOffer { get; private set; }
+        /// <summary>Score a console solved with no hint adds to a run (the merge and link consoles).</summary>
+        public const int NoHintBonus = 250;
+        /// <summary>
+        /// This run's no-hint bonuses so far: score that joins the run's at the push, like anything carried, and is lost
+        /// with it if the run fails.
+        /// </summary>
+        public int PuzzleBonus { get; private set; }
+
+        /// <summary>A console solved with no hint: its bonus joins this run's score at the push. Only while the clock runs.</summary>
+        public bool AddPuzzleBonus(int score)
+        {
+            if (!ClockRunning || score <= 0) return false;
+            PuzzleBonus += score;
+            return true;
+        }
         /// <summary>How the last run settled (its history record), for the commit or failure screen.</summary>
         public RunRecord LastRecord { get; private set; }
         /// <summary>Successful extractions so far (saved); until the first one, every run is the 6-minute drill.</summary>
@@ -208,6 +223,7 @@ namespace RepoCity.Run
             Memory.Capacity = Upgrades.MemoryCapacity(d);
             HoldTarget = HoldFor(HoldSeconds);
             PagesFound = 0;
+            PuzzleBonus = 0;
             TransmitterDone = false;
             ShardTaken = false;
             WeightRule = (mission != null && mission.weight) || MissionBook.Unlocked(d, "weight");
@@ -445,7 +461,7 @@ namespace RepoCity.Run
             var record = new RunRecord
             {
                 runId = RunId, city = City, end = End.ToString(), seconds = Elapsed, length = Length,
-                integrity = Integrity, when = Now(), repairs = new List<string>(repairs),
+                integrity = Integrity, when = Now(), repairs = new List<string>(repairs), bonus = PuzzleBonus,
             };
             foreach (var item in carried)
                 record.items.Add(item.kind == ItemKind.ArchiveData && !string.IsNullOrEmpty(item.issue)
@@ -456,6 +472,7 @@ namespace RepoCity.Run
             if (extracted)
             {
                 foreach (var item in carried) { d.banked[(int)item.kind]++; record.score += item.value; }
+                record.score += record.bonus;
                 d.score += record.score;
                 d.extractions++;
                 string slug = City.ToLowerInvariant().Replace(".", "").Replace(' ', '-');

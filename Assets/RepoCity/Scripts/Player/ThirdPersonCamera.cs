@@ -5,7 +5,8 @@ namespace RepoCity
 {
     /// <summary>
     /// Third-person orbit camera: mouse or right stick to look, wheel to zoom. Click the game to capture the mouse; Esc
-    /// releases it. On the hoverboard it sits farther back and higher, so the street ahead shows at speed, and it blends
+    /// releases it. While a console is open the pointer is its own (LendPointer): clicks there don't capture it, and the
+    /// mouse doesn't turn the camera. On the hoverboard it sits farther back and higher, so the street ahead shows at speed, and it blends
     /// there and back over half a second as Repo Man steps on and off.
     ///
     /// Walls: it never sits behind a wall or with its near plane in one. Each frame it finds how far back it can go: a
@@ -96,6 +97,20 @@ namespace RepoCity
         /// <summary>How fast the camera is turning, in degrees a second.</summary>
         public float YawRate => yawRate;
 
+        static int lentFrame = -10;
+        /// <summary>
+        /// A console on screen (the merge and link consoles) calls this every frame it's open: the pointer stays free
+        /// for it, a click doesn't grab the mouse, and neither the mouse nor its wheel moves the camera. It lapses a
+        /// frame after the last call, so a console that's gone can't keep it.
+        /// </summary>
+        public static void LendPointer()
+        {
+            lentFrame = Time.frameCount;
+            if (Cursor.lockState != CursorLockMode.None) Cursor.lockState = CursorLockMode.None;
+        }
+        /// <summary>True while a console has the pointer (it called LendPointer this frame or the last).</summary>
+        public static bool PointerLent => Time.frameCount - lentFrame <= 1;
+
         float pitch = 12f;
         float ride;            // 0 on foot, 1 on the board, blending between
         float held;            // how far in from WantDistance the walls hold it
@@ -165,17 +180,18 @@ namespace RepoCity
             var kb = Keyboard.current;
             var pad = Gamepad.current;
 
-            if (mouse != null && mouse.leftButton.wasPressedThisFrame) Cursor.lockState = CursorLockMode.Locked;
+            bool lent = PointerLent; // a console has the pointer: its clicks press lights, not the camera
+            if (!lent && mouse != null && mouse.leftButton.wasPressedThisFrame) Cursor.lockState = CursorLockMode.Locked;
             if (kb != null && kb.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
 
             Vector2 look = Vector2.zero;
-            if (mouse != null && (Cursor.lockState == CursorLockMode.Locked || mouse.rightButton.isPressed))
+            if (!lent && mouse != null && (Cursor.lockState == CursorLockMode.Locked || mouse.rightButton.isPressed))
                 look += mouse.delta.ReadValue() * mouseSensitivity;
             if (pad != null) look += pad.rightStick.ReadValue() * stickSensitivity * Time.unscaledDeltaTime;
             Yaw += look.x;
             pitch = Mathf.Clamp(pitch - look.y, -25f, 70f);
 
-            if (mouse != null)
+            if (mouse != null && !lent)
             {
                 float scroll = mouse.scroll.ReadValue().y;
                 if (Mathf.Abs(scroll) > 0.01f)

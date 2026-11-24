@@ -59,6 +59,8 @@ namespace RepoCity.Run
         public float length;
         public int integrity;
         public int score;
+        /// <summary>Score from consoles solved with no hint (part of <see cref="score"/> when it extracted; lost otherwise).</summary>
+        public int bonus;
         /// <summary>The fictional commit message, for extracted runs.</summary>
         public string message;
         public string hash;

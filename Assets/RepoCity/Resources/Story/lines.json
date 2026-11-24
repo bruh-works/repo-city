@@ -1,5 +1,5 @@
 {
- "source": "story/Mission script.md (batch 1), written in the planning session; batch 2 (missions 5-8, side content, the rest of the report) added Nov 22, 2026 from story/Mission script batch 2.md. Its (twist) lines are here but stay off until \"twist\" is true: the user's call. The tut.* lines are the tutorial's, written in the build session",
+ "source": "story/Mission script.md (batch 1), written in the planning session; batch 2 (missions 5-8, side content, the rest of the report) added Nov 22, 2026 from story/Mission script batch 2.md. Its (twist) lines are here but stay off until \"twist\" is true: the user's call. The tut.* lines are the tutorial's, and the m3.help.* and pipes.help.* lines Contribution Man's help at the merge and link consoles, with puzzle.nohint for the no-hint bonus (Nov 23, 2026), written in the build session",
  "twist": false,
  "lines": [
   {
@@ -211,6 +211,30 @@
    "text": "Clean merge."
   },
   {
+   "id": "m3.help.rule",
+   "text": "Each press flips that light and the ones touching it. Point at a light first: the outline shows what would flip, in the color it would turn. Solve it without a hint and it pays more."
+  },
+  {
+   "id": "m3.help.method",
+   "text": "I can read the wiring, so here's the trick. Work from the top row down: whenever a light is on, press the one right under it."
+  },
+  {
+   "id": "m3.help.bottom",
+   "text": "The top rows are clean. What's left on the bottom row means a few presses on the top row, then down again. Press H and I'll show you which."
+  },
+  {
+   "id": "m3.help.stuck",
+   "text": "You're going in circles, and I can see the way out. Press H and I'll point at the next light. It's quiet, but you lose the no-hint bonus."
+  },
+  {
+   "id": "m3.help.hint",
+   "text": "That one. I point, you press."
+  },
+  {
+   "id": "m3.help.undo",
+   "text": "Taking a press back is quiet. Starting over isn't."
+  },
+  {
    "id": "m3.debrief",
    "text": "The city's quieter for it. Not quiet. Quieter."
   },
@@ -317,6 +341,34 @@
   {
    "id": "pipes.done",
    "text": "Linked."
+  },
+  {
+   "id": "pipes.help.rule",
+   "text": "Each click turns a tile a quarter, clockwise. Point at one first: the faint copy shows where its links would point. Every tile has to link back to the gold relay in the middle. Solve it without a hint and it pays more."
+  },
+  {
+   "id": "pipes.help.method",
+   "text": "I can read the wiring, so start at the edges. Nothing can point off the board, so an edge tile only fits a way or two, and a corner tile usually one. Fix those, then work inward."
+  },
+  {
+   "id": "pipes.help.island",
+   "text": "Those dark tiles link to each other and nothing else. That's an island: it can never reach the relay, so one of them has to turn."
+  },
+  {
+   "id": "pipes.help.stuck",
+   "text": "That's a lot of turning for not much linking, and I can see the way through. Press H and I'll point at the next tile. It's quiet, but you lose the no-hint bonus."
+  },
+  {
+   "id": "pipes.help.hint",
+   "text": "That one. Keep turning it until the frame moves on."
+  },
+  {
+   "id": "pipes.help.undo",
+   "text": "Taking a turn back is quiet. Starting over isn't."
+  },
+  {
+   "id": "puzzle.nohint",
+   "text": "Solved without a hint: +{score} score when you push."
   },
   {
    "id": "weight.hud",

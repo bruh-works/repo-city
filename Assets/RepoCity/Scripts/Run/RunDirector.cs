@@ -843,6 +843,7 @@ namespace RepoCity.Run
             sb.Append($"      {r.message}\n\n");
             foreach (var line in Short(r.repairs, 4, "")) sb.Append($"      {Cut(line, 64)}\n");
             foreach (var line in Grouped(r.items)) sb.Append($"      + {Cut(line, 62)}\n");
+            if (r.bonus > 0) sb.Append($"      + Solved without a hint: {r.bonus} score\n");
             sb.Append($"\nRun {Clock(r.seconds)} of {Clock(r.length)}   Integrity {r.integrity}   +{r.score} score\n");
             sb.Append($"Banked: {Banked(d)}   Score {d.score:N0}   {d.extractions} extraction{(d.extractions == 1 ? "" : "s")}\n\n");
             var m = Session.Mission;
@@ -875,11 +876,12 @@ namespace RepoCity.Run
             var sb = new StringBuilder();
             sb.Append($"WORKING TREE DISCARDED: {why}\n\n");
             sb.Append($"{r.city}, run #{r.runId}   {Clock(r.seconds)} of {Clock(r.length)}\n\n");
-            if (r.items.Count == 0 && r.repairs.Count == 0) sb.Append("Nothing was carried.\n");
+            if (r.items.Count == 0 && r.repairs.Count == 0 && r.bonus == 0) sb.Append("Nothing was carried.\n");
             else
             {
                 sb.Append("Lost, uncommitted:\n");
                 foreach (var line in Grouped(r.items)) sb.Append($"      - {Cut(line, 62)}\n");
+                if (r.bonus > 0) sb.Append($"      - Solved without a hint: {r.bonus} score\n");
                 foreach (var line in Short(r.repairs, 3, "repair  ")) sb.Append($"      {Cut(line, 64)}\n");
             }
             sb.Append($"\nBanked progress is safe: {Banked(d)}, score {d.score:N0}.\n");
@@ -1228,7 +1230,7 @@ namespace RepoCity.Run
                     Session.Reward(Items.Of(ItemKind.DependencyKey, $"{Session.RunId}:key"));
                     string doneLine = StoryLines.Has($"{m.id}.puzzle.done") ? $"{m.id}.puzzle.done" : "pipes.done";
                     string key = StoryLines.Has($"{m.id}.key") ? $"{m.id}.key" : "key.got";
-                    hud.Toast($"{StoryLines.Get(doneLine)}\n{StoryLines.Get(key)}", 4.5f);
+                    hud.Toast($"{StoryLines.Get(doneLine)}\n{StoryLines.Get(key)}{EarnNoHintBonus(Pipes.Hints)}", 4.5f);
                     Said.Add(doneLine);
                     Said.Add(key);
                     LastLine = key;
@@ -1239,9 +1241,28 @@ namespace RepoCity.Run
                 var board = new LightsOutBoard(Session.RunId + Alarms);
                 yield return Console.Play(board, $"MERGE CONFLICT   {repo}", () => Alarm("m3.puzzle.fail", "Bad merge. That was loud."),
                                           r => solved = r, () => Session.ClockRunning);
-                if (solved) SayLine("m3.puzzle.done", "Clean merge.", 2.5f);
+                if (solved)
+                {
+                    string bonus = EarnNoHintBonus(Console.Hints);
+                    if (bonus.Length == 0) SayLine("m3.puzzle.done", "Clean merge.", 2.5f);
+                    else
+                    {
+                        hud.Toast($"{(StoryLines.Has("m3.puzzle.done") ? StoryLines.Get("m3.puzzle.done") : "Clean merge.")}{bonus}", 3.5f);
+                        Said.Add("m3.puzzle.done");
+                        LastLine = "m3.puzzle.done";
+                    }
+                }
             }
             done?.Invoke(solved);
+        }
+
+        // A console just solved: with no hint in that sitting, the run earns the no-hint bonus (banked with the push).
+        // The line that says so, on a line of its own, or nothing.
+        string EarnNoHintBonus(int hints)
+        {
+            if (hints > 0 || !Session.AddPuzzleBonus(RunSession.NoHintBonus)) return "";
+            string score = RunSession.NoHintBonus.ToString();
+            return "\n" + (StoryLines.Has("puzzle.nohint") ? StoryLines.Get("puzzle.nohint", ("score", score)) : $"Solved without a hint: +{score} score when you push.");
         }
 
         // A bad attempt: loud. The two nearest Overwriters head for the door of the tower he's in.

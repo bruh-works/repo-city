@@ -575,12 +575,96 @@ namespace RepoCity.EditorTools
             if (crack == null) { Check(false, $"inside {crackRepo}, the crack to resolve"); yield break; }
             player.Teleport(crack.position + Vector3.up * 0.1f, player.transform.rotation);
             yield return 0.6f;
+            // The hint's solver, on its own: the fewest presses to a clean merge (all on or all off) from any board.
+            var solverCounts = new List<int>();
+            bool allSolve = true;
+            for (int i = 0; i < LightsOutBoard.Layouts.Length; i++)
+            {
+                var lb = new LightsOutBoard(i);
+                var lpath = lb.Shortest();
+                if (lpath != null) foreach (var lp in lpath) lb.Press(lp.x, lp.y);
+                allSolve &= lpath != null && lb.Solved && lpath.Count <= LightsOutBoard.Layouts[i].Length;
+                solverCounts.Add(lpath?.Count ?? -1);
+            }
+            var playtestBoard = LightsOutBoard.FromRows("11000 11110 11111 11101 11011");
+            var playtestPath = playtestBoard.Shortest(out bool playtestToOn);
+            if (playtestPath != null) foreach (var lp in playtestPath) playtestBoard.Press(lp.x, lp.y);
+            Check(allSolve && playtestPath != null && playtestPath.Count == 8 && !playtestToOn && playtestBoard.Solved && playtestBoard.Lit == 0,
+                  $"the hint's solver clears all 4 layouts (in {string.Join(", ", solverCounts)} presses) and the playtest's board " +
+                  $"(11000 11110 11111 11101 11011) in {playtestPath?.Count} presses, to all off");
+
             player.Current?.run?.Invoke();
             yield return 0.5f;
-            Check(runs.PuzzleOpen && runs.Console.Board != null && !runs.Console.Board.Solved && runs.MenuOpen,
-                  $"E at the crack opens the merge console: {runs.Console.Board?.Lit} of 25 lights on");
+            var m3console = runs.Console;
+            Check(runs.PuzzleOpen && m3console.Board != null && !m3console.Board.Solved && runs.MenuOpen,
+                  $"E at the crack opens the merge console: {m3console.Board?.Lit} of 25 lights on");
+            Check(m3console.HelperLine == "m3.help.rule" && m3console.HelperText.Contains(StoryLines.Get("m3.help.rule")) &&
+                  ThirdPersonCamera.PointerLent && UnityEngine.Cursor.lockState == CursorLockMode.None,
+                  $"beside it, Contribution Man gives the rule: \"{StoryLines.Get("m3.help.rule")}\"; the pointer is the console's (free, and the camera leaves it alone)");
             GameViewShot("m3-console.png");
             yield return 0.4f;
+            // The mouse and the preview: over a corner, an edge and the middle light, the outline marks exactly the
+            // lights a press there flips, each in the color it'll turn; a click presses it, and Z takes it back quietly.
+            var m3board = m3console.Board;
+            int alarmsBefore = runs.Alarms;
+            foreach (var spot in new[] { new Vector2Int(0, 0), new Vector2Int(4, 2), new Vector2Int(2, 2) })
+            {
+                m3console.TestHover(spot.x, spot.y);
+                yield return null;
+                yield return null;
+                var outlined = new List<Vector2Int>();
+                var lightsBefore = new bool[LightsOutBoard.Size * LightsOutBoard.Size];
+                bool colorsRight = true;
+                for (int y = 0; y < LightsOutBoard.Size; y++)
+                    for (int x = 0; x < LightsOutBoard.Size; x++)
+                    {
+                        lightsBefore[y * LightsOutBoard.Size + x] = m3board[x, y];
+                        if (!m3console.OutlineShown(x, y, out var outlineColor)) continue;
+                        outlined.Add(new Vector2Int(x, y));
+                        colorsRight &= outlineColor == (m3board[x, y] ? LightsOutConsole.WillOff : LightsOutConsole.WillOn);
+                    }
+                bool hovered = m3console.Cursor == spot && m3console.PointerOnBoard;
+                if (spot.x == 0) GameViewShot("m3-console-preview.png");
+                m3console.TestClick(spot.x, spot.y);
+                yield return null;
+                yield return null;
+                var flipped = new List<Vector2Int>();
+                for (int y = 0; y < LightsOutBoard.Size; y++)
+                    for (int x = 0; x < LightsOutBoard.Size; x++)
+                        if (m3board[x, y] != lightsBefore[y * LightsOutBoard.Size + x]) flipped.Add(new Vector2Int(x, y));
+                bool same = outlined.Count == flipped.Count && outlined.TrueForAll(flipped.Contains);
+                int movesAfterClick = m3board.Moves;
+                m3console.TestUndo();
+                yield return null;
+                yield return null;
+                bool restored = m3board.Moves == 0;
+                for (int y = 0; y < LightsOutBoard.Size; y++)
+                    for (int x = 0; x < LightsOutBoard.Size; x++)
+                        restored &= m3board[x, y] == lightsBefore[y * LightsOutBoard.Size + x];
+                string kind = spot.x == 2 ? "the middle light" : spot.y == 0 ? "a corner" : "an edge";
+                Check(hovered && same && colorsRight && movesAfterClick == 1 && restored && m3console.Noises == 0 && runs.Alarms == alarmsBefore,
+                      $"the mouse over {kind} ({spot.x}, {spot.y}) outlines the {outlined.Count} lights a press flips, each in the color it'll turn; " +
+                      $"a click flips exactly those {flipped.Count}, and Z takes it back with no noise");
+            }
+            m3console.TestClick(1, 3);
+            yield return null;
+            yield return null;
+            m3console.TestRightClick();
+            yield return null;
+            yield return null;
+            Check(m3board.Moves == 0 && m3console.Undos == 4 && m3console.Noises == 0 && runs.Alarms == alarmsBefore && m3console.HasSaid("m3.help.undo") &&
+                  m3console.HasSaid("m3.help.method"),
+                  $"a right click takes a press back too (4 taken back: no noise, no Overwriters sent). Contribution Man: \"{StoryLines.Get("m3.help.undo")}\", " +
+                  $"and after a few presses, the method: \"{StoryLines.Get("m3.help.method")}\"");
+            // Going in circles (the same light, again and again): he offers the hint key.
+            for (int i = 0; i < 12; i++)
+            {
+                m3console.TestPress(0, 4);
+                yield return null;
+                yield return null;
+            }
+            Check(m3console.HelperLine == "m3.help.stuck" && m3console.HelperText.Contains("Press H") && runs.Alarms == alarmsBefore,
+                  $"12 presses that get no closer, and he offers the hint key: \"{StoryLines.Get("m3.help.stuck")}\"");
             // Starting over is a bad merge: the alarm, and the Overwriter on its beat heads for the tower's door.
             var walker = runs.Squad.Agents.Count > 0 ? runs.Squad.Agents[0] : null;
             runs.Console.TestReset();
@@ -593,15 +677,33 @@ namespace RepoCity.EditorTools
                   "walking away is another bad merge, and the crack stays open");
             runs.Squad.Clear();
             runs.Squad.enabled = false;
-            // A clean merge: the layout's own presses, again.
+            // A clean merge, following the hints: H marks one light of the shortest way from the board as it is, and
+            // pressing it marks the next.
             player.Current?.run?.Invoke();
             yield return 0.5f;
             var board = runs.Console.Board;
-            if (board != null)
-                foreach (var press in board.Solution) { runs.Console.TestPress(press.x, press.y); yield return 0.2f; }
+            int shortest = board != null ? board.PressesLeft : -1;
+            int alarmsNow = runs.Alarms;
+            runs.Console.TestHint();
+            yield return 0.3f;
+            string hintStatus = runs.Console.Status;
+            bool hintShown = runs.Console.Hint.HasValue && hintStatus == $"{shortest} press{(shortest == 1 ? "" : "es")} from a clean merge" &&
+                             runs.Console.HelperLine == "m3.help.hint";
+            GameViewShot("m3-console-hint.png");
+            for (int i = 0; i < 30 && board != null && !board.Solved && runs.Console.Hint.HasValue; i++)
+            {
+                var h = runs.Console.Hint.Value;
+                runs.Console.TestPress(h.x, h.y);
+                yield return 0.2f;
+            }
             for (int i = 0; i < 60 && (!crack.bug.Fixed || player.Frozen); i++) yield return 0.25f;
-            Check(board != null && board.Solved && runs.Said.Contains("m3.puzzle.done") && crack.bug.Fixed && session.ContractsDone == 1 && session.ExtractionOpen,
-                  $"a clean merge in {board?.Moves} moves (all {(board != null && board.Lit == 0 ? "off" : "on")}): \"{StoryLines.Get("m3.puzzle.done")}\", the crack is fixed and the uplink opens");
+            Check(hintShown && board != null && board.Solved && board.Moves == shortest && runs.Alarms == alarmsNow && session.PuzzleBonus == 0,
+                  $"H marks a light (\"{hintStatus}\", Contribution Man: \"{StoryLines.Get("m3.help.hint")}\"); pressing each light it marks " +
+                  $"solves it in exactly the fewest presses ({board?.Moves} of {shortest}), with no noise, and with a hint, no no-hint bonus");
+            Check(board != null && board.Solved && runs.Said.Contains("m3.puzzle.done") && crack.bug.Fixed && session.ContractsDone == 1 && session.ExtractionOpen &&
+                  !ThirdPersonCamera.PointerLent,
+                  $"a clean merge (all {(board != null && board.Lit == 0 ? "off" : "on")}): \"{StoryLines.Get("m3.puzzle.done")}\", the crack is fixed and the uplink opens; " +
+                  "the console gives the pointer back");
             yield return LeaveTower(game, player, interiorField);
             if (runs.Exits.Count > 0) yield return ExtractAt(game, player, runs.Exits[0]);
             runs.Squad.enabled = true;
@@ -891,7 +993,7 @@ namespace RepoCity.EditorTools
             for (int i = 0; i < 120 && (game.InRealCity || player.Frozen); i++) yield return 0.25f;
 
             // The link console (rotating pipes) at a crack, its Dependency Key, and the key uplink that takes it.
-            int keysBanked = store.Data.banked[(int)ItemKind.DependencyKey];
+            int keysBanked = store.Data.banked[(int)ItemKind.DependencyKey], scoreBefore = store.Data.score;
             var linked = new MissionDef { id = "test.link", number = 91, city = "toronto", title = "Link test", length = 720f, contracts = 1, overwriters = true,
                                           puzzle = "pipes", exits = "key", brief = new string[0], objectives = new string[0], unlocks = new string[0], debrief = new string[0], transmitter = "" };
             game.StartCoroutine(game.Deploy(toronto, linked));
@@ -908,18 +1010,71 @@ namespace RepoCity.EditorTools
             yield return 0.6f;
             player.Current?.run?.Invoke();
             yield return 0.5f;
-            Check(runs.PuzzleOpen && runs.Pipes.IsOpen && runs.Pipes.Board != null && !runs.Pipes.Board.Solved,
-                  $"E at the crack opens the link console: {runs.Pipes.Board?.LitCount} of 25 tiles linked to the source");
+            Check(runs.PuzzleOpen && runs.Pipes.IsOpen && runs.Pipes.Board != null && !runs.Pipes.Board.Solved &&
+                  runs.Pipes.HelperLine == "pipes.help.rule" && runs.Pipes.HelperText.Contains(StoryLines.Get("pipes.help.rule")),
+                  $"E at the crack opens the link console: {runs.Pipes.Board?.LitCount} of 25 tiles linked to the source; beside it, Contribution Man " +
+                  $"gives the rule: \"{StoryLines.Get("pipes.help.rule")}\"");
             GameViewShot("link-console.png");
             yield return 0.4f;
+            // The mouse: over a tile, a faint copy shows its pipes after a quarter turn; a click turns it, and a right
+            // click turns it back, quietly.
+            var pipes = runs.Pipes;
+            var linkBoard = pipes.Board;
+            var tile = new Vector2Int(1, 0);
+            int tileBefore = linkBoard[tile.x, tile.y];
+            pipes.TestHover(tile.x, tile.y);
+            yield return null;
+            yield return null;
+            bool ghostRight = pipes.Cursor == tile && pipes.PointerOnBoard && pipes.GhostBits == PipesBoard.Turn(tileBefore) && ThirdPersonCamera.PointerLent;
+            GameViewShot("link-console-preview.png");
+            pipes.TestClick(tile.x, tile.y);
+            yield return null;
+            yield return null;
+            bool turned = linkBoard[tile.x, tile.y] == PipesBoard.Turn(tileBefore) && linkBoard.Moves == 1;
+            pipes.TestRightClick();
+            yield return null;
+            yield return null;
+            bool turnedBack = linkBoard[tile.x, tile.y] == tileBefore && linkBoard.Moves == 0 && pipes.Undos == 1 && pipes.Noises == 0 && runs.Alarms == 0;
+            Check(ghostRight && turned && turnedBack && pipes.HasSaid("pipes.help.undo"),
+                  "the mouse over a tile shows its pipes faintly after a quarter turn; a click turns it, and a right click turns it back with no noise " +
+                  $"(Contribution Man: \"{StoryLines.Get("pipes.help.undo")}\")");
+            // A tile that already faces the right way, turned round and round (12 turns: back where it was). None of it
+            // gets closer, so he offers the hint key; after the first few turns, the method.
+            var aim = linkBoard.Nearest();
+            var rightTile = new Vector2Int(-1, -1);
+            for (int i = 0; i < aim.Length && rightTile.x < 0; i++)
+                if (i != PipesBoard.SourceCell.y * PipesBoard.Size + PipesBoard.SourceCell.x && linkBoard[i % PipesBoard.Size, i / PipesBoard.Size] == aim[i])
+                    rightTile = new Vector2Int(i % PipesBoard.Size, i / PipesBoard.Size);
+            int leftBefore = linkBoard.TurnsLeft;
+            for (int i = 0; i < 12 && rightTile.x >= 0; i++)
+            {
+                int moves = linkBoard.Moves;
+                pipes.TestPress(rightTile.x, rightTile.y);
+                for (int w = 0; w < 30 && linkBoard.Moves == moves; w++) yield return null;
+            }
+            Check(rightTile.x >= 0 && pipes.HasSaid("pipes.help.stuck") && pipes.HasSaid("pipes.help.method") && linkBoard.TurnsLeft == leftBefore && runs.Alarms == 0,
+                  $"12 turns that get no closer, and he offers the hint key: \"{StoryLines.Get("pipes.help.stuck")}\" " +
+                  $"(the method came first: \"{StoryLines.Get("pipes.help.method")}\")");
             runs.Pipes.TestReset();
             yield return 0.3f;
             Check(runs.Alarms == 1 && GameSounds.Last == "alarm", "starting over is loud, as at the merge console");
             runs.Squad.Clear();
             runs.Squad.enabled = false;
+            // Linked with no hint, in the fewest turns: the run earns the no-hint bonus.
             var board = runs.Pipes.Board;
-            foreach (var press in board.Solution) { runs.Pipes.TestPress(press.x, press.y); yield return 0.12f; }
+            var way = board.Shortest();
+            foreach (var press in way)
+            {
+                int moves = board.Moves;
+                runs.Pipes.TestPress(press.x, press.y);
+                for (int w = 0; w < 30 && board.Moves == moves && !board.Solved; w++) yield return null;
+            }
+            for (int i = 0; i < 20 && runs.Pipes.IsOpen; i++) yield return 0.1f;
+            yield return 0.3f;
+            GameViewShot("link-console-bonus.png");
             for (int i = 0; i < 60 && (!crack.bug.Fixed || player.Frozen); i++) yield return 0.25f;
+            Check(board.Solved && board.Moves == way.Count && runs.Pipes.Hints == 0 && session.PuzzleBonus == RunSession.NoHintBonus,
+                  $"linked with no hint, in the fewest turns ({board.Moves}): the run earns the no-hint bonus, {session.PuzzleBonus} score at the push");
             Check(board.Solved && crack.bug.Fixed && session.Memory.CountOf(ItemKind.DependencyKey) == 1 && session.ExtractionOpen,
                   $"linked in {board.Moves} turns: a Dependency Key in memory, the crack fixed, the uplinks open");
             yield return LeaveTower(game, player, interiorField);
@@ -939,9 +1094,38 @@ namespace RepoCity.EditorTools
                 yield return ExtractAt(game, player, keyExit);
                 Check(session.End == RunEnd.Extracted && store.Data.banked[(int)ItemKind.DependencyKey] == keysBanked && !runs.ScreenText.Contains("+ Dependency Key"),
                       "with it, the push goes through, and the key is used up: none banked");
+                var record = session.LastRecord;
+                Check(record != null && record.bonus == RunSession.NoHintBonus && record.score >= RunSession.NoHintBonus && store.Data.score == scoreBefore + record.score &&
+                      runs.ScreenText.Contains($"+ Solved without a hint: {RunSession.NoHintBonus} score"),
+                      $"the commit screen lists the no-hint bonus, and the push banks it with the run: +{record?.score} score");
                 runs.DismissScreen();
                 for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
             }
+
+            // The hint at the link console, on its own in Repo City: H marks the tile to turn next (status: the turns
+            // left), and turning each tile it marks links it in the fewest turns.
+            var hintBoard = new PipesBoard(2);
+            bool hintLinked = false, hintClosed = false;
+            game.StartCoroutine(runs.Pipes.Play(hintBoard, "DEPENDENCY LINK   hint test", null, r => { hintLinked = r; hintClosed = true; }));
+            yield return 0.4f;
+            int fewestTurns = hintBoard.TurnsLeft;
+            runs.Pipes.TestHint();
+            yield return 0.3f;
+            string linkStatus = runs.Pipes.Status;
+            bool linkHint = runs.Pipes.Hint.HasValue && linkStatus == $"{fewestTurns} turns from linked" && runs.Pipes.HelperLine == "pipes.help.hint";
+            GameViewShot("link-console-hint.png");
+            yield return 0.3f;
+            for (int i = 0; i < 80 && !hintClosed && runs.Pipes.Hint.HasValue; i++)
+            {
+                var h = runs.Pipes.Hint.Value;
+                int moves = hintBoard.Moves;
+                runs.Pipes.TestPress(h.x, h.y);
+                for (int w = 0; w < 30 && hintBoard.Moves == moves && !hintBoard.Solved; w++) yield return null;
+            }
+            for (int i = 0; i < 20 && !hintClosed; i++) yield return 0.25f;
+            Check(linkHint && hintLinked && hintBoard.Moves == fewestTurns && runs.Pipes.Hints == 1 && runs.Pipes.Noises == 0,
+                  $"at the link console, H marks a tile (\"{linkStatus}\", Contribution Man: \"{StoryLines.Get("pipes.help.hint")}\"); turning each tile " +
+                  $"it marks links it in exactly the fewest turns ({hintBoard.Moves} of {fewestTurns})");
             runs.Squad.enabled = true;
 
             // Rolling domes: they follow the streets toward him at a walking pace.
@@ -1422,7 +1606,96 @@ namespace RepoCity.EditorTools
                 foreach (var p in solution) b.Press(p.x, p.y);
                 Check(!startsSolved && b.Solved && b.LitCount == PipesBoard.Size * PipesBoard.Size,
                       $"link console (Net) layout {i + 1}: starts broken, and {solution.Count} turns light every tile with no loose ends");
+                // The hints' solver against a search of every way the board links: the same fewest turns, and following
+                // its way links it.
+                var c = new PipesBoard(i);
+                int ways = LinkedWays(c, out int fewest);
+                var path = c.Shortest();
+                foreach (var p in path) c.Press(p.x, p.y);
+                Check(ways == 1 && path.Count == fewest && c.Solved && c.TurnsLeft == 0,
+                      $"link console layout {i + 1}: links exactly {ways} way; the hints' way is {path.Count} turns (a full search's fewest: {fewest}), and it links");
             }
+            // The playtest's link board (Nov 23: layout 2, 241 turns in, 1 of 25 linked), tile by tile from the screenshot.
+            var seen = new[] { 6, 10, 10, 10, 12, 3, 12, 6, 10, 12, 6, 3, 4, 2, 9, 6, 9, 2, 13, 14, 1, 11, 10, 9, 2 };
+            var played = new PipesBoard(1);
+            bool matches = true;
+            for (int k = 0; k < seen.Length; k++)
+            {
+                int x = k % PipesBoard.Size, y = k / PipesBoard.Size, turns = PipesBoard.TurnsBetween(played[x, y], seen[k]);
+                matches &= turns >= 0;
+                for (int t = 0; t < turns; t++) played.Press(x, y);
+            }
+            int playedLeft = played.TurnsLeft;
+            foreach (var p in played.Shortest()) played.Press(p.x, p.y);
+            Check(matches && playedLeft == 23 && played.Solved,
+                  $"the playtest's link board (241 turns in, 1 of 25 linked) was {playedLeft} turns from linked, and the hints' way links it");
+            // An island: on a linked board, four corner tiles turned into a closed square that links to nothing else.
+            var isle = new PipesBoard(1);
+            foreach (var p in isle.Shortest()) isle.Press(p.x, p.y);
+            bool linkedNoIsland = isle.Solved && !isle.HasIsland;
+            foreach (var (x, y, faces) in new[] { (0, 1, PipesBoard.Right | PipesBoard.Down), (1, 1, PipesBoard.Down | PipesBoard.Left),
+                                                  (0, 2, PipesBoard.Up | PipesBoard.Right), (1, 2, PipesBoard.Up | PipesBoard.Left) })
+                for (int t = PipesBoard.TurnsBetween(isle[x, y], faces); t > 0; t--) isle.Press(x, y);
+            Check(linkedNoIsland && isle.HasIsland && !isle.Lit(0, 1) && !isle.Solved,
+                  "a linked board has no island; four corners turned into a closed square make one (dark, linked only to each other)");
+        }
+
+        // Every way a link board's tiles can face that links them all, searched without PipesBoard's own solver: each
+        // tile in each distinct way it can face, row by row, meeting the tiles above and to its left and pointing nowhere
+        // off the board, then every tile reached from the source. How many ways, and the fewest turns to one.
+        static int LinkedWays(PipesBoard board, out int fewest)
+        {
+            const int n = PipesBoard.Size;
+            var faces = new int[n * n];
+            int ways = 0, best = int.MaxValue;
+            void Place(int i, int cost)
+            {
+                if (i == n * n)
+                {
+                    if (ReachesEveryTile(faces)) { ways++; best = Mathf.Min(best, cost); }
+                    return;
+                }
+                int x = i % n, y = i / n, t = board[x, y];
+                var tried = new HashSet<int>();
+                for (int k = 0; k < 4; k++, t = PipesBoard.Turn(t))
+                {
+                    if (!tried.Add(t)) continue; // fewer turns face this way already
+                    bool up = (t & PipesBoard.Up) != 0, right = (t & PipesBoard.Right) != 0, down = (t & PipesBoard.Down) != 0, left = (t & PipesBoard.Left) != 0;
+                    if ((y == 0 && up) || (y == n - 1 && down) || (x == 0 && left) || (x == n - 1 && right)) continue;
+                    if (x > 0 && left != ((faces[i - 1] & PipesBoard.Right) != 0)) continue;
+                    if (y > 0 && up != ((faces[i - n] & PipesBoard.Down) != 0)) continue;
+                    faces[i] = t;
+                    Place(i + 1, cost + k);
+                }
+            }
+            Place(0, 0);
+            fewest = best;
+            return ways;
+        }
+
+        // From the source through pipe ends that meet (the search keeps every end on the board and met), every tile.
+        static bool ReachesEveryTile(int[] faces)
+        {
+            const int n = PipesBoard.Size;
+            var seen = new bool[n * n];
+            var stack = new Stack<int>();
+            int source = PipesBoard.SourceCell.y * n + PipesBoard.SourceCell.x, count = 1;
+            seen[source] = true;
+            stack.Push(source);
+            while (stack.Count > 0)
+            {
+                int i = stack.Pop(), x = i % n, y = i / n;
+                foreach (var (bit, dx, dy) in new[] { (PipesBoard.Up, 0, -1), (PipesBoard.Right, 1, 0), (PipesBoard.Down, 0, 1), (PipesBoard.Left, -1, 0) })
+                {
+                    if ((faces[i] & bit) == 0) continue;
+                    int j = (y + dy) * n + x + dx;
+                    if (seen[j]) continue;
+                    seen[j] = true;
+                    count++;
+                    stack.Push(j);
+                }
+            }
+            return count == n * n;
         }
 
         // Lights Out over GF(2): the presses that clear this board, found without its stored solution (null if none).
