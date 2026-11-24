@@ -131,6 +131,7 @@ namespace RepoCity.Run
             Squad.Spotting += OnSpotted;
             Squad.Losing += _ => Say("ow.lost", 2.5f, 10f);
             Squad.Waiting += _ => Say("ow.door", 3.5f, 15f);
+            if (game.Comm != null) game.Comm.Spoke += OnSpoke; // the Logbook keeps every line he says
             // The Integrity look: URP's own vignette, desaturation, color fringes and grain, stronger as Integrity falls.
             var profile = Resources.Load<UnityEngine.Rendering.VolumeProfile>("IntegrityProfile");
             if (profile != null)
@@ -248,6 +249,7 @@ namespace RepoCity.Run
             revertReady = 0f;
             Alarms = 0;
             Said.Clear();
+            ResetGuide();
             ResetTutorialRun();
             runGraph = null;
             exitsPending = false;
@@ -456,6 +458,7 @@ namespace RepoCity.Run
             UpdateMarkers();
             UpdateWeight();
             UpdateRoam();
+            UpdateGuide();
         }
 
         // The weight rule: over 6 units he's slow and can't ride. Said once a run, when it first bites.
@@ -832,8 +835,6 @@ namespace RepoCity.Run
             LastReport = extracted
                 ? $"EXTRACTED   {record?.message}\nRun time {Clock(s.Elapsed)} of {Clock(s.Length)}   Integrity {s.Integrity}   +{record?.score} score"
                 : $"WORKING TREE DISCARDED: {why}\nBanked progress is safe.";
-            // An abandoned run that carried nothing just gets a line; anything else gets the screen.
-            bool screen = extracted || s.End != RunEnd.Abandoned || (record != null && (record.items.Count > 0 || record.repairs.Count > 0));
             RemoveExits();
             ClearPages();
             ClearShard();
@@ -844,15 +845,18 @@ namespace RepoCity.Run
             Prompt = null;
             if (OfferOpen) { hud.SetScreen(""); OfferOpen = false; }
             SetGlitch(extracted ? 0f : 0.35f); // a last burst as the world rewrites him
-            yield return game.ReturnToHub(screen ? "" : LastReport, 6f);
+            yield return game.ReturnToHub("", 6f);
             SetGlitch(0f);
             s.Returned();
             RefreshTerminals(); // a mission just done may have opened one
-            var his = new List<(string, string)>(); // what Contribution Man says over the screen
-            if (screen) yield return ShowScreen(extracted ? CommitLog(record, his) : LossReport(record, why, his), his.ToArray());
-            // Mission 8: the commit screen's choice, its ending and the credits (RunDirector.Ending.cs).
+            // No report screen: the report goes into the Logbook, a line off to the side says so, and he gives the
+            // short end brief (RunDirector.Logbook.cs).
+            FileReport(record, extracted, why, out var endLines);
+            ResetGuide();
+            // Mission 8: straight to the choice of what goes into Main, its ending and the credits (RunDirector.Ending.cs).
             var finale = extracted && record != null ? MissionBook.Get(record.mission) : null;
             if (finale != null && finale.ending && s.MissionCompleted) yield return Ending(record, finale);
+            else foreach (var id in endLines) Speak(id, 4f);
         }
 
         string CommitLog(RunRecord r, List<(string, string)> his)
@@ -877,7 +881,7 @@ namespace RepoCity.Run
                 // The mission's debrief, in his comm box over the screen (in place of the usual line).
                 foreach (var line in m.debrief ?? new string[0])
                 {
-                    string id = line == "m6.debrief.1" && WorldBook.Caught(Store.Data, "r4") >= 3 && StoryLines.Has("m6.debrief.alt") ? "m6.debrief.alt" : line;
+                    string id = DebriefLine(line);
                     His(his, id);
                     // (twist), only if it's switched on: after the first debrief line, who wrote the report.
                     if (id == $"{m.id}.debrief.1")
@@ -900,6 +904,10 @@ namespace RepoCity.Run
         {
             if (StoryLines.Has(id)) his.Add((id, StoryLines.Get(id)));
         }
+
+        // A debrief line, or mission 6's other first line when Repo Man already caught the rumor it confirms.
+        string DebriefLine(string line) =>
+            line == "m6.debrief.1" && WorldBook.Caught(Store.Data, "r4") >= 3 && StoryLines.Has("m6.debrief.alt") ? "m6.debrief.alt" : line;
 
         string LossReport(RunRecord r, string why, List<(string, string)> his)
         {
@@ -1192,13 +1200,6 @@ namespace RepoCity.Run
                   (s.Contracts.Count > 1 ? $" (and {s.Contracts.Count - 1} more)" : "") + ". Follow the red beacon; it opens the extraction point.";
             return $"{(s.Drill ? "DRILL" : "RUN")} STARTED: {Clock(s.Length)} on the clock in {city}.\n" + task +
                    "\nRepairs are uncommitted until you extract." + cameOut;
-        }
-
-        /// <summary>Arriving for a run: the story mission's arrival line, in his comm box (its toast has the rest).</summary>
-        public void SayArrival()
-        {
-            var m = Session.Mission;
-            if (m != null && !string.IsNullOrEmpty(m.arrive)) Speak(m.arrive, 4f);
         }
 
         /// <summary>A story mission's line after a repair lands (mission 1's "m1.fixed"), in his comm box ("" if none).</summary>

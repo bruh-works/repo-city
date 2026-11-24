@@ -223,14 +223,7 @@ namespace RepoCity.Run
         {
             string context = null;
             var lines = new List<(string, string)>();
-            if (Tab == DispatchTab.Story && next != null)
-            {
-                context = $"dispatch.story.{next.id}";
-                string repo = MissionRepo(next), city = CityName(next.city);
-                foreach (var id in next.brief)
-                    if (StoryLines.Has(id)) lines.Add((id, StoryLines.Get(id, ("repo", repo), ("city", city))));
-            }
-            else if (Tab == DispatchTab.Story && (Store.Data.ending == "published" || Store.Data.ending == "kept"))
+            if (Tab == DispatchTab.Story && (Store.Data.ending == "published" || Store.Data.ending == "kept"))
             {
                 context = "dispatch.story.after";
                 His(lines, "end.after");

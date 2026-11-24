@@ -1,5 +1,5 @@
 {
- "source": "story/Mission script.md (batch 1), written in the planning session; batch 2 (missions 5-8, side content, the rest of the report) added Nov 22, 2026 from story/Mission script batch 2.md. Its (twist) lines are here but stay off until \"twist\" is true: the user's call. The tut.* lines are the tutorial's, and the m3.help.* and pipes.help.* lines Contribution Man's help at the merge and link consoles, with puzzle.nohint for the no-hint bonus (Nov 23, 2026), written in the build session",
+ "source": "story/Mission script.md (batch 1), written in the planning session; batch 2 (missions 5-8, side content, the rest of the report) added Nov 22, 2026 from story/Mission script batch 2.md. Its (twist) lines are here but stay off until \"twist\" is true: the user's call. The tut.* lines are the tutorial's, and the m3.help.* and pipes.help.* lines Contribution Man's help at the merge and link consoles, with puzzle.nohint for the no-hint bonus (Nov 23, 2026), written in the build session; the *.start, m5.end, run.*, hub.bugs, ctx.*, hint.* and lm.* lines are his short start and end briefs, his hints when stuck and his word on what's near (Nov 24, 2026), written in the build session",
  "twist": false,
  "lines": [
   {
@@ -1509,6 +1509,426 @@
   {
    "id": "shard.weaver.sig",
    "text": "Signed with the Weaver's key."
+  },
+  {
+   "id": "m1.start",
+   "text": "Six minutes in Toronto. Fix the crack under the red beacon, then push it home from the gold ring."
+  },
+  {
+   "id": "m1.start.2",
+   "text": "The push is twenty seconds of holding E. Stay in the ring till it's done."
+  },
+  {
+   "id": "m2.start",
+   "text": "One crack in Palo Alto, under the red beacon. Patch it, then push from any uplink."
+  },
+  {
+   "id": "m2.start.2",
+   "text": "Two Overwriters on patrol. If one sees you, break its line of sight. F reverts if it gets close."
+  },
+  {
+   "id": "m3.start",
+   "text": "The crack's a merge conflict. Get to the console under the red beacon."
+  },
+  {
+   "id": "m3.start.2",
+   "text": "Make every light match, all on or all off. Bad merges are loud, so think before you press."
+  },
+  {
+   "id": "m4.start",
+   "text": "Three report pages, under the pale beams. Get all three, then pick your uplink."
+  },
+  {
+   "id": "m4.start.2",
+   "text": "The far uplink shuts when the overwrite starts. Don't leave it to the last minute."
+  },
+  {
+   "id": "m5.start",
+   "text": "Relink the relay tower under the red beacon. Its console pays a Dependency Key."
+  },
+  {
+   "id": "m5.start.2",
+   "text": "The near uplink takes that key. Without it, you're pushing from further out."
+  },
+  {
+   "id": "m6.start",
+   "text": "Silence the Grounded mast on Dubai Opera, under the red light. Then any uplink."
+  },
+  {
+   "id": "m6.start.2",
+   "text": "Rumor storms roll down the streets. See which street one's on and take another."
+  },
+  {
+   "id": "m7.start",
+   "text": "The Weaver's Core Shard is in Sydney Tower, under the violet beam. Carry it to an uplink."
+  },
+  {
+   "id": "m7.start.2",
+   "text": "Everything wakes when you lift it. Know your way to an uplink before you do."
+  },
+  {
+   "id": "m8.start",
+   "text": "Page 14 is in the monument tower, under the pale beam. Find it and bring it home."
+  },
+  {
+   "id": "m5.end",
+   "text": "The relay remembered. Page 14 crossed it once, before the leak, addressed to the Weaver."
+  },
+  {
+   "id": "run.start.contract",
+   "text": "Contract's under the red beacon. Fix it and the uplink opens. Every extra crack is extra memory."
+  },
+  {
+   "id": "run.start.open",
+   "text": "Nothing to fix this time. The uplink's already open: follow the gold marker."
+  },
+  {
+   "id": "run.contract.done",
+   "text": "That's one. There's more on the contract if you want the memory."
+  },
+  {
+   "id": "run.contract.last",
+   "text": "That's the whole contract. Get it home."
+  },
+  {
+   "id": "run.extract.open",
+   "text": "That's opened the uplinks. Follow the gold marker and push."
+  },
+  {
+   "id": "hub.bugs",
+   "text": "I'm out finding bugs. Red beacons mark them: go in, find the bug, press E."
+  },
+  {
+   "id": "ctx.crack",
+   "text": "That's the cracked repo. Go in, find the bug, press E."
+  },
+  {
+   "id": "ctx.dome",
+   "text": "Red dome. Forged street. It eats Integrity, so go round."
+  },
+  {
+   "id": "ctx.mast",
+   "text": "Grounded mast. It's loud, and loud brings Overwriters."
+  },
+  {
+   "id": "ctx.overwriter",
+   "text": "Overwriter, close. Stay out of its sight, or F to revert if it gets on you."
+  },
+  {
+   "id": "ctx.extract",
+   "text": "There's the uplink. Stand in the ring and hold E till the push is done."
+  },
+  {
+   "id": "ctx.arcade",
+   "text": "STREAKFALL. Nomads play it between shifts. It doesn't count for anything, which is the point."
+  },
+  {
+   "id": "ctx.upgrade",
+   "text": "The Upgrade terminal. Banked score buys more memory, more Integrity, shorter pushes."
+  },
+  {
+   "id": "ctx.archive",
+   "text": "The Archive. Everything you've brought home is in there. Read it when it's quiet."
+  },
+  {
+   "id": "hint.time.3",
+   "text": "Three minutes. If you're not heading for an uplink yet, start now."
+  },
+  {
+   "id": "hint.time.1",
+   "text": "One minute! Get in a ring and push, or lose the lot."
+  },
+  {
+   "id": "hint.integrity",
+   "text": "You're coming apart. R uses a Patch Module if you've got one. Stay out of the red."
+  },
+  {
+   "id": "hint.chased",
+   "text": "It's on you. Break its line of sight: round a corner, behind a tower. F if it's close."
+  },
+  {
+   "id": "hint.extract.away",
+   "text": "Uplink's the other way. Follow the gold marker on the compass."
+  },
+  {
+   "id": "hint.run.1.1",
+   "text": "The crack's under the red beacon. The marker on the compass says how far."
+  },
+  {
+   "id": "hint.run.1.2",
+   "text": "Press M for the map. The red mark is your contract."
+  },
+  {
+   "id": "hint.run.2.1",
+   "text": "The uplinks are open. Gold marker, gold ring, hold E."
+  },
+  {
+   "id": "hint.run.2.2",
+   "text": "Press M if you're turned around. Any open uplink will do."
+  },
+  {
+   "id": "hint.free.1",
+   "text": "Your lead's marker is on the compass. M shows it on the map."
+  },
+  {
+   "id": "hint.free.2",
+   "text": "No clock here. Take the long way if you like. The marker will wait."
+  },
+  {
+   "id": "hint.m1.1.1",
+   "text": "Follow the red beacon. The crack's inside that tower: find the bug and press E."
+  },
+  {
+   "id": "hint.m1.1.2",
+   "text": "Lost? M opens the map. The red mark's the crack."
+  },
+  {
+   "id": "hint.m1.2.1",
+   "text": "It's patched. Now the gold ring: stand in it and hold E."
+  },
+  {
+   "id": "hint.m1.2.2",
+   "text": "Stay in the ring the whole twenty seconds. Step out and the push stops."
+  },
+  {
+   "id": "hint.m2.1.1",
+   "text": "The crack's under the red beacon. Watch the patrols and slip past behind them."
+  },
+  {
+   "id": "hint.m2.1.2",
+   "text": "M shows the map. Find a way round the patrol instead of through it."
+  },
+  {
+   "id": "hint.m2.2.1",
+   "text": "Patched. Now any uplink: follow the gold marker."
+  },
+  {
+   "id": "hint.m2.2.2",
+   "text": "If an Overwriter's between you and the ring, try another uplink."
+  },
+  {
+   "id": "hint.m3.1.1",
+   "text": "The merge console's inside the tower under the red beacon."
+  },
+  {
+   "id": "hint.m3.1.2",
+   "text": "If the lights beat you, I've left notes at the console. H shows a hint, but it costs the bonus."
+  },
+  {
+   "id": "hint.m3.2.1",
+   "text": "Clean merge. Now an uplink: follow the gold marker."
+  },
+  {
+   "id": "hint.m3.2.2",
+   "text": "Every bad merge woke something. Go round them to the ring."
+  },
+  {
+   "id": "hint.m4.1.1",
+   "text": "Pale beams mark the pages. Get close and press E."
+  },
+  {
+   "id": "hint.m4.1.2",
+   "text": "Compass gone? Read the street signs and the landmark names. They don't lie."
+  },
+  {
+   "id": "hint.m4.2.1",
+   "text": "All three. Pick your uplink: the far one closes when the overwrite starts."
+  },
+  {
+   "id": "hint.m4.2.2",
+   "text": "If the near uplinks are gone, the last one opens at the very end. It's a long push, so get there early."
+  },
+  {
+   "id": "hint.m5.1.1",
+   "text": "The relay tower's under the red beacon. The console's inside."
+  },
+  {
+   "id": "hint.m5.1.2",
+   "text": "At the console, every link has to connect. No loose ends. H shows a hint if you need one."
+  },
+  {
+   "id": "hint.m5.2.1",
+   "text": "You've got the key. The near uplink takes it."
+  },
+  {
+   "id": "hint.m5.2.2",
+   "text": "Lost the key? The far uplinks don't need one. Follow the gold marker."
+  },
+  {
+   "id": "hint.m6.1.1",
+   "text": "The mast's on the opera house. Follow the red light."
+  },
+  {
+   "id": "hint.m6.1.2",
+   "text": "Storms roll along the streets. Wait at a corner till one passes, then cross."
+  },
+  {
+   "id": "hint.m6.2.1",
+   "text": "Dead air. Now any uplink: follow the gold marker."
+  },
+  {
+   "id": "hint.m6.2.2",
+   "text": "The storms calmed down when the mast went quiet. Head for the ring."
+  },
+  {
+   "id": "hint.m7.1.1",
+   "text": "The shard's at Sydney Tower, under the violet beam. Nothing's chasing you yet."
+  },
+  {
+   "id": "hint.m7.1.2",
+   "text": "Pick your route to an uplink before you lift it. After that, it's a run."
+  },
+  {
+   "id": "hint.m7.2.1",
+   "text": "Carry it to an uplink. Over six and you're walking, so drop something if you have to."
+  },
+  {
+   "id": "hint.m7.2.2",
+   "text": "Dropped the shard? It's glowing on the street where you lost it."
+  },
+  {
+   "id": "hint.m8.1.1",
+   "text": "The monument tower's under the pale beam. Go in. They can't follow you inside."
+  },
+  {
+   "id": "hint.m8.1.2",
+   "text": "Signal's going. Read the street signs. The monument's the tallest thing in the city."
+  },
+  {
+   "id": "hint.m8.2.1",
+   "text": "Page 14's yours. Now an uplink, and keep off the wide streets."
+  },
+  {
+   "id": "hint.m8.2.2",
+   "text": "If the near uplinks are shut, the last one opens at the very end. Hold on till then."
+  },
+  {
+   "id": "lm.toronto.1",
+   "text": "CN Tower. The whole Echo's built around it. Lost? Look up."
+  },
+  {
+   "id": "lm.toronto.2",
+   "text": "Nathan Phillips Square. The Echo copied the rink. It forgot the cold."
+  },
+  {
+   "id": "lm.toronto.3",
+   "text": "St. Lawrence Market South. Earthside it's bread and cheese. In here, stalls of old commits."
+  },
+  {
+   "id": "lm.toronto.4",
+   "text": "Harbourfront Centre. The Echo stops at the water. Don't go looking for the islands."
+  },
+  {
+   "id": "lm.palo-alto.1",
+   "text": "El Palo Alto. The tall tree the city's named after. It was old before any of this was code."
+  },
+  {
+   "id": "lm.palo-alto.2",
+   "text": "Stanford Stadium. Good sightlines. That works both ways."
+  },
+  {
+   "id": "lm.palo-alto.3",
+   "text": "Historic Railroad Station. Trains still come through in the Echo. They just don't go anywhere."
+  },
+  {
+   "id": "lm.palo-alto.4",
+   "text": "HP Garage. Half the Commons started in rooms like that one."
+  },
+  {
+   "id": "lm.san-francisco.1",
+   "text": "Lombard Street. Eight hairpins. Take them slow on the board."
+  },
+  {
+   "id": "lm.san-francisco.2",
+   "text": "Coit Tower. Best view in the Echo, of the city and of whatever's coming for you."
+  },
+  {
+   "id": "lm.san-francisco.3",
+   "text": "Cable Car Turntable. They turn the cars round by hand. The Echo copied that too."
+  },
+  {
+   "id": "lm.san-francisco.4",
+   "text": "Union Square Park. Shop screens everywhere. Half the rumors in this city start on one."
+  },
+  {
+   "id": "lm.hangzhou.1",
+   "text": "Hangzhou Grand Theatre. The Relay's clearest on the river side of it."
+  },
+  {
+   "id": "lm.hangzhou.2",
+   "text": "Century Park. Wide open. Good for running, bad for hiding."
+  },
+  {
+   "id": "lm.hangzhou.3",
+   "text": "Hangzhou Olympic Sports Expo Centre Stadium. From above it's a flower. The Echo got every petal."
+  },
+  {
+   "id": "lm.hangzhou.4",
+   "text": "The city planning hall. A model of the whole city, inside a copy of the city. Don't think about it too long."
+  },
+  {
+   "id": "lm.new-york-city.1",
+   "text": "Brooklyn Bridge. Stone towers, steel cables. The Echo copied every one, and it still holds."
+  },
+  {
+   "id": "lm.new-york-city.2",
+   "text": "South Street Seaport. Old ships kept logs of who came aboard. Someone round here still does."
+  },
+  {
+   "id": "lm.new-york-city.3",
+   "text": "Chinatown. Narrow streets, lots of corners. Good for losing an Overwriter."
+  },
+  {
+   "id": "lm.new-york-city.4",
+   "text": "Manhattan Bridge. Trains on top, traffic underneath, and none of it real."
+  },
+  {
+   "id": "lm.washington-dc.1",
+   "text": "Washington Monument. The tallest thing in the city. If you're lost, walk toward it."
+  },
+  {
+   "id": "lm.washington-dc.2",
+   "text": "Old Post Office Tower. Its clock still runs. Nobody in here trusts clocks much."
+  },
+  {
+   "id": "lm.washington-dc.3",
+   "text": "National Gallery of Art. Every painting in there is a copy of a copy. Still worth a look."
+  },
+  {
+   "id": "lm.washington-dc.4",
+   "text": "Old City Hall. Thick walls, quiet steps. Good place to catch your breath."
+  },
+  {
+   "id": "lm.sydney.1",
+   "text": "Sydney Tower. The tallest thing here, and the quietest."
+  },
+  {
+   "id": "lm.sydney.2",
+   "text": "Darling Harbour. Nomads come here to sit by the water and do nothing at all."
+  },
+  {
+   "id": "lm.sydney.3",
+   "text": "ANZAC Bridge. All those cables. When the Hum's up, you can hear it in them."
+  },
+  {
+   "id": "lm.sydney.4",
+   "text": "The Rocks Square. Oldest streets in the city. Nomads say the Weaver was seen round here."
+  },
+  {
+   "id": "lm.dubai.1",
+   "text": "Burj Khalifa. The tallest tower in any Echo. You can see it from everywhere, and it sees you."
+  },
+  {
+   "id": "lm.dubai.2",
+   "text": "Dubai Fountain. Every half hour it dances. The Grounded love an audience."
+  },
+  {
+   "id": "lm.dubai.3",
+   "text": "Dubai Opera. Shaped like a dhow under sail. Loud building. The Grounded noticed."
+  },
+  {
+   "id": "lm.dubai.4",
+   "text": "Dubai Aquarium & Underwater Zoo. Windows under the water. Somebody in this city counts every one."
   }
  ]
 }

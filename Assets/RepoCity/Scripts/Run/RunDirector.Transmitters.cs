@@ -172,7 +172,7 @@ namespace RepoCity.Run
             if (missionMast && StoryLines.Has($"{mission.id}.page")) Speak($"{mission.id}.page", 4f);
             if (missionMast && mission.rolling) Field.Calm = true; // the storms were its broadcast
             Store.Save();
-            hud.Toast($"Silenced: {m.landmark}{(closed.Length > 0 ? "\n" + closed : "")}", 4f);
+            hud.Toast($"Silenced: {m.landmark}{(closed.Length > 0 ? "   " + closed : "")}", 4f);
             LastLine = doneId;
             Said.Add(LastLine);
             Session.SilencedTransmitter(m.landmark);

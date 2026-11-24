@@ -75,10 +75,18 @@ namespace RepoCity
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             hud.title = MakeText(go.transform, font, 34, TextAnchor.UpperCenter, new Vector2(0.5f, 1f), new Vector2(0, -40), new Color(0.75f, 1f, 0.8f));
             hud.prompt = MakeText(go.transform, font, 30, TextAnchor.LowerCenter, new Vector2(0.5f, 0f), new Vector2(0, 120), Color.white);
-            hud.toast = MakeText(go.transform, font, 30, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.62f), Vector2.zero, new Color(0.45f, 1f, 0.55f));
+            // Notices: one line at the top right, just under the compass and clear of the title under it and of the middle
+            // of the screen. A long one is drawn smaller (down to 15), never on a second line (OneLine joins and cuts).
+            hud.toast = MakeText(go.transform, font, 26, TextAnchor.UpperRight, new Vector2(1f, 1f), new Vector2(-30f, -98f), new Color(0.45f, 1f, 0.55f));
+            hud.toast.rectTransform.sizeDelta = new Vector2(NoticeWidth, 32f);
+            hud.toast.horizontalOverflow = HorizontalWrapMode.Wrap;
+            hud.toast.verticalOverflow = VerticalWrapMode.Truncate;
+            hud.toast.resizeTextForBestFit = true;
+            hud.toast.resizeTextMinSize = 15;
+            hud.toast.resizeTextMaxSize = 26;
             // The controls line starts past the minimap in the bottom-left corner.
             hud.help = MakeText(go.transform, font, 20, TextAnchor.LowerLeft, new Vector2(0f, 0f), new Vector2(MiniMap.Side + MiniMap.Size + 18f, 24), new Color(0.55f, 0.65f, 0.7f));
-            hud.help.text = "WASD move   Shift sprint/boost   Ctrl walk   Space jump   E interact   H hoverboard   M map   Mouse look (click to capture, Esc to release)";
+            hud.help.text = "WASD move   Shift sprint/boost   Ctrl walk   Space jump   E interact   H hoverboard   M map   L logbook   Mouse look (click to capture, Esc to release)";
             hud.menu = MakeText(go.transform, font, 30, TextAnchor.MiddleLeft, new Vector2(0.5f, 0.5f), new Vector2(-180, 0), new Color(0.75f, 1f, 0.8f));
             hud.footnote = MakeText(go.transform, font, 18, TextAnchor.LowerRight, new Vector2(1f, 0f), new Vector2(-30, 24), new Color(0.55f, 0.65f, 0.7f));
             hud.location = MakeText(go.transform, font, 32, TextAnchor.LowerRight, new Vector2(1f, 0f), new Vector2(-30, 54), new Color(0.75f, 1f, 0.8f));
@@ -166,8 +174,11 @@ namespace RepoCity
             if (!Mathf.Approximately(rt.anchoredPosition.y, y)) rt.anchoredPosition = new Vector2(0f, y);
         }
 
+        /// <summary>A notice: one line at the top right (a longer one's lines are joined and it's cut short; the whole of
+        /// anything long goes into the Logbook instead).</summary>
         public void Toast(string text, float seconds = 2.5f)
         {
+            text = OneLine(text);
             GameFonts.Set(toast, text);
             toastUntil = Time.unscaledTime + seconds;
             if (!string.IsNullOrEmpty(text)) Log(Toasts, text);
@@ -176,6 +187,37 @@ namespace RepoCity
         /// <summary>For tests: the last thousand toasts and middle panels shown, so a sweep can check that none of them
         /// carried Contribution Man's words (his go through his comm box, CommBox).</summary>
         public readonly List<string> Toasts = new List<string>(), Screens = new List<string>();
+
+        /// <summary>How long a notice can run, in characters, and how wide it can be (reference pixels).</summary>
+        public const int NoticeLength = 96;
+        public const float NoticeWidth = 900f;
+
+        /// <summary>For tests: the notice showing now ("" none) and its rectangle on the screen, in pixels from the bottom
+        /// left (the text's own width, right-aligned in its box).</summary>
+        public string NoticeText => toast.text;
+        public Rect NoticeRect
+        {
+            get
+            {
+                var c = new Vector3[4];
+                toast.rectTransform.GetWorldCorners(c);
+                float scale = toast.rectTransform.lossyScale.x, w = Mathf.Min(toast.preferredWidth * scale, c[2].x - c[0].x);
+                return new Rect(c[2].x - w, c[0].y, w, c[2].y - c[0].y);
+            }
+        }
+
+        /// <summary>A piece of text cut to at most <paramref name="max"/> characters ("..." where it's cut).</summary>
+        public static string Clip(string text, int max) =>
+            string.IsNullOrEmpty(text) || text.Length <= max ? text ?? "" : text.Substring(0, max - 3).TrimEnd() + "...";
+
+        /// <summary>Text as a notice shows it: no markup, its lines joined, cut to <see cref="NoticeLength"/>.</summary>
+        public static string OneLine(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return text;
+            var t = System.Text.RegularExpressions.Regex.Replace(text, "<[^>]+>", "").Replace("\r", "");
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"\s*\n\s*", "   ").Trim();
+            return t.Length <= NoticeLength ? t : t.Substring(0, NoticeLength - 3).TrimEnd() + "...";
+        }
 
         static void Log(List<string> log, string text)
         {

@@ -1,6 +1,10 @@
 using System;
+using System.Collections.Generic;
+using System.Text;
+using RepoCity.Run;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
@@ -8,8 +12,10 @@ namespace RepoCity
 {
     /// <summary>
     /// The title screen (New Game, Controls, Credits, Quit) over the live city, and the pause menu (Esc or Start):
-    /// Resume, Controls, Back to Title. Built in code, like the HUD. Works with the mouse, the keyboard
+    /// Resume, Logbook, Controls, Music, Back to Title. Built in code, like the HUD. Works with the mouse, the keyboard
     /// (arrows or WASD, Enter) and a gamepad (d-pad or stick, A to choose, B to go back).
+    /// The Logbook (also L during play): one entry per run or visit to a real city, newest first; each with its whole
+    /// brief, what was seen on the way, every line Contribution Man said, the report and what it opened.
     /// </summary>
     public class MainMenu : MonoBehaviour
     {
@@ -25,7 +31,7 @@ namespace RepoCity
         bool controlsFromPause;
 
         public bool IsOpen => backdrop.activeSelf;
-        public bool InSubPanel => controls.activeSelf || credits.activeSelf;
+        public bool InSubPanel => controls.activeSelf || credits.activeSelf || logbook.activeSelf;
 
         public static MainMenu Create(string bakedLine)
         {
@@ -103,6 +109,7 @@ namespace RepoCity
                 { "Consoles: press, turn", "Click it, or move and E", "D-pad, then A" },
                 { "Consoles: undo, hint", "Right click or Z, H", "LB, RB" },
                 { "Map, set a waypoint", "M or Tab, then click", "View, then A" },
+                { "Logbook: briefs, reports", "L, or pause", "Start, then Logbook" },
                 { "Search the map", "/ on the map, then type", "View, then D-pad and X" },
                 { "Pause", "Esc", "Start" },
                 { "Frame rate", "F3", "" },
@@ -110,9 +117,9 @@ namespace RepoCity
             for (int r = 0; r < rows.GetLength(0); r++)
                 for (int c = 0; c < 3; c++)
                     Label(controls.transform, rows[r, c], 24, r == 0 ? Dim : (c == 0 ? Ink : Green), new Vector2(156 + c * 300, 292 - r * 30));
-            Label(controls.transform, "Dispatch, the green console on the plaza, sends you on missions. Fix or find what it asks,", 22, Dim, new Vector2(156, -296));
-            Label(controls.transform, "then hold E in an uplink's ring to extract. Free roam (a map table) has no clock.", 22, Dim, new Vector2(156, -326));
-            controlsBack = Button(controls.transform, "Back", new Vector2(156, -400), () => { if (controlsFromPause) ShowPause(); else ShowTitle(); });
+            Label(controls.transform, "Dispatch, the green console on the plaza, sends you on missions. Fix or find what it asks,", 22, Dim, new Vector2(156, -322));
+            Label(controls.transform, "then hold E in an uplink's ring to extract. Free roam (a map table) has no clock.", 22, Dim, new Vector2(156, -352));
+            controlsBack = Button(controls.transform, "Back", new Vector2(156, -425), () => { if (controlsFromPause) ShowPause(); else ShowTitle(); });
 
             // Credits.
             credits = Group(backdrop.transform, "Credits");
@@ -133,16 +140,19 @@ namespace RepoCity
             pause = Group(backdrop.transform, "Pause");
             Label(pause.transform, "PAUSED", 72, Green, new Vector2(150, 200));
             var resume = Button(pause.transform, "Resume", new Vector2(156, 60), () => onResume?.Invoke());
-            var pauseControls = Button(pause.transform, "Controls", new Vector2(156, -30), () => ShowControls(true));
+            var openLog = Button(pause.transform, "Logbook", new Vector2(156, -30), () => ShowLogbook(false));
+            var pauseControls = Button(pause.transform, "Controls", new Vector2(156, -120), () => ShowControls(true));
             Selectable musicToggle = null;
-            musicToggle = Button(pause.transform, MusicLabel, new Vector2(156, -120), () =>
+            musicToggle = Button(pause.transform, MusicLabel, new Vector2(156, -210), () =>
             {
                 GameMusic.On = !GameMusic.On;
                 musicToggle.GetComponentInChildren<Text>().text = MusicLabel;
             });
-            var toTitle = Button(pause.transform, "Back to Title", new Vector2(156, -210), () => onBackToTitle?.Invoke());
-            Chain(resume, pauseControls, musicToggle, toTitle);
+            var toTitle = Button(pause.transform, "Back to Title", new Vector2(156, -300), () => onBackToTitle?.Invoke());
+            Chain(resume, openLog, pauseControls, musicToggle, toTitle);
             pauseFirst = resume;
+
+            BuildLogbook(root);
         }
 
         /// <summary>The credits, for the title screen's Credits page and the roll after the ending: what, and whose.</summary>
@@ -186,21 +196,247 @@ namespace RepoCity
         public void Hide()
         {
             backdrop.SetActive(false);
+            logbook.SetActive(false);
             EventSystem.current?.SetSelectedGameObject(null);
         }
 
-        /// <summary>B or Esc inside Controls or Credits: back to the screen that opened it.</summary>
+        /// <summary>B or Esc inside Controls, Credits or the Logbook: back to the screen that opened it (the Logbook opened
+        /// with L goes straight back to play).</summary>
         public void Back()
         {
             if (controls.activeSelf) { if (controlsFromPause) ShowPause(); else ShowTitle(); }
             else if (credits.activeSelf) ShowTitle();
+            else if (logbook.activeSelf) { if (logbookFromKey) onResume?.Invoke(); else ShowPause(); }
         }
 
         void Show(GameObject group, Selectable first)
         {
             backdrop.SetActive(true);
-            foreach (var g in new[] { title, controls, credits, pause }) g.SetActive(g == group);
-            EventSystem.current?.SetSelectedGameObject(first.gameObject);
+            foreach (var g in new[] { title, controls, credits, pause, logbook }) g.SetActive(g == group);
+            EventSystem.current?.SetSelectedGameObject(first != null ? first.gameObject : null);
+        }
+
+        // ---------- the Logbook ----------
+
+        /// <summary>Where the Logbook's entries come from, oldest first (RunDirector.Logbook); RepoCityGame sets it.</summary>
+        public Func<List<LogEntry>> logbookSource;
+
+        const int LogRows = 9;
+        // His name in the Logbook, in his comm box's cyan (CommBox.Cyan); the headings in the game's green.
+        const string HisName = "<color=#80e3ff>Contribution Man:</color>";
+        static readonly System.Text.RegularExpressions.Regex HisLine = new System.Text.RegularExpressions.Regex("(?m)^Contribution Man:");
+
+        GameObject logbook;
+        readonly List<Image> logRows = new List<Image>();
+        readonly List<Text> logTitles = new List<Text>(), logSubs = new List<Text>();
+        Text logText, logCount;
+        RectTransform logList;
+        ScrollRect logScroll;
+        readonly List<LogEntry> logEntries = new List<LogEntry>(); // newest first
+        int logSel, logFirst;
+        bool logbookFromKey;
+
+        public bool LogbookOpen => logbook != null && logbook.activeSelf;
+        /// <summary>For tests: the entry showing, its index (0 the newest), and how many there are.</summary>
+        public string LogbookText => logText != null ? logText.text : "";
+        public int LogbookSelected => logSel;
+        public int LogbookCount => logEntries.Count;
+        /// <summary>For tests: how far down the entry is scrolled (0 the top, 1 the bottom), and whether it's longer than the page.</summary>
+        public float LogbookScrolled => logScroll != null ? 1f - logScroll.verticalNormalizedPosition : 0f;
+        public bool LogbookScrolls => logScroll != null && logScroll.content.rect.height > logScroll.viewport.rect.height + 1f;
+
+        /// <summary>The Logbook, from the pause menu (or with L during play: then Back resumes).</summary>
+        public void ShowLogbook(bool fromKey)
+        {
+            logbookFromKey = fromKey;
+            logEntries.Clear();
+            var all = logbookSource?.Invoke();
+            if (all != null) for (int i = all.Count - 1; i >= 0; i--) logEntries.Add(all[i]);
+            logFirst = 0;
+            Show(logbook, null);
+            SelectEntry(0);
+        }
+
+        /// <summary>For tests and the list's rows: show this entry (0 the newest).</summary>
+        public void SelectEntry(int index)
+        {
+            logSel = Mathf.Clamp(index, 0, Mathf.Max(0, logEntries.Count - 1));
+            if (logSel < logFirst) logFirst = logSel;
+            if (logSel >= logFirst + LogRows) logFirst = logSel - LogRows + 1;
+            for (int i = 0; i < LogRows; i++)
+            {
+                int n = logFirst + i;
+                bool there = n < logEntries.Count;
+                logRows[i].gameObject.SetActive(there);
+                if (!there) continue;
+                var e = logEntries[n];
+                logRows[i].color = n == logSel ? new Color(0.08f, 0.36f, 0.16f, 0.95f) : new Color(0.03f, 0.05f, 0.07f, 0.85f);
+                logTitles[i].text = e.title;
+                logSubs[i].text = $"{e.city}   ·   {e.when}{(e.report.Length == 0 ? "   ·   in progress" : "")}";
+            }
+            logCount.text = logEntries.Count == 0 ? "" : $"{logSel + 1} of {logEntries.Count}";
+            logText.text = logEntries.Count == 0
+                ? "Nothing here yet.\n\nEvery run, and every visit to a real city, gets a page: Contribution Man's whole brief, what you found on the way, everything he said, and the report when you get home."
+                : EntryText(logEntries[logSel]);
+            Canvas.ForceUpdateCanvases();
+            logScroll.verticalNormalizedPosition = 1f;
+        }
+
+        // One entry, the way the Logbook shows it: the title and where and when, then its brief, what was seen on the way,
+        // what he said, the report (the commit log or the loss report as it was) and what it opened.
+        static string EntryText(LogEntry e)
+        {
+            var sb = new StringBuilder();
+            sb.Append($"<size=34><color=#39d353>{e.title}</color></size>\n");
+            sb.Append($"<color=#8ca6b3>{e.city}   ·   {e.when}</color>\n");
+            void Section(string name) => sb.Append($"\n<color=#39d353>{name}</color>\n");
+            if (e.brief.Length > 0) { Section("BRIEF"); sb.Append(HisLine.Replace(e.brief.TrimEnd(), HisName)).Append('\n'); }
+            if (e.notes.Count > 0)
+            {
+                Section("ON THE WAY");
+                foreach (var n in e.notes) sb.Append(n).Append("\n\n");
+            }
+            if (e.said.Count > 0)
+            {
+                Section("WHAT HE SAID");
+                foreach (var s in e.said) sb.Append($"{HisName} \"{s}\"\n");
+            }
+            Section("REPORT");
+            sb.Append(e.report.Length > 0 ? HisLine.Replace(e.report, HisName) : "<color=#8ca6b3>Still out there: the report comes when you're home.</color>").Append('\n');
+            if (e.unlocked.Length > 0 && !e.report.Contains("Unlocked:")) { Section("UNLOCKED"); sb.Append($"<color=#ffd27a>{e.unlocked}</color>\n"); }
+            return sb.ToString().TrimEnd();
+        }
+
+        void BuildLogbook(Transform root)
+        {
+            // Its own page over the whole screen (the backdrop is only the left band).
+            logbook = Group(root, "Logbook");
+            var page = Panel(logbook.transform, "Page", new Color(0.004f, 0.016f, 0.03f, 0.985f), Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero);
+            page.GetComponent<Image>().raycastTarget = false;
+            Label(logbook.transform, "LOGBOOK", 64, Green, new Vector2(150, 445));
+            Label(logbook.transform, "W/S or the d-pad: pick a page      Wheel, PgUp/PgDn or the right stick: read      Esc or B: back",
+                  21, Dim, new Vector2(156, 385));
+
+            // The list: the newest first, nine at a time.
+            var list = new GameObject("List", typeof(RectTransform));
+            list.transform.SetParent(logbook.transform, false);
+            logList = (RectTransform)list.transform;
+            logList.anchorMin = logList.anchorMax = new Vector2(0f, 0.5f);
+            logList.pivot = new Vector2(0f, 1f);
+            logList.anchoredPosition = new Vector2(150f, 336f);
+            logList.sizeDelta = new Vector2(580f, LogRows * 76f);
+            for (int i = 0; i < LogRows; i++)
+            {
+                int row = i;
+                var go = new GameObject($"Page {i}", typeof(RectTransform), typeof(Image), typeof(Button));
+                go.transform.SetParent(list.transform, false);
+                var rt = (RectTransform)go.transform;
+                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
+                rt.anchoredPosition = new Vector2(0f, -i * 76f);
+                rt.sizeDelta = new Vector2(580f, 68f);
+                var b = go.GetComponent<Button>();
+                b.transition = Selectable.Transition.None;
+                b.navigation = new Navigation { mode = Navigation.Mode.None };
+                b.onClick.AddListener(() => SelectEntry(logFirst + row));
+                logRows.Add(go.GetComponent<Image>());
+                var t = Label(go.transform, "", 26, Ink, new Vector2(20f, 13f));
+                var s = Label(go.transform, "", 19, Dim, new Vector2(20f, -17f));
+                foreach (var x in new[] { t, s })
+                {
+                    x.horizontalOverflow = HorizontalWrapMode.Wrap;
+                    x.verticalOverflow = VerticalWrapMode.Truncate;
+                    x.rectTransform.sizeDelta = new Vector2(545f, x.fontSize * 1.35f);
+                }
+                logTitles.Add(t);
+                logSubs.Add(s);
+            }
+            logCount = Label(logbook.transform, "", 20, Dim, new Vector2(156, -372));
+            var back = Button(logbook.transform, "Back", new Vector2(150, -448), Back);
+            back.navigation = new Navigation { mode = Navigation.Mode.None };
+
+            // The page: a scrolling text on the right (the wheel scrolls it; keys and the stick in Update).
+            var frame = Panel(logbook.transform, "Entry", new Color(0.02f, 0.06f, 0.04f, 0.9f), Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero);
+            var frt = (RectTransform)frame.transform;
+            frt.offsetMin = new Vector2(780f, 92f);
+            frt.offsetMax = new Vector2(-70f, -204f);
+            frame.GetComponent<Image>().raycastTarget = false;
+            frame.AddComponent<Outline>().effectColor = new Color(Green.r, Green.g, Green.b, 0.35f);
+            var view = new GameObject("View", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
+            view.transform.SetParent(frame.transform, false);
+            var vrt = (RectTransform)view.transform;
+            vrt.anchorMin = Vector2.zero; vrt.anchorMax = Vector2.one;
+            vrt.offsetMin = new Vector2(30f, 22f); vrt.offsetMax = new Vector2(-30f, -22f);
+            view.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0f); // catches the wheel
+            var content = new GameObject("Text", typeof(RectTransform));
+            content.transform.SetParent(view.transform, false);
+            var crt = (RectTransform)content.transform;
+            crt.anchorMin = new Vector2(0f, 1f); crt.anchorMax = new Vector2(1f, 1f); crt.pivot = new Vector2(0.5f, 1f);
+            crt.sizeDelta = Vector2.zero;
+            logText = content.AddComponent<Text>();
+            logText.font = font;
+            logText.fontSize = 23;
+            logText.lineSpacing = 1.12f;
+            logText.color = Ink;
+            logText.supportRichText = true;
+            logText.alignment = TextAnchor.UpperLeft;
+            logText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            logText.verticalOverflow = VerticalWrapMode.Overflow;
+            logText.raycastTarget = false;
+            content.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            logScroll = view.GetComponent<ScrollRect>();
+            logScroll.viewport = vrt;
+            logScroll.content = crt;
+            logScroll.horizontal = false;
+            logScroll.movementType = ScrollRect.MovementType.Clamped;
+            logScroll.scrollSensitivity = 36f;
+            logScroll.inertia = false;
+        }
+
+        /// <summary>For tests: scroll the page as Page Down would (negative: up).</summary>
+        public void ScrollEntry(float pages)
+        {
+            var content = logScroll.content;
+            float view = logScroll.viewport.rect.height, extra = content.rect.height - view;
+            if (extra <= 1f) return;
+            logScroll.verticalNormalizedPosition = Mathf.Clamp01(logScroll.verticalNormalizedPosition - pages * view / extra);
+        }
+
+        void Update()
+        {
+            if (!LogbookOpen) return;
+            var kb = Keyboard.current;
+            var pad = Gamepad.current;
+            int move = 0;
+            if (kb != null)
+            {
+                if (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame) move--;
+                if (kb.sKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame) move++;
+            }
+            if (pad != null)
+            {
+                if (pad.dpad.up.wasPressedThisFrame || pad.leftStick.up.wasPressedThisFrame) move--;
+                if (pad.dpad.down.wasPressedThisFrame || pad.leftStick.down.wasPressedThisFrame) move++;
+            }
+            // The wheel over the list moves through it (over the page, the page scrolls itself).
+            var mouse = Mouse.current;
+            if (mouse != null)
+            {
+                float wheel = mouse.scroll.ReadValue().y;
+                if (Mathf.Abs(wheel) > 0.01f && RectTransformUtility.RectangleContainsScreenPoint(logList, mouse.position.ReadValue(), null)) move -= (int)Mathf.Sign(wheel);
+            }
+            if (move != 0 && logEntries.Count > 0) SelectEntry(logSel + move);
+            // Reading: Page Up / Page Down a page at a time, the right stick smoothly (paused: unscaled time).
+            float pages = 0f;
+            if (kb != null)
+            {
+                if (kb.pageUpKey.wasPressedThisFrame) pages -= 0.9f;
+                if (kb.pageDownKey.wasPressedThisFrame) pages += 0.9f;
+                if (kb.homeKey.wasPressedThisFrame) pages -= 1000f;
+                if (kb.endKey.wasPressedThisFrame) pages += 1000f;
+            }
+            float stick = pad != null ? -pad.rightStick.ReadValue().y : 0f;
+            if (Mathf.Abs(stick) > 0.2f) pages += stick * Time.unscaledDeltaTime * 1.6f;
+            if (pages != 0f) ScrollEntry(pages);
         }
 
         // ---------- building blocks ----------

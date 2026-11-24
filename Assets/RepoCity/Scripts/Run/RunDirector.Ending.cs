@@ -24,6 +24,14 @@ namespace RepoCity.Run
             dismissRequested = false;
             player.Frozen = true;
             int selected = 0, choice = -1;
+            // His debrief plays over the choice (the rest of the report is in the Logbook).
+            var debrief = new System.Collections.Generic.List<(string, string)>();
+            foreach (var id in m.debrief ?? new string[0]) His(debrief, id);
+            if (debrief.Count > 0 && game.Comm != null)
+            {
+                game.Comm.SayOver(ScreenContext, debrief.ToArray());
+                foreach (var (id, _) in debrief) { Said.Add(id); LastLine = id; }
+            }
             yield return null;
             while (choice < 0)
             {

@@ -46,6 +46,28 @@ namespace RepoCity.Run
         public string ending = "";
         /// <summary>STREAKFALL, the plaza's arcade machine: the best game's contributions and its best streak.</summary>
         public int arcadeBest, arcadeBestStreak;
+        /// <summary>The Logbook (the pause menu's): one entry per run or visit to a real city, oldest first, the last
+        /// <see cref="LogEntry.Keep"/> kept.</summary>
+        public List<LogEntry> logbook = new List<LogEntry>();
+    }
+
+    /// <summary>
+    /// One entry in the Logbook: a run (a story mission, a contract run) or a visit to a real city in free roam. What a
+    /// mission's brief and report said in full, what it opened, every line Contribution Man said during it, and the long
+    /// things seen on the way (report pages, Relay packets, broadcasts), which play shows only a line of.
+    /// </summary>
+    [Serializable]
+    public class LogEntry
+    {
+        /// <summary>How many entries the save keeps.</summary>
+        public const int Keep = 40;
+        public int runId;
+        /// <summary>"mission", "contract" or "free".</summary>
+        public string kind = "";
+        public string title = "", city = "", when = "";
+        public string brief = "", report = "", unlocked = "";
+        public List<string> said = new List<string>();
+        public List<string> notes = new List<string>();
     }
 
     [Serializable]

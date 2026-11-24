@@ -123,9 +123,10 @@ namespace RepoCity.Run
                 castsHeard.Add(m.id);
                 var def = MastDefFor(m.landmark);
                 string cast = def != null && StoryLines.Has(def.cast) ? StoryLines.Get(def.cast) : "";
-                // The broadcast is the Grounded's (a toast); what Contribution Man says about it is his.
+                // The broadcast is the Grounded's (a line off to the side, the whole of it in the Logbook); what Contribution
+                // Man says about it is his.
                 if (!Store.Data.seen.Contains("tx.first")) { Store.Data.seen.Add("tx.first"); Store.Save(); Speak("tx.first", 5f); }
-                if (cast.Length > 0) { hud.Toast(Wrap(cast, 72), 6f); LastLine = def.cast; Said.Add(LastLine); }
+                if (cast.Length > 0) { Notice(cast, $"GROUNDED RADIO at {m.landmark}", 6f); LastLine = def.cast; Said.Add(LastLine); }
             }
         }
 
@@ -346,7 +347,8 @@ namespace RepoCity.Run
             if (!ArchiveBook.File(d, p.id)) return false;
             GameSounds.Play("pickup");
             if (!d.seen.Contains("rumor.first")) { d.seen.Add("rumor.first"); Speak("rumor.first", 5f); }
-            string src = StoryLines.Has(p.id + ".src") ? $"\n<size=22>{StoryLines.Get(p.id + ".src")}</size>" : "";
+            string src = StoryLines.Has(p.id + ".src") ? StoryLines.Get(p.id + ".src") : "";
+            string words = StoryLines.Get(p.id) + (src.Length > 0 ? $"\n{src}" : "");
             string more = "";
             string topic = p.id.Contains(".p") && !p.id.StartsWith("rumor.") ? p.id.Substring(0, p.id.IndexOf('.')) : null;
             var rumor = topic != null ? WorldBook.Rumor(topic) : null;
@@ -354,12 +356,13 @@ namespace RepoCity.Run
             {
                 OpenLead(rumor.side);
                 int n = WorldBook.Caught(d, topic);
-                more = "\n" + StoryLines.Get("rumor.hud", ("topic", rumor.title), ("n", n.ToString()));
-                if (n >= 3) { Store.Save(); FinishRumor(rumor); return true; }
+                more = StoryLines.Get("rumor.hud", ("topic", rumor.title), ("n", n.ToString()));
+                if (n >= 3) { Store.Save(); Note(words); FinishRumor(rumor); return true; }
             }
             Store.Save();
-            // The packet is the Relay's (a toast); "caught" is his.
-            hud.Toast($"{Wrap(StoryLines.Get(p.id), 72)}{src}{more}", 7f);
+            // The packet is the Relay's: the whole of it into the Logbook (it's in the Archive too), a line off to the side;
+            // "caught" is his.
+            Notice(words, "RELAY PACKET", 7f, more);
             Speak("rumor.caught", 2.5f);
             LastLine = p.id;
             Said.Add(p.id);
@@ -375,7 +378,7 @@ namespace RepoCity.Run
             d.banked[(int)ItemKind.DependencyKey]++;
             CompleteSide(r.side, out string doneLine, out string closed);
             Store.Save();
-            hud.Toast($"{tag}: {r.title}\n{(closed.Length > 0 ? closed + "\n" : "")}+1 Dependency Key", 6f);
+            hud.Toast($"{tag}: {r.title}   {(closed.Length > 0 ? closed + "   " : "")}+1 Dependency Key", 6f);
             // The verdict, the side mission's line and the stash are his.
             Speak(r.topic + ".verdict", 6f);
             if (doneLine.Length > 0) Speak(doneLine, 4.5f);
@@ -420,7 +423,9 @@ namespace RepoCity.Run
             ghostMet = true;
             // The ghost's words are a toast; what Contribution Man says about ghosts is his.
             if (!d.seen.Contains("ghost.first")) { d.seen.Add("ghost.first"); Store.Save(); Speak("ghost.first", 6f); }
-            hud.Toast($"{ghostDef.name}: \"{StoryLines.Get($"ghost.{ghostDef.city}.intro")}\"", 6f);
+            string intro = $"{ghostDef.name}: \"{StoryLines.Get($"ghost.{ghostDef.city}.intro")}\"";
+            Note(intro);
+            hud.Toast(intro, 6f);
             LastLine = $"ghost.{ghostDef.city}.intro";
             Said.Add(LastLine);
             OpenLead(ghostDef.side);
@@ -463,7 +468,14 @@ namespace RepoCity.Run
             // Repo Man caught up: its line for this stop, then on to the next (or its memory, at the last).
             int step = ghostStep;
             string line = $"ghost.{ghostDef.city}.stop.{step + 1}";
-            if (StoryLines.Has(line)) { hud.Toast($"{ghostDef.name}: \"{StoryLines.Get(line)}\"", 5f); LastLine = line; Said.Add(line); }
+            if (StoryLines.Has(line))
+            {
+                string words = $"{ghostDef.name}: \"{StoryLines.Get(line)}\"";
+                Note(words);
+                hud.Toast(words, 5f);
+                LastLine = line;
+                Said.Add(line);
+            }
             if (step + 1 < ghostDef.stops.Length) MoveGhost(step + 1);
             else FinishGhost();
         }
@@ -483,7 +495,8 @@ namespace RepoCity.Run
             d.banked[(int)ItemKind.PatchModule]++;
             bool fresh = CompleteSide(ghostDef.side, out string doneLine, out string closed);
             Store.Save();
-            hud.Toast($"{(closed.Length > 0 ? closed + "\n" : "")}+1 Patch Module", 5f);
+            Note($"{ghostDef.name}'s memory (filed in the Archive): {StoryLines.Get(memory)}");
+            hud.Toast($"{(closed.Length > 0 ? closed + "   " : "")}+1 Patch Module", 5f);
             Speak(fresh && doneLine.Length > 0 ? doneLine : "ghost.end", 5f);
             Speak("stash.added", 2.5f);
             LastLine = memory;

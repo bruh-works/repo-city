@@ -198,6 +198,7 @@ namespace RepoCity
             menu = MainMenu.Create(BakedLine());
             menu.onNewGame = () => StartGame();
             menu.onResume = () => SetPaused(false);
+            menu.logbookSource = () => runs.Logbook;
             menu.onBackToTitle = BackToTitle;
             menu.onQuit = Quit;
             EnterTitle();
@@ -243,7 +244,7 @@ namespace RepoCity
             busy = false;
             // A new player gets the tutorial's hints instead (RunDirector.Tutorial.cs): to Dispatch first.
             if (runs.Store.Data.missionsDone.Count > 0)
-                hud.Toast("Contribution Man is out finding bugs.\nRed beacons mark them. Go in, find the bug, press E.", 5f);
+                runs.Speak("hub.bugs", 4f); // he's out finding bugs; red beacons mark them
         }
 
         void BeginPlay()
@@ -388,7 +389,7 @@ namespace RepoCity
                 contributionMan.Play(CodeCharacter.Action.Interact);
                 yield return new WaitForSeconds(1.1f);
                 if (interior == null && !inRealCity && city.Bugs.Highlight(d.repoIndex)) // not if Repo Man shifted away meanwhile
-                    hud.Toast($"Contribution Man found a bug in {city.City.repos[d.repoIndex].id}\n{city.Bugs.NextLabel(d.repoIndex)}", 4.5f);
+                    hud.Toast($"BUG FLAGGED: {city.City.repos[d.repoIndex].id}   {city.Bugs.NextLabel(d.repoIndex)}", 4.5f);
                 yield return new WaitForSeconds(Random.Range(12f, 20f));
             }
         }
@@ -571,19 +572,13 @@ namespace RepoCity
             {
                 // The clock starts now. With no contract to take (nothing to repair here), the exit opens right away.
                 runs.Session.Arrived(contracts);
-                hud.Toast(runs.ArrivalText(cameOut), 8f);
-                runs.SayArrival();
+                runs.BeginRun(cameOut); // the Logbook gets the whole brief; he gives the short one
                 yield break;
             }
-            // Free roam: the city and its towers stay a toast; what Contribution Man says about it goes to his comm box.
-            if (toReal)
-            {
-                hud.Toast($"{realCity.Manifest.name}: {realCity.Doors.Count} repos live here. Their map tables shift you back." + cameOut, 6f);
-                if (Run.StoryLines.Has($"arrive.{realCity.Manifest.slug}")) runs.Speak($"arrive.{realCity.Manifest.slug}", 4f);
-                runs.Speak("free.enter", 4f);
-            }
+            // Free roam: a Logbook entry for the visit, and his word on the city (or the lead being followed here).
+            if (toReal) runs.BeginVisit(realCity.Manifest.name, realCity.Manifest.slug, realCity.Doors.Count, cameOut);
             else if (to != null) hud.Toast($"{to.name} isn't ready yet. Back in Repo City.", 6f);
-            else runs.Speak("free.leave", 3f);
+            else runs.EndVisit();
         }
 
         /// <summary>
@@ -870,15 +865,14 @@ namespace RepoCity
                     ? $"+ Commit Fragment (2).   Memory {run.Memory.Used}/{run.Memory.Capacity}, uncommitted until you extract."
                     : run.PendingOffer.HasValue ? "Memory is full: replace something, or leave the Commit Fragment." : "";
                 string contract = run.ContractsDone > done ? $"Contract complete ({run.ContractsDone} of {run.Contracts.Count}). " : "";
-                hud.Toast($"Fixed {issue}\n{contract}{reward}" + (!wasOpen && run.ExtractionOpen ? "\nThe extraction point is open: follow the gold marker." : ""), 5f);
-                if (run.ContractsDone > done) runs.RepairLine(); // a story mission's word on it, in his comm box
+                runs.Repaired(issue, contract, reward, !wasOpen && run.ExtractionOpen, run.ContractsDone > done);
             }
             else if (inRealCity)
             {
                 hud.Toast($"Fixed {issue}", 3f);
                 runs.Speak("free.fix", 4.5f); // free roam: it heals, but pays nothing
             }
-            else hud.Toast($"Fixed {issue}\n+1 contribution{(city.Bugs.AllClear(insideRepo) ? "   (that's every bug here)" : "")}", 3.5f);
+            else hud.Toast($"FIXED {GameHud.Clip(issue, 48)}   +1 contribution{(city.Bugs.AllClear(insideRepo) ? "   That's every bug here" : "")}", 3.5f);
             yield return new WaitForSeconds(2.6f); // let the kneeling animation finish before walking off
             player.Frozen = false;
             busy = false;
@@ -908,14 +902,20 @@ namespace RepoCity
             bool esc = kb != null && kb.escapeKey.wasPressedThisFrame;
             bool mapKey = (kb != null && (kb.mKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame)) || (pad != null && pad.selectButton.wasPressedThisFrame);
             bool mapOpen = map != null && map.IsOpen;
+            bool logKey = kb != null && kb.lKey.wasPressedThisFrame; // the Logbook (Dispatch has L for its loadout)
             if (mapOpen)
             {
                 // The map takes Esc, Start and B for itself: they close it.
                 if (esc || mapKey || (pad != null && (pad.buttonEast.wasPressedThisFrame || pad.startButton.wasPressedThisFrame)) || !gameStarted || busy || interior != null)
                     CloseMap();
             }
-            else if (menu != null && menu.IsOpen && menu.InSubPanel && (esc || (pad != null && pad.buttonEast.wasPressedThisFrame)))
+            else if (menu != null && menu.IsOpen && menu.InSubPanel && (esc || (pad != null && pad.buttonEast.wasPressedThisFrame) || (logKey && menu.LogbookOpen)))
                 menu.Back();
+            else if (logKey && gameStarted && !paused && !busy && !runs.MenuOpen)
+            {
+                SetPaused(true);
+                menu.ShowLogbook(true);
+            }
             else if (gameStarted && (paused || !busy) && !runs.MenuOpen && (esc || (pad != null && pad.startButton.wasPressedThisFrame)))
                 SetPaused(!paused); // a run menu (Dispatch, Replace/Leave, the commit) takes Esc for itself
             else if (mapKey && !runs.MenuOpen)

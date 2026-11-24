@@ -570,15 +570,16 @@ namespace RepoCity.Run
                 // Mission 8: found inside the tower. Coming out is the hard part.
                 var m = Session.Mission;
                 string found = $"{m.id}.found";
-                hud.Toast($"ASSESSMENT 35-014, PAGE {p.n}\nThe uplinks are open.", 6f);
+                hud.Toast($"ASSESSMENT 35-014, PAGE {p.n}   The uplinks are open", 6f);
                 SayLine(found, "That's the page.", 4f);
                 StartCoroutine(ReadTowerPage(p));
                 return true;
             }
-            string doc = StoryLines.Has($"doc.35014.p{p.n}") ? $"\"{Wrap(StoryLines.Get($"doc.35014.p{p.n}"), 72)}\"\n" : "";
+            // The page's text goes into the Logbook (and the Archive); a line off to the side says what's left.
+            if (StoryLines.Has($"doc.35014.p{p.n}")) Note($"Report page {p.n}: \"{StoryLines.Get($"doc.35014.p{p.n}")}\"");
             int left = PagesLeft;
-            hud.Toast($"REPORT PAGE {p.n} OF {pages.Count}\n{doc}" +
-                      (left > 0 ? $"{left} more to find: the pale beams." : "That's all three. Pick your uplink."), left > 0 ? 6f : 7f);
+            hud.Toast($"REPORT PAGE {p.n} OF {pages.Count}   " + (left > 0 ? $"{left} more: the pale beams" : "All three: pick your uplink") + "   Page in Logbook",
+                      left > 0 ? 5f : 6f);
             LastLine = $"doc.35014.p{p.n}";
             if (left > 0) PointAtPage();
             return true;

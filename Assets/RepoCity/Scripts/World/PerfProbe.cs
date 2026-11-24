@@ -126,14 +126,15 @@ namespace RepoCity
             while (s.State != RepoCity.Run.RunState.Success && s.State != RepoCity.Run.RunState.Hub && Time.realtimeSinceStartup - t0 < 15f) yield return null;
             Time.timeScale = 1f;
             runs.TestHold = false;
-            while ((s.State != RepoCity.Run.RunState.Hub || game.Busy || !runs.ScreenOpen) && Time.realtimeSinceStartup - t0 < 30f) yield return null;
+            while ((s.State != RepoCity.Run.RunState.Hub || game.Busy || runs.ReportRun != s.RunId) && Time.realtimeSinceStartup - t0 < 30f) yield return null;
             // The save, read back fresh from the browser's localStorage.
             var reread = new RepoCity.Run.ProgressionStore(WebTestSave);
             reread.Load();
             RunLog("EXTRACTED", $"{{\"prompt\":\"{Esc(prompt)}\",\"end\":\"{s.End}\",\"inRealCity\":{(game.InRealCity ? "true" : "false")},\"report\":\"{Esc(runs.LastReport.Split('\n')[0])}\"," +
-                                $"\"commitScreen\":{(runs.ScreenText.Contains("+ Commit Fragment") ? "true" : "false")},\"banked\":{runs.Store.Data.banked[0]}," +
+                                $"\"commitReport\":{(runs.ReportText.Contains("+ Commit Fragment") ? "true" : "false")},\"noScreen\":{B(!runs.ScreenOpen)},\"endLine\":\"{CommBox.Instance?.LineId}\"," +
+                                $"\"notice\":\"{Esc(UnityEngine.Object.FindAnyObjectByType<GameHud>()?.NoticeText)}\",\"banked\":{runs.Store.Data.banked[0]}," +
                                 $"\"savedBanked\":{reread.Data.banked[0]},\"savedExtractions\":{reread.Data.extractions},\"saveWritten\":{(runs.Store.LastWriteOk ? "true" : "false")}," +
-                                $"\"mission\":\"{s.LastRecord?.mission}\",\"missionDone\":{B(reread.Data.missionsDone.Contains("m1"))},\"debrief\":{B(runs.ScreenText.Contains("MISSION 1 COMPLETE"))}}}");
+                                $"\"mission\":\"{s.LastRecord?.mission}\",\"missionDone\":{B(reread.Data.missionsDone.Contains("m1"))},\"debrief\":{B(runs.ReportText.Contains("MISSION 1 COMPLETE"))}}}");
             yield return new WaitForSecondsRealtime(0.8f);
             runs.DismissScreen();
             yield return new WaitForSecondsRealtime(0.5f);
@@ -143,9 +144,9 @@ namespace RepoCity
             RunLog("DEPLOYED", $"{{\"run\":{s.RunId},\"state\":\"{s.State}\",\"length\":{F(s.Length)}}}");
             s.SetRemaining(1.5f);
             t0 = Time.realtimeSinceStartup;
-            while ((s.State != RepoCity.Run.RunState.Hub || game.Busy || !runs.ScreenOpen) && Time.realtimeSinceStartup - t0 < 20f) yield return null;
+            while ((s.State != RepoCity.Run.RunState.Hub || game.Busy || runs.ReportRun != s.RunId) && Time.realtimeSinceStartup - t0 < 20f) yield return null;
             RunLog("FAILED", $"{{\"end\":\"{s.End}\",\"inRealCity\":{(game.InRealCity ? "true" : "false")},\"report\":\"{Esc(runs.LastReport.Split('\n')[0])}\"," +
-                             $"\"lossScreen\":{(runs.ScreenText.Contains("out of time") ? "true" : "false")},\"bankedStill\":{runs.Store.Data.banked[0]}}}");
+                             $"\"lossReport\":{(runs.ReportText.Contains("out of time") ? "true" : "false")},\"endLine\":\"{CommBox.Instance?.LineId}\",\"bankedStill\":{runs.Store.Data.banked[0]}}}");
             yield return new WaitForSecondsRealtime(0.8f);
             runs.DismissScreen();
 
@@ -181,10 +182,10 @@ namespace RepoCity
             t0 = Time.realtimeSinceStartup;
             while (s.State != RepoCity.Run.RunState.Failed && s.State != RepoCity.Run.RunState.Hub && Time.realtimeSinceStartup - t0 < 15f) yield return null;
             Time.timeScale = 1f;
-            while ((s.State != RepoCity.Run.RunState.Hub || game.Busy || !runs.ScreenOpen) && Time.realtimeSinceStartup - t0 < 30f) yield return null;
+            while ((s.State != RepoCity.Run.RunState.Hub || game.Busy || runs.ReportRun != s.RunId) && Time.realtimeSinceStartup - t0 < 30f) yield return null;
             yield return new WaitForSecondsRealtime(1.6f); // his code recompiles once he's home
             RunLog("DECOMPILED", $"{{\"end\":\"{s.End}\",\"inRealCity\":{(game.InRealCity ? "true" : "false")},\"report\":\"{Esc(runs.LastReport.Split('\n')[0])}\"," +
-                                 $"\"lossScreen\":{(runs.ScreenText.Contains("decompiled") ? "true" : "false")},\"domesLeft\":{field.Hazards.Count}," +
+                                 $"\"lossReport\":{(runs.ReportText.Contains("decompiled") ? "true" : "false")},\"domesLeft\":{field.Hazards.Count}," +
                                  $"\"skinHome\":{F(player.character.Body.sharedMaterial.GetFloat("_Integrity") * 100f)},\"bankedStill\":{runs.Store.Data.banked[0]}}}");
             yield return new WaitForSecondsRealtime(0.8f);
             runs.DismissScreen();
@@ -330,11 +331,11 @@ namespace RepoCity
             t0 = Time.realtimeSinceStartup;
             while (s.State != Run.RunState.Failed && s.State != Run.RunState.Hub && Time.realtimeSinceStartup - t0 < 15f) yield return null;
             Time.timeScale = 1f;
-            while ((s.State != Run.RunState.Hub || game.Busy || !runs.ScreenOpen) && Time.realtimeSinceStartup - t0 < 30f) yield return null;
+            while ((s.State != Run.RunState.Hub || game.Busy || runs.ReportRun != s.RunId) && Time.realtimeSinceStartup - t0 < 30f) yield return null;
             yield return new WaitForSecondsRealtime(1.6f);
             squad.HitRepoMan -= onTouch;
             RunLog("OW_LOST", $"{{\"end\":\"{s.End}\",\"touches\":{touched},\"afterPush\":{touched - touchedBefore},\"agentsLeft\":{squad.Agents.Count},\"droppedLeft\":{runs.DroppedCount},\"inRealCity\":{B(game.InRealCity)}," +
-                              $"\"lossScreen\":{B(runs.ScreenOpen && CommBox.Instance != null && CommBox.Instance.LineId == "end.decompiled")},\"bankedStill\":{runs.Store.Data.banked[0]}," +
+                              $"\"lossReport\":{B(runs.ReportText.Contains("decompiled") && runs.Said.Contains("end.decompiled"))},\"bankedStill\":{runs.Store.Data.banked[0]}," +
                               $"\"skinHome\":{F(player.character.Body.sharedMaterial.GetFloat("_Integrity") * 100f)}}}");
             yield return new WaitForSecondsRealtime(0.8f);
             runs.DismissScreen();
@@ -372,7 +373,7 @@ namespace RepoCity
                               $"\"faceOn\":{B(faceOn)},\"minimapOn\":{B(miniOn)},\"without\":{quiet.Json()},\"with\":{load.Json()}}}");
             s.SetRemaining(1.5f);
             t0 = Time.realtimeSinceStartup;
-            while ((s.State != Run.RunState.Hub || game.Busy || !runs.ScreenOpen) && Time.realtimeSinceStartup - t0 < 20f) yield return null;
+            while ((s.State != Run.RunState.Hub || game.Busy || runs.ReportRun != s.RunId) && Time.realtimeSinceStartup - t0 < 20f) yield return null;
             yield return new WaitForSecondsRealtime(0.8f);
             runs.DismissScreen();
         }
@@ -483,13 +484,16 @@ namespace RepoCity
             runs.Squad.enabled = false;
             runs.Field.enabled = false; // the pages, the uplinks and the signal on their own
             yield return new WaitForSecondsRealtime(1f);
+            CommLog("C_START", runs); // his short brief on landing (the whole one is in the Logbook)
+            yield return new WaitForSecondsRealtime(0.5f);
             yield return CommInRun(game, runs);
             int placed = runs.PagesPlaced;
             for (int i = 0; i < placed; i++) runs.TakePage(i);
             yield return new WaitForSecondsRealtime(0.5f);
             var exits = runs.Exits;
             RunLog("M4_PAGES", $"{{\"mission\":\"{s.Mission?.id}\",\"pages\":{placed},\"found\":{s.PagesFound},\"open\":{B(s.ExtractionOpen)},\"exits\":{exits.Count}," +
-                               $"\"farOpen\":{B(exits.Count > 0 && exits[0].open)},\"lastOpen\":{B(exits.Count > 1 && exits[1].open)},\"waypoint\":\"{Esc(game.ActiveWaypoint?.label)}\"}}");
+                               $"\"farOpen\":{B(exits.Count > 0 && exits[0].open)},\"lastOpen\":{B(exits.Count > 1 && exits[1].open)},\"waypoint\":\"{Esc(game.ActiveWaypoint?.label)}\"," +
+                               $"\"start\":{B(runs.Said.Contains("m4.start") && runs.Said.Contains("m4.start.2"))},\"notice\":\"{Esc(UnityEngine.Object.FindAnyObjectByType<GameHud>()?.NoticeText)}\"}}");
             yield return new WaitForSecondsRealtime(1.5f);
             s.SetRemaining(s.Length * (1f - 7f / 18f) - 1f);
             yield return new WaitForSecondsRealtime(0.8f);
@@ -528,15 +532,33 @@ namespace RepoCity
                 while (s.State != Run.RunState.Success && s.State != Run.RunState.Hub && Time.realtimeSinceStartup - t0 < 15f) yield return null;
                 Time.timeScale = 1f;
                 runs.TestHold = false;
-                while ((s.State != Run.RunState.Hub || game.Busy || !runs.ScreenOpen) && Time.realtimeSinceStartup - t0 < 30f) yield return null;
+                while ((s.State != Run.RunState.Hub || game.Busy || runs.ReportRun != s.RunId) && Time.realtimeSinceStartup - t0 < 30f) yield return null;
             }
             runs.Squad.enabled = true;
             runs.Field.enabled = true;
-            RunLog("M4_DONE", $"{{\"end\":\"{s.End}\",\"hold\":{F(s.HoldTarget)},\"done\":{B(runs.Store.Data.missionsDone.Contains("m4"))},\"screen\":{B(runs.ScreenText.Contains("MISSION 4 COMPLETE"))}," +
-                               $"\"signal\":{runs.SignalLevel},\"mapDark\":{B(game.Map != null && game.Map.Dark)},\"waypointDown\":{B(game.WaypointDown)}}}");
+            RunLog("M4_DONE", $"{{\"end\":\"{s.End}\",\"hold\":{F(s.HoldTarget)},\"done\":{B(runs.Store.Data.missionsDone.Contains("m4"))},\"report\":{B(runs.ReportText.Contains("MISSION 4 COMPLETE"))}," +
+                               $"\"endLine\":\"{CommBox.Instance?.LineId}\",\"signal\":{runs.SignalLevel},\"mapDark\":{B(game.Map != null && game.Map.Dark)},\"waypointDown\":{B(game.WaypointDown)}}}");
             yield return new WaitForSecondsRealtime(1.2f);
-            runs.DismissScreen();
-            yield return new WaitForSecondsRealtime(0.5f);
+            // The Logbook (Pause, Logbook): mission 4's whole report on the newest page.
+            var menu = UnityEngine.Object.FindAnyObjectByType<MainMenu>();
+            if (menu != null)
+            {
+                game.SetPaused(true);
+                yield return new WaitForSecondsRealtime(0.3f);
+                menu.ShowLogbook(false);
+                yield return new WaitForSecondsRealtime(0.6f);
+                RunLog("LOGBOOK", $"{{\"open\":{B(menu.LogbookOpen)},\"pages\":{menu.LogbookCount},\"report\":{B(menu.LogbookText.Contains("MISSION 4 COMPLETE"))}," +
+                                  $"\"brief\":{B(menu.LogbookText.Contains(Run.StoryLines.Get("m4.brief.2")))},\"his\":{B(menu.LogbookText.Contains("Contribution Man:"))}," +
+                                  $"\"scrolls\":{B(menu.LogbookScrolls)}}}");
+                yield return new WaitForSecondsRealtime(1.5f);
+                menu.ScrollEntry(1f);
+                yield return new WaitForSecondsRealtime(0.4f);
+                RunLog("LOGBOOK_SCROLLED", $"{{\"scrolled\":{F(menu.LogbookScrolled)}}}");
+                yield return new WaitForSecondsRealtime(0.8f);
+                menu.Back();
+                game.SetPaused(false);
+                yield return new WaitForSecondsRealtime(0.5f);
+            }
         }
 
         // 7. Free roam's side content in the browser (block 3): Toronto's mast, reading spot, ghost and the rumor packets

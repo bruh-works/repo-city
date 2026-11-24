@@ -60,6 +60,8 @@ namespace RepoCity
         }
 
         public static CommBox Instance { get; private set; }
+        /// <summary>A line of his reached the screen (its id and words): the Logbook keeps them.</summary>
+        public event System.Action<string, string> Spoke;
 
         readonly List<Entry> queue = new List<Entry>();
         readonly HashSet<string> said = new HashSet<string>(), shownIds = new HashSet<string>();
@@ -369,6 +371,10 @@ namespace RepoCity
             Begin(Make(id, text, Mode.Console, context, 0f, 0f));
         }
 
+        /// <summary>Lines in play still waiting their turn are dropped (the one on screen finishes): a run's own once it's
+        /// over, so they don't play at home, and what was waiting before a run or a visit once it starts.</summary>
+        public void DropWaiting() => queue.RemoveAll(e => e.mode == Mode.Play);
+
         /// <summary>Whether he's saying (or about to say) something for this screen or console.</summary>
         public bool Saying(string context) => (current != null && current.context == context) || queue.Exists(e => e.context == context);
 
@@ -431,6 +437,7 @@ namespace RepoCity
             flash = 1f;
             drawn = -1;
             shownIds.Add(e.id);
+            Spoke?.Invoke(e.id, e.text);
         }
 
         // How long a finished line stays in play before the next one.
