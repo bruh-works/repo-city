@@ -62,6 +62,7 @@ namespace RepoCity.Run
             Store.Data.ending = published ? "published" : "kept";
             if (r != null) r.message = StoryLines.Get(chosen);
             Store.Save();
+            RecordFinish(); // the Logbook's Records: this story, finished
             Said.Add(chosen);
             LastLine = chosen;
             GameSounds.Play("merge");

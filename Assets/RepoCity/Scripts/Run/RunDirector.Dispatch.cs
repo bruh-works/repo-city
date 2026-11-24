@@ -190,7 +190,8 @@ namespace RepoCity.Run
                 {
                     // After mission 8: the story's told; the city still needs patching.
                     sb.Append(ending == "published" ? "The story's done. Page 14 is in Main.\n\n" : "The story's done. Page 14 is in your Archive, and the rumor keeps its deadline.\n\n");
-                    sb.Append("Contracts, Travel and Leads are open.");
+                    sb.Append("Contracts, Travel and Leads are open.\n\n");
+                    sb.Append("<color=#9fd9ae>Or play the story again from mission 1, as a new game: it erases this save. This finish stays in the Logbook's Records.</color>");
                     return sb.ToString();
                 }
                 sb.Append("Every story mission so far is done. More come with the next update.\n\n");
@@ -212,6 +213,9 @@ namespace RepoCity.Run
             }
             return sb.ToString();
         }
+
+        /// <summary>Mission 8's choice is made: the story's done (the Story tab can start it over).</summary>
+        public bool StoryDone => Store.Data.ending == "published" || Store.Data.ending == "kept";
 
         /// <summary>The comm box's context for what he's saying on Dispatch's tabs ("dispatch.story.m2", "dispatch.lead.s3"; null when he's quiet).</summary>
         public string DispatchTalk { get; private set; }
@@ -279,6 +283,16 @@ namespace RepoCity.Run
             MissionDef mission = null;
             bool travel = false;
             string refused = "";
+            bool confirmOver = false, startOver = false;
+            // The story's done: E on the Story tab asks first (it erases the save), and E again starts it over.
+            bool AskOver()
+            {
+                if (confirmOver) return true;
+                confirmOver = true;
+                refused = "Start over? This erases the save: the story so far, score, upgrades, stash, the Archive and the Logbook's pages. " +
+                          "This finish stays in the Logbook's Records. E again to start over, Esc to keep playing.";
+                return false;
+            }
             yield return null; // the E that opened it doesn't also deploy
             while (DispatchOpen)
             {
@@ -299,7 +313,7 @@ namespace RepoCity.Run
                     if (pad.dpad.up.wasPressedThisFrame) step--;
                     if (pad.dpad.down.wasPressedThisFrame) step++;
                 }
-                if (side != 0) { Tab = (DispatchTab)(((int)Tab + side + TabNames.Length) % TabNames.Length); refused = ""; }
+                if (side != 0) { Tab = (DispatchTab)(((int)Tab + side + TabNames.Length) % TabNames.Length); refused = ""; confirmOver = false; }
                 if (testTab.HasValue) { Tab = testTab.Value; testTab = null; }
                 if (Tab == DispatchTab.Contracts) contractPick = Mathf.Clamp(contractPick + step, 0, byContracts.Count - 1);
                 if (Tab == DispatchTab.Travel) travelPick = Mathf.Clamp(travelPick + step, 0, byName.Count - 1);
@@ -318,7 +332,7 @@ namespace RepoCity.Run
                 else if (Tab == DispatchTab.Story)
                 {
                     sb.Append(StoryTab(next));
-                    if (next == null) action = "";
+                    if (next == null) action = StoryDone ? "E  Start the story over" : "";
                 }
                 else if (Tab == DispatchTab.Contracts)
                 {
@@ -413,6 +427,7 @@ namespace RepoCity.Run
                 {
                     testStory = false;
                     if (next != null) { mission = next; chosen = System.Array.Find(cities, c => c.slug == next.city); break; }
+                    if (Tab == DispatchTab.Story && StoryDone && AskOver()) { startOver = true; break; }
                 }
                 if (testLead != null)
                 {
@@ -445,6 +460,10 @@ namespace RepoCity.Run
                         if (chosen == null) refused = $"{next.city} isn't baked in this build.";
                         else break;
                     }
+                    else if (Tab == DispatchTab.Story && StoryDone)
+                    {
+                        if (AskOver()) { startOver = true; break; }
+                    }
                     else if (Tab == DispatchTab.Contracts) { chosen = byContracts[contractPick]; break; }
                     else if (Tab == DispatchTab.Travel) { chosen = byName[travelPick]; travel = true; break; }
                     else if (Tab == DispatchTab.Leads)
@@ -469,6 +488,7 @@ namespace RepoCity.Run
             hud.SetScreen("");
             DispatchOpen = false;
             if (terminalLabel != null) terminalLabel.SetActive(true);
+            if (startOver) { game.StartOver(); yield break; } // a new game: the save erased, the Records kept
             yield return null; // the key that closed it doesn't also do something else
             if (chosen == null) { player.Frozen = false; yield break; }
             if (travel) { game.StartCoroutine(game.Travel(chosen)); yield break; }

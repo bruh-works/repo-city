@@ -49,6 +49,35 @@ namespace RepoCity.Run
         /// <summary>The Logbook (the pause menu's): one entry per run or visit to a real city, oldest first, the last
         /// <see cref="LogEntry.Keep"/> kept.</summary>
         public List<LogEntry> logbook = new List<LogEntry>();
+        /// <summary>The Logbook's Records: each story finished on this save or the ones before it. New Game keeps them,
+        /// and nothing else.</summary>
+        public List<FinishRecord> finishes = new List<FinishRecord>();
+        /// <summary>This save's finished story is in <see cref="finishes"/> already.</summary>
+        public bool finishRecorded;
+        /// <summary>The day this save began ("" for a save from before the game kept it), and the time played on it: in
+        /// the city and not paused.</summary>
+        public string startedOn = "";
+        public float playSeconds;
+        /// <summary>Merge and link consoles solved without a hint.</summary>
+        public int noHintSolves;
+
+        /// <summary>A new save, beginning today.</summary>
+        public static SaveData Fresh() =>
+            new SaveData { startedOn = DateTime.Now.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture) };
+    }
+
+    /// <summary>
+    /// One finished story, for the Logbook's Records: when it began and finished, the ending chosen, how long it took and
+    /// what was done along the way. New Game erases the save but keeps these.
+    /// </summary>
+    [Serializable]
+    public class FinishRecord
+    {
+        public int number;
+        public string started = "", finished = "", ending = "";
+        /// <summary>Time played (0: not counted; the save began before the game kept time).</summary>
+        public float playSeconds;
+        public int missions, runs, extractions, score, upgrades, upgradesAll, sides, sidesAll, masts, archive, noHint, arcadeBest, arcadeStreak;
     }
 
     /// <summary>
@@ -128,7 +157,7 @@ namespace RepoCity.Run
             LoadNote = "";
             if (!storage.TryGetString(Key, out string json))
             {
-                Data = new SaveData();
+                Data = SaveData.Fresh();
                 return;
             }
             try
@@ -140,7 +169,7 @@ namespace RepoCity.Run
             {
                 // Keep the unreadable save next to the new one, rather than losing it.
                 storage.TrySetString(Key + ".bad", json);
-                Data = new SaveData();
+                Data = SaveData.Fresh();
                 LoadNote = $"the save couldn't be read ({e.GetType().Name}); kept it as {Key}.bad and started fresh";
             }
             Data.missionsDone ??= new List<string>();
@@ -153,6 +182,9 @@ namespace RepoCity.Run
             Data.sidesDone ??= new List<string>();
             Data.tracked ??= "";
             Data.ending ??= "";
+            Data.logbook ??= new List<LogEntry>();
+            Data.finishes ??= new List<FinishRecord>();
+            Data.startedOn ??= "";
             foreach (var unlock in Data.unlocked) ArchiveBook.FileUnlock(Data, unlock); // a mission done before the Archive
             // Saves from before the missions: the drill extracted is mission 1 done.
             if (Data.extractions > 0) MissionBook.Complete(Data, MissionBook.Get("m1"));
@@ -182,8 +214,19 @@ namespace RepoCity.Run
         {
             storage.TryDeleteKey(Key);
             storage.TryDeleteKey(Key + ".bad");
-            Data = new SaveData();
+            Data = SaveData.Fresh();
             LoadNote = "";
+        }
+
+        /// <summary>New Game: a fresh save in place of this one, keeping only the Records of finished stories.</summary>
+        public void StartOver()
+        {
+            var keep = Data.finishes ?? new List<FinishRecord>();
+            storage.TryDeleteKey(Key + ".bad");
+            Data = SaveData.Fresh();
+            Data.finishes = keep;
+            LoadNote = "";
+            Save();
         }
 
         /// <summary>For tests: store raw text as the save (to check that a broken save falls back).</summary>

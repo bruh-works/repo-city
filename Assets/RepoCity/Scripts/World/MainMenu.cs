@@ -20,18 +20,26 @@ namespace RepoCity
     public class MainMenu : MonoBehaviour
     {
         public Action onNewGame, onResume, onBackToTitle, onQuit;
+        /// <summary>New Game over a save with progress, once it's confirmed: the save is erased (the Records stay).</summary>
+        public Action onStartOver;
+        /// <summary>Whether there's a save to continue (a run played or a mission done); RepoCityGame sets it.</summary>
+        public Func<bool> hasProgress;
 
         static readonly Color Ink = new Color(0.79f, 0.97f, 0.83f);
         static readonly Color Dim = new Color(0.55f, 0.65f, 0.7f);
         static readonly Color Green = new Color(0.224f, 0.827f, 0.325f);
 
         Font font;
-        GameObject backdrop, title, controls, credits, pause;
-        Selectable titleFirst, pauseFirst, controlsBack, creditsBack;
+        GameObject backdrop, title, controls, credits, pause, confirm;
+        Selectable titleFirst, pauseFirst, controlsBack, creditsBack, confirmCancel;
+        Selectable continueButton, newGameButton, controlsButton, creditsButton, quitButton;
         bool controlsFromPause;
 
         public bool IsOpen => backdrop.activeSelf;
-        public bool InSubPanel => controls.activeSelf || credits.activeSelf || logbook.activeSelf;
+        public bool InSubPanel => controls.activeSelf || credits.activeSelf || logbook.activeSelf || confirm.activeSelf;
+        /// <summary>For tests: the title offers Continue (there's a save), and New Game's question is up.</summary>
+        public bool ContinueShown => title.activeSelf && continueButton.gameObject.activeSelf;
+        public bool ConfirmOpen => confirm.activeSelf;
 
         public static MainMenu Create(string bakedLine)
         {
@@ -77,16 +85,25 @@ namespace RepoCity
             Label(title.transform, "REPO CITY", 124, Green, new Vector2(150, 250));
             Label(title.transform, "A night city of 1,000 live GitHub repos", 34, Ink, new Vector2(156, 170));
             Label(title.transform, "Contribution Man flags the bugs. You fix them.", 26, Dim, new Vector2(156, 122));
-            var newGame = Button(title.transform, "New Game", new Vector2(156, 20), () => onNewGame?.Invoke());
-            var showControls = Button(title.transform, "Controls", new Vector2(156, -70), () => ShowControls(false));
-            var showCredits = Button(title.transform, "Credits", new Vector2(156, -160), ShowCredits);
-            Selectable last = showCredits;
+            continueButton = Button(title.transform, "Continue", new Vector2(156, 20), () => onNewGame?.Invoke());
+            newGameButton = Button(title.transform, "New Game", new Vector2(156, 20), NewGamePressed);
+            controlsButton = Button(title.transform, "Controls", new Vector2(156, -70), () => ShowControls(false));
+            creditsButton = Button(title.transform, "Credits", new Vector2(156, -160), ShowCredits);
             if (Application.platform != RuntimePlatform.WebGLPlayer)
-                last = Button(title.transform, "Quit", new Vector2(156, -250), () => onQuit?.Invoke());
-            Label(title.transform, bakedLine, 20, Dim, new Vector2(156, -400));
-            Label(title.transform, "GitHub Game Off 2026  ·  theme: SHIFT", 20, Dim, new Vector2(156, -430));
-            Chain(newGame, showControls, showCredits, last);
-            titleFirst = newGame;
+                quitButton = Button(title.transform, "Quit", new Vector2(156, -250), () => onQuit?.Invoke());
+            Label(title.transform, bakedLine, 20, Dim, new Vector2(156, -410));
+            Label(title.transform, "GitHub Game Off 2026  ·  theme: SHIFT", 20, Dim, new Vector2(156, -440));
+            LayoutTitle();
+
+            // New Game over a save: it asks first.
+            confirm = Group(backdrop.transform, "Start over");
+            Label(confirm.transform, "START OVER?", 72, Green, new Vector2(150, 230));
+            Label(confirm.transform, "New Game erases this save: the story so far, the score, upgrades and stash,", 28, Ink, new Vector2(156, 140));
+            Label(confirm.transform, "the Archive and the Logbook's pages.", 28, Ink, new Vector2(156, 100));
+            Label(confirm.transform, "Every story you've finished stays in the Logbook's Records.", 28, Dim, new Vector2(156, 46));
+            var erase = Button(confirm.transform, "Erase and start", new Vector2(156, -60), () => onStartOver?.Invoke());
+            confirmCancel = Button(confirm.transform, "Keep my save", new Vector2(156, -150), ShowTitle);
+            Chain(erase, confirmCancel);
 
             // Controls.
             controls = Group(backdrop.transform, "Controls");
@@ -183,7 +200,34 @@ namespace RepoCity
 
         static string MusicLabel => GameMusic.On ? "Music: On" : "Music: Off";
 
-        public void ShowTitle() => Show(title, titleFirst);
+        public void ShowTitle()
+        {
+            LayoutTitle();
+            Show(title, titleFirst);
+        }
+
+        // The title's buttons, top down: Continue when there's a save to continue, New Game, Controls, Credits (and Quit).
+        void LayoutTitle()
+        {
+            bool cont = hasProgress?.Invoke() ?? false;
+            continueButton.gameObject.SetActive(cont);
+            var list = new List<Selectable>();
+            if (cont) list.Add(continueButton);
+            list.Add(newGameButton);
+            list.Add(controlsButton);
+            list.Add(creditsButton);
+            if (quitButton != null) list.Add(quitButton);
+            for (int i = 0; i < list.Count; i++) ((RectTransform)list[i].transform).anchoredPosition = new Vector2(156, 20 - i * 90);
+            Chain(list.ToArray());
+            titleFirst = list[0];
+        }
+
+        /// <summary>The title's New Game: straight in on a new save; over one with progress, it asks first (it erases it).</summary>
+        public void NewGamePressed()
+        {
+            if (hasProgress?.Invoke() ?? false) Show(confirm, confirmCancel);
+            else onNewGame?.Invoke();
+        }
         public void ShowPause() => Show(pause, pauseFirst);
         void ShowCredits() => Show(credits, creditsBack);
 
@@ -205,21 +249,23 @@ namespace RepoCity
         public void Back()
         {
             if (controls.activeSelf) { if (controlsFromPause) ShowPause(); else ShowTitle(); }
-            else if (credits.activeSelf) ShowTitle();
+            else if (credits.activeSelf || confirm.activeSelf) ShowTitle();
             else if (logbook.activeSelf) { if (logbookFromKey) onResume?.Invoke(); else ShowPause(); }
         }
 
         void Show(GameObject group, Selectable first)
         {
             backdrop.SetActive(true);
-            foreach (var g in new[] { title, controls, credits, pause, logbook }) g.SetActive(g == group);
+            foreach (var g in new[] { title, controls, credits, pause, logbook, confirm }) g.SetActive(g == group);
             EventSystem.current?.SetSelectedGameObject(first != null ? first.gameObject : null);
         }
 
         // ---------- the Logbook ----------
 
-        /// <summary>Where the Logbook's entries come from, oldest first (RunDirector.Logbook); RepoCityGame sets it.</summary>
+        /// <summary>Where the Logbook's entries come from, oldest first (RunDirector.Logbook), and its Records of finished
+        /// stories (RunDirector.Records); RepoCityGame sets them.</summary>
         public Func<List<LogEntry>> logbookSource;
+        public Func<List<FinishRecord>> recordsSource;
 
         const int LogRows = 9;
         // His name in the Logbook, in his comm box's cyan (CommBox.Cyan); the headings in the game's green.
@@ -233,14 +279,18 @@ namespace RepoCity
         RectTransform logList;
         ScrollRect logScroll;
         readonly List<LogEntry> logEntries = new List<LogEntry>(); // newest first
-        int logSel, logFirst;
+        readonly List<FinishRecord> logRecords = new List<FinishRecord>(); // newest first
+        int logSel, logFirst, logMode; // logMode: 0 the pages, 1 the Records
         bool logbookFromKey;
+        Image tabPages, tabRecords;
 
         public bool LogbookOpen => logbook != null && logbook.activeSelf;
         /// <summary>For tests: the entry showing, its index (0 the newest), and how many there are.</summary>
         public string LogbookText => logText != null ? logText.text : "";
         public int LogbookSelected => logSel;
-        public int LogbookCount => logEntries.Count;
+        public int LogbookCount => logMode == 0 ? logEntries.Count : logRecords.Count;
+        /// <summary>For tests: 0 the pages showing, 1 the Records.</summary>
+        public int LogbookMode => logMode;
         /// <summary>For tests: how far down the entry is scrolled (0 the top, 1 the bottom), and whether it's longer than the page.</summary>
         public float LogbookScrolled => logScroll != null ? 1f - logScroll.verticalNormalizedPosition : 0f;
         public bool LogbookScrolls => logScroll != null && logScroll.content.rect.height > logScroll.viewport.rect.height + 1f;
@@ -252,32 +302,59 @@ namespace RepoCity
             logEntries.Clear();
             var all = logbookSource?.Invoke();
             if (all != null) for (int i = all.Count - 1; i >= 0; i--) logEntries.Add(all[i]);
-            logFirst = 0;
+            logRecords.Clear();
+            var records = recordsSource?.Invoke();
+            if (records != null) for (int i = records.Count - 1; i >= 0; i--) logRecords.Add(records[i]);
             Show(logbook, null);
+            SetLogbookMode(0);
+        }
+
+        /// <summary>The Logbook's pages (0) or its Records of finished stories (1): A/D, LB/RB or a click on the tab.</summary>
+        public void SetLogbookMode(int mode)
+        {
+            logMode = Mathf.Clamp(mode, 0, 1);
+            logFirst = 0;
+            if (tabPages != null) tabPages.color = logMode == 0 ? new Color(0.08f, 0.36f, 0.16f, 0.95f) : new Color(0.03f, 0.05f, 0.07f, 0.85f);
+            if (tabRecords != null) tabRecords.color = logMode == 1 ? new Color(0.08f, 0.36f, 0.16f, 0.95f) : new Color(0.03f, 0.05f, 0.07f, 0.85f);
             SelectEntry(0);
         }
 
         /// <summary>For tests and the list's rows: show this entry (0 the newest).</summary>
         public void SelectEntry(int index)
         {
-            logSel = Mathf.Clamp(index, 0, Mathf.Max(0, logEntries.Count - 1));
+            int count = LogbookCount;
+            logSel = Mathf.Clamp(index, 0, Mathf.Max(0, count - 1));
             if (logSel < logFirst) logFirst = logSel;
             if (logSel >= logFirst + LogRows) logFirst = logSel - LogRows + 1;
             for (int i = 0; i < LogRows; i++)
             {
                 int n = logFirst + i;
-                bool there = n < logEntries.Count;
+                bool there = n < count;
                 logRows[i].gameObject.SetActive(there);
                 if (!there) continue;
-                var e = logEntries[n];
                 logRows[i].color = n == logSel ? new Color(0.08f, 0.36f, 0.16f, 0.95f) : new Color(0.03f, 0.05f, 0.07f, 0.85f);
-                logTitles[i].text = e.title;
-                logSubs[i].text = $"{e.city}   ·   {e.when}{(e.report.Length == 0 ? "   ·   in progress" : "")}";
+                if (logMode == 0)
+                {
+                    var e = logEntries[n];
+                    logTitles[i].text = e.title;
+                    logSubs[i].text = $"{e.city}   ·   {e.when}{(e.report.Length == 0 ? "   ·   in progress" : "")}";
+                }
+                else
+                {
+                    var r = logRecords[n];
+                    logTitles[i].text = $"Story {r.number}: {(r.ending == "published" ? "published page 14" : "kept the rumor")}";
+                    logSubs[i].text = $"Finished {r.finished}   ·   {(r.playSeconds > 0f ? Played(r.playSeconds) : "time not counted")}";
+                }
             }
-            logCount.text = logEntries.Count == 0 ? "" : $"{logSel + 1} of {logEntries.Count}";
-            logText.text = logEntries.Count == 0
-                ? "Nothing here yet.\n\nEvery run, and every visit to a real city, gets a page: Contribution Man's whole brief, what you found on the way, everything he said, and the report when you get home."
-                : EntryText(logEntries[logSel]);
+            logCount.text = count == 0 ? "" : $"{logSel + 1} of {count}";
+            if (logMode == 0)
+                logText.text = count == 0
+                    ? "Nothing here yet.\n\nEvery run, and every visit to a real city, gets a page: Contribution Man's whole brief, what you found on the way, everything he said, and the report when you get home."
+                    : EntryText(logEntries[logSel]);
+            else
+                logText.text = count == 0
+                    ? "No finished stories yet.\n\nFinish mission 8, and the story's record goes here: when you finished, the ending you chose, how long it took and what you did along the way. New Game keeps it."
+                    : RecordText(logRecords[logSel]);
             Canvas.ForceUpdateCanvases();
             logScroll.verticalNormalizedPosition = 1f;
         }
@@ -307,6 +384,55 @@ namespace RepoCity
             return sb.ToString().TrimEnd();
         }
 
+        // A finished story, the way the Records show it: when, the ending chosen, how long it took, what was done on the way.
+        static string RecordText(FinishRecord r)
+        {
+            var sb = new StringBuilder();
+            sb.Append($"<size=34><color=#39d353>Story {r.number}</color></size>\n");
+            sb.Append($"<color=#8ca6b3>{(r.started.Length > 0 ? $"Began {r.started}   ·   " : "")}Finished {r.finished}</color>\n");
+            void Section(string name) => sb.Append($"\n<color=#39d353>{name}</color>\n");
+            Section("THE ENDING");
+            sb.Append(r.ending == "published"
+                ? $"Published page 14: \"{StoryLines.Get("m8.commit.a")}\". Everyone can read the end of the sentence.\n"
+                : $"Kept the rumor: \"{StoryLines.Get("m8.commit.b")}\". Page 14 stayed in the Archive.\n");
+            Section("TIME");
+            sb.Append(r.playSeconds > 0f ? $"{Played(r.playSeconds)} played\n" : "Not counted: this save began before the game kept time.\n");
+            Section("ALONG THE WAY");
+            sb.Append($"Missions: {r.missions} of {MissionBook.All.Count}, in {r.runs} run{(r.runs == 1 ? "" : "s")} ({r.extractions} extracted, {Mathf.Max(0, r.runs - r.extractions)} lost)\n");
+            sb.Append($"Score: {r.score:N0}   ·   upgrades bought: {r.upgrades} of {r.upgradesAll}\n");
+            sb.Append($"Side missions: {r.sides} of {r.sidesAll}\n");
+            sb.Append($"Grounded masts silenced: {r.masts}\n");
+            sb.Append($"Archive entries: {r.archive}\n");
+            sb.Append($"Consoles solved without a hint: {r.noHint}\n");
+            sb.Append($"STREAKFALL best: {r.arcadeBest:N0} contributions, a streak of {r.arcadeStreak}\n");
+            return sb.ToString().TrimEnd();
+        }
+
+        // Hours and minutes ("1 h 12 min"), or minutes.
+        static string Played(float seconds)
+        {
+            int minutes = Mathf.Max(1, Mathf.RoundToInt(seconds / 60f));
+            return minutes >= 60 ? $"{minutes / 60} h {minutes % 60} min" : $"{minutes} min";
+        }
+
+        // A tab at the Logbook's top (Pages, Records).
+        Image LogTab(string text, Vector2 at, Action onClick)
+        {
+            var go = new GameObject($"Tab: {text}", typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(logbook.transform, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
+            rt.pivot = new Vector2(0f, 0.5f);
+            rt.anchoredPosition = at;
+            rt.sizeDelta = new Vector2(200f, 56f);
+            var b = go.GetComponent<Button>();
+            b.transition = Selectable.Transition.None;
+            b.navigation = new Navigation { mode = Navigation.Mode.None };
+            b.onClick.AddListener(() => onClick());
+            Label(go.transform, text, 30, Ink, new Vector2(26f, 0f));
+            return go.GetComponent<Image>();
+        }
+
         void BuildLogbook(Transform root)
         {
             // Its own page over the whole screen (the backdrop is only the left band).
@@ -314,7 +440,9 @@ namespace RepoCity
             var page = Panel(logbook.transform, "Page", new Color(0.004f, 0.016f, 0.03f, 0.985f), Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero);
             page.GetComponent<Image>().raycastTarget = false;
             Label(logbook.transform, "LOGBOOK", 64, Green, new Vector2(150, 445));
-            Label(logbook.transform, "W/S or the d-pad: pick a page      Wheel, PgUp/PgDn or the right stick: read      Esc or B: back",
+            tabPages = LogTab("Pages", new Vector2(560f, 445f), () => SetLogbookMode(0));
+            tabRecords = LogTab("Records", new Vector2(780f, 445f), () => SetLogbookMode(1));
+            Label(logbook.transform, "W/S or d-pad: pick      A/D or LB/RB: Pages, Records      Wheel, PgUp/PgDn or right stick: read      Esc or B: back",
                   21, Dim, new Vector2(156, 385));
 
             // The list: the newest first, nine at a time.
@@ -424,7 +552,11 @@ namespace RepoCity
                 float wheel = mouse.scroll.ReadValue().y;
                 if (Mathf.Abs(wheel) > 0.01f && RectTransformUtility.RectangleContainsScreenPoint(logList, mouse.position.ReadValue(), null)) move -= (int)Mathf.Sign(wheel);
             }
-            if (move != 0 && logEntries.Count > 0) SelectEntry(logSel + move);
+            if (move != 0 && LogbookCount > 0) SelectEntry(logSel + move);
+            // Pages or Records: A/D, the arrows left and right, the shoulders or the d-pad's sides.
+            bool switchTab = (kb != null && (kb.aKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame)) ||
+                             (pad != null && (pad.leftShoulder.wasPressedThisFrame || pad.rightShoulder.wasPressedThisFrame || pad.dpad.left.wasPressedThisFrame || pad.dpad.right.wasPressedThisFrame));
+            if (switchTab) SetLogbookMode(1 - logMode);
             // Reading: Page Up / Page Down a page at a time, the right stick smoothly (paused: unscaled time).
             float pages = 0f;
             if (kb != null)

@@ -199,6 +199,9 @@ namespace RepoCity
             menu.onNewGame = () => StartGame();
             menu.onResume = () => SetPaused(false);
             menu.logbookSource = () => runs.Logbook;
+            menu.recordsSource = () => runs.Records;
+            menu.hasProgress = () => { var d = runs.Store.Data; return d.nextRunId > 1 || d.missionsDone.Count > 0; };
+            menu.onStartOver = () => StartOver();
             menu.onBackToTitle = BackToTitle;
             menu.onQuit = Quit;
             EnterTitle();
@@ -224,6 +227,17 @@ namespace RepoCity
             hud.ShowInfo(false);
             Cursor.lockState = CursorLockMode.None;
             menu.ShowTitle();
+        }
+
+        /// <summary>
+        /// New Game over a save with progress (the title screen's, once it has asked; or Dispatch's Story tab once the
+        /// story's done): the save is erased, keeping only the Logbook's Records of finished stories, and a new game starts.
+        /// </summary>
+        public void StartOver(bool instant = false)
+        {
+            if (gameStarted) BackToTitle(); // a fresh city, the run reset
+            runs.StartOver();
+            StartGame(instant);
         }
 
         /// <summary>New Game: from the title screen into the city. Tests and the benchmark pass instant = true.</summary>
@@ -268,6 +282,7 @@ namespace RepoCity
             {
                 frozenBeforePause = player.Frozen;
                 player.Frozen = true;
+                runs.Store.Save(); // the time played so far, in case the page closes from here
                 Cursor.lockState = CursorLockMode.None;
                 hud.ShowInfo(false);
                 menu.ShowPause();
@@ -286,6 +301,7 @@ namespace RepoCity
             CloseMap();
             ClearWaypoint();
             SetPaused(false);
+            comm?.Silence(); // nothing he was saying carries over to the title (or a new game's film)
             StopAllCoroutines();
             runs.ResetRun();
             if (interior != null) { Destroy(interior.root); interior = null; }
@@ -893,6 +909,8 @@ namespace RepoCity
         {
             city.Bugs?.Flush();
             if (hud == null || player == null) return;
+            // Time played, for the Records: in the city, not paused.
+            if (gameStarted && !paused && runs != null && runs.Store != null) runs.Store.Data.playSeconds += Time.unscaledDeltaTime;
 
             // Esc / Start pauses during play (not mid-action: Esc also closes the elevator panel).
             // Esc / B inside Controls or Credits goes back.

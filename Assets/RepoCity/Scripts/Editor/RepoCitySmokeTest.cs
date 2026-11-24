@@ -1432,6 +1432,7 @@ namespace RepoCity.EditorTools
             var runs = game.Runs;
             var session = runs.Session;
             var store = runs.Store;
+            int finishesBefore = store.Data.finishes.Count;
 
             // The (twist) lines are in lines.json, off until the user says.
             bool off = !StoryLines.Twist && !StoryLines.Has("m8.twist.1") && !StoryLines.Has("end.twist.a");
@@ -1537,6 +1538,21 @@ namespace RepoCity.EditorTools
             runs.DispatchShow(DispatchTab.Story);
             yield return 0.3f;
             Check(runs.ScreenText.Contains("The story's done") && MissionBook.Next(store.Data) == null, "after the ending, the Story tab says the story's done and Dispatch is open");
+            // The finish goes into the Logbook's Records (kept when New Game erases the save), and the Story tab offers to
+            // start the story over: E asks first.
+            var finish = store.Data.finishes.Count > 0 ? store.Data.finishes[store.Data.finishes.Count - 1] : null;
+            Check(store.Data.finishes.Count == finishesBefore + 1 && store.Data.finishRecorded && finish != null && finish.ending == "published" &&
+                  finish.missions == MissionBook.All.Count && finish.runs > 0 && finish.playSeconds > 0f && finish.started.Length > 0 && finish.finished.Length > 0,
+                  $"the finish goes into the Logbook's Records: story {finish?.number}, published, {finish?.missions} missions in {finish?.runs} runs " +
+                  $"({finish?.extractions} extracted), {finish?.playSeconds / 60f:0} min played, score {finish?.score}, {finish?.sides} side missions");
+            Check(runs.ScreenText.Contains("E  Start the story over") && runs.ScreenText.Contains("Logbook's Records"),
+                  "and the Story tab offers to start the story over (a new game; this finish stays in the Records)");
+            runs.DispatchStory(); // E on it: it asks first
+            yield return 0.3f;
+            Check(runs.ScreenText.Contains("E again to start over") && MissionBook.Next(store.Data) == null && store.Data.ending == "published" && runs.DispatchOpen,
+                  "E asks first (it erases the save; the Records stay); nothing's erased yet");
+            GameViewShot("story-start-over.png");
+            yield return 0.3f;
             runs.DispatchClose();
             for (int i = 0; i < 12 && (runs.DispatchOpen || player.Frozen); i++) yield return 0.25f;
         }
@@ -3864,8 +3880,50 @@ namespace RepoCity.EditorTools
             game.SetPaused(true);
             mainMenu.onBackToTitle();
             yield return 0.5f;
-            Check(mainMenu.IsOpen && !game.Started && player.Frozen && city.Bugs.HighlightCount == 0 && city.Bugs.Remaining(br) == 1,
-                  "Back to Title shows the title over a fresh city (every bug open again)");
+            Check(mainMenu.IsOpen && !game.Started && player.Frozen && city.Bugs.HighlightCount == 0 && city.Bugs.Remaining(br) == 1 &&
+                  (CommBox.Instance == null || CommBox.Instance.LineId == null),
+                  "Back to Title shows the title over a fresh city (every bug open again), and Contribution Man stops talking");
+
+            // New Game over a save with progress: Continue comes first; New Game asks, and Keep my save (or Esc) leaves it
+            // alone; Erase and start begins a new game on an empty save, keeping the Logbook's Records of finished stories.
+            int records = game.Runs.Store.Data.finishes.Count;
+            Check(mainMenu.ContinueShown && records >= 1, $"over a save with progress the title offers Continue first, then New Game ({records} finished on record)");
+            GameViewShot("title-continue.png");
+            yield return 0.3f;
+            mainMenu.NewGamePressed();
+            yield return 0.3f;
+            Check(mainMenu.ConfirmOpen && !game.Started, "New Game asks first: it would erase the save, and every finished story stays in the Records");
+            GameViewShot("new-game-confirm.png");
+            yield return 0.4f;
+            mainMenu.Back();
+            yield return 0.2f;
+            Check(!mainMenu.ConfirmOpen && mainMenu.ContinueShown && game.Runs.Store.Data.missionsDone.Count > 0, "Keep my save (or Esc) goes back to the title, the save untouched");
+            game.StartOver(true);
+            yield return 0.6f;
+            var fresh = game.Runs.Store.Data;
+            Check(game.Started && fresh.missionsDone.Count == 0 && fresh.score == 0 && fresh.logbook.Count == 0 && fresh.archive.Count == 0 && fresh.nextRunId == 1 &&
+                  fresh.finishes.Count == records && fresh.startedOn.Length > 0 && !fresh.finishRecorded && MissionBook.Next(fresh)?.id == "m1" &&
+                  !game.Runs.UpgradeShown && !game.Runs.ArchiveShown,
+                  "Erase and start: a new game on an empty save (no missions, score, Archive or Logbook pages; mission 1 next; no terminals yet), the Records kept");
+            var reborn = new ProgressionStore(SmokeSave);
+            reborn.Load();
+            Check(reborn.Data.finishes.Count == records && reborn.Data.missionsDone.Count == 0, "and it loads that way again");
+            game.SetPaused(true);
+            yield return 0.2f;
+            mainMenu.ShowLogbook(false);
+            mainMenu.SetLogbookMode(1);
+            yield return 0.3f;
+            string recordText = mainMenu.LogbookText;
+            Check(mainMenu.LogbookMode == 1 && mainMenu.LogbookCount == records && recordText.Contains("Story ") && recordText.Contains("Published page 14") &&
+                  recordText.Contains(" played") && recordText.Contains($"Missions: {MissionBook.All.Count} of {MissionBook.All.Count}") && recordText.Contains("Side missions:"),
+                  "the Logbook's Records tab has the finished story: when, the ending, the time it took and what was done along the way");
+            GameViewShot("logbook-records.png");
+            yield return 0.4f;
+            mainMenu.SetLogbookMode(0);
+            yield return 0.2f;
+            Check(mainMenu.LogbookCount == 0, "and its pages tab starts empty with the new save");
+            mainMenu.Back();
+            game.SetPaused(false);
         }
     }
 }

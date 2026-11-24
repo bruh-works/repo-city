@@ -1305,6 +1305,7 @@ namespace RepoCity.Run
         string EarnNoHintBonus(int hints)
         {
             if (hints > 0 || !Session.AddPuzzleBonus(RunSession.NoHintBonus)) return "";
+            Store.Data.noHintSolves++; // for the Records
             string score = RunSession.NoHintBonus.ToString();
             return StoryLines.Has("puzzle.nohint") ? StoryLines.Get("puzzle.nohint", ("score", score)) : $"Solved without a hint: +{score} score when you push.";
         }

@@ -164,6 +164,63 @@ namespace RepoCity.Run
             else if (contractDone && s.Mission == null) Speak(s.ContractsDone < s.Contracts.Count ? "run.contract.done" : "run.contract.last", 3f);
         }
 
+        // ---------- the Records ----------
+
+        /// <summary>The Logbook's Records: finished stories, oldest first (New Game keeps them).</summary>
+        public List<FinishRecord> Records => Store.Data.finishes;
+
+        /// <summary>The story's finished (mission 8's choice made): its record for the Logbook's Records, once a save.</summary>
+        void RecordFinish()
+        {
+            var d = Store.Data;
+            if (d.finishRecorded || string.IsNullOrEmpty(d.ending)) return;
+            int tiers = 0, tiersAll = 0;
+            foreach (var u in d.upgrades) tiers += u.tier;
+            foreach (var u in Upgrades.All) tiersAll += u.prices.Length;
+            int last = d.finishes.Count > 0 ? d.finishes[d.finishes.Count - 1].number : 0;
+            int missions = 0; // the story's own (a test's made-up missions don't count)
+            foreach (var m in MissionBook.All) if (d.missionsDone.Contains(m.id)) missions++;
+            d.finishes.Add(new FinishRecord
+            {
+                number = last + 1,
+                started = d.startedOn ?? "",
+                finished = System.DateTime.Now.ToString("MMM d, yyyy", CultureInfo.InvariantCulture),
+                ending = d.ending,
+                playSeconds = string.IsNullOrEmpty(d.startedOn) ? 0f : d.playSeconds,
+                missions = missions,
+                runs = d.nextRunId - 1,
+                extractions = d.extractions,
+                score = d.score,
+                upgrades = tiers,
+                upgradesAll = tiersAll,
+                sides = d.sidesDone.Count,
+                sidesAll = WorldBook.Sides.Count,
+                masts = d.silenced.Count,
+                archive = d.archive.Count,
+                noHint = d.noHintSolves,
+                arcadeBest = d.arcadeBest,
+                arcadeStreak = d.arcadeBestStreak,
+            });
+            d.finishRecorded = true;
+            Store.Save();
+        }
+
+        /// <summary>
+        /// New Game over this save (RepoCityGame.StartOver): a finished story leaves its record first (a save finished
+        /// before the Records were kept, too), then the save is erased; only the Records stay.
+        /// </summary>
+        public void StartOver()
+        {
+            RecordFinish();
+            Store.StartOver();
+            LogNow = null;
+            ReportText = "";
+            Said.Clear();
+            GuideLog.Clear();
+            ResetGuide();
+            RefreshTerminals();
+        }
+
         // ---------- the end ----------
 
         // A finished run: its report into the Logbook (the commit log or the loss report, unchanged), one line off to the
