@@ -152,7 +152,8 @@ namespace RepoCity
                             if (n != lower && n != local && (n.Contains(lower) || (local.Length >= 4 && n.Contains(local)))) mentions++;
                 }
                 var (weight, _) = Kinds[kind];
-                float score = weight + (Strong.IsMatch(name) ? 2f : 0f) - 0.05f * Mathf.Min(p.rank, 40)
+                // (rank as the landmarks were first chosen with it: doubled by the tile reader until Nov 24, 2026)
+                float score = weight + (Strong.IsMatch(name) ? 2f : 0f) - 0.05f * Mathf.Min(p.rank * RealCity.PickedHeights, 40f)
                             + 1.6f * Mathf.Log(1f + mentions, 2f);
                 if (kind == "government") score += TopSeat.IsMatch(name) ? 3f : CitySeat.IsMatch(name) ? 2f : 1f;
                 candidates.Add((new Landmark { name = name, kind = kind, position = origin + new Vector3(p.at.x, 0f, p.at.y), mentions = mentions, score = score }, p.at));

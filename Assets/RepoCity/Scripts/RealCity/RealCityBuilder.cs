@@ -19,6 +19,10 @@ namespace RepoCity
         public Color tint = new Color(0.12f, 0.35f, 0.2f);
         public int doorEdge = -1; // a tower's door: the outline edge it's on, and the open ground in front of it (m)
         public float doorClear;
+        public string shape;      // a landmark built to its own shape (RealCity.Shapes), not as its footprint's box
+        public float shapeSize;   // the shape's own measure (Sydney Tower: its turret's radius)
+        public float crownTop = -1f; // a tower's beam and label go over this height, at crownAt, not over its own roof
+        public Vector2 crownAt;
     }
 
     public class RealLine { public Vector2[] points; public float width, lift; public int tile; }
@@ -132,7 +136,9 @@ namespace RepoCity
             {
                 var f = layer.GetFeature(i, 0);
                 if (f.GeometryType != GeomType.POLYGON) continue;
-                if (Prop(f, "hide_3d") is bool hide && hide) continue;
+                // An outline the map draws as its parts instead (hide_3d) isn't drawn; it's kept apart (Outlines), to tell
+                // which parts make up one building (RealCity's landmarks in their own shape).
+                bool hidden = Prop(f, "hide_3d") is bool hide && hide;
                 float top = Number(Prop(f, "render_height"), 6f), bottom = Number(Prop(f, "render_min_height"), 0f);
                 if (top - bottom < 2f) top = bottom + 3f;
                 foreach (var poly in Polygons(f.Geometry<long>(0)))
@@ -143,7 +149,7 @@ namespace RepoCity
                     b.area = Mathf.Abs(SignedArea(b.rings[0]));
                     if (b.area < 6f) continue;
                     b.center = Centroid(b.rings[0]);
-                    list.Add(b);
+                    (hidden ? Outlines : list).Add(b);
                 }
             }
         }
@@ -392,11 +398,16 @@ namespace RepoCity
         }
 
         /// <summary>Walls and roofs for these buildings, for the RealFacade shader.</summary>
+        /// <summary>The outlines the last tiles read had but don't draw (hide_3d: the building is drawn as its parts).
+        /// RealCity clears it before each city.</summary>
+        public static readonly List<RealBuilding> Outlines = new List<RealBuilding>();
+
         public static Mesh BuildingMesh(IEnumerable<RealBuilding> buildings, string name)
         {
             var m = new Buffers();
             foreach (var b in buildings)
             {
+                if (b.shape != null && b.shape != "Burj Khalifa") continue; // built to its own shape (RealCity.Shapes; the Burj is its parts)
                 // A repo's tower carries its repo index (plus a half) as its seed, so the map's search filter can find it
                 // (RealFacade); any other building, a random seed below 1.
                 float seed = b.repo >= 0 ? b.repo + 0.5f : Mathf.Repeat(Mathf.Sin(b.center.x * 12.9898f + b.center.y * 78.233f) * 43758.5453f, 1f);

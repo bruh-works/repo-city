@@ -36,7 +36,8 @@ license allows instead. [CREDITS.md](CREDITS.md) has the short list.
 ### mapbox/vector-tile-cs (BSD 3-Clause)
 
 Reads the real cities' map tiles. Vendored in \`Assets/RepoCity/ThirdParty/VectorTile\`, from
-https://github.com/mapbox/vector-tile-cs.
+https://github.com/mapbox/vector-tile-cs, with one change of ours: signed integer values are zigzag-decoded, as the
+vector tile format says.
 
 ${block(await local('Assets/RepoCity/ThirdParty/VectorTile/LICENSE.txt'))}
 

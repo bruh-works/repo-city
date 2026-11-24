@@ -1630,6 +1630,16 @@
    "id": "lm.dubai.4",
    "key": "lm_dubai_4",
    "text": null
+  },
+  {
+   "id": "upgrade.intro.short",
+   "key": "upgrade_intro_short",
+   "text": null
+  },
+  {
+   "id": "upgrade.afford",
+   "key": "upgrade_afford",
+   "text": null
   }
  ]
 }

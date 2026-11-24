@@ -29,6 +29,9 @@ namespace RepoCity.Arcade
         /// <summary>For tests: the game being played (null when the machine's off).</summary>
         public Streakfall Game => play;
         public Vector3 Spot { get; private set; }
+        /// <summary>The middle of the cabinet's front at the ground, and the way it faces (flat).</summary>
+        public Vector3 Front { get; private set; }
+        public Vector3 Facing { get; private set; }
 
         RepoCityGame game;
         Streakfall play;
@@ -89,6 +92,8 @@ namespace RepoCity.Arcade
             var label = InteriorBuilder.Label(cabinet.transform, "STREAKFALL", new Vector3(0f, 2.75f, 0f), Quaternion.identity, 0.42f, Greens[4] * 1.3f, TextAnchor.MiddleCenter);
             label.gameObject.AddComponent<FaceCamera>();
             Spot = at + toSpawn.normalized * 1.4f;
+            Facing = toSpawn.normalized;
+            Front = at + Facing * 0.45f;
         }
 
         /// <summary>E at the cabinet (on the plaza, not in a run): play.</summary>

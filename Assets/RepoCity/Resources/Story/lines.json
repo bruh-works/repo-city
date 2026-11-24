@@ -1,5 +1,5 @@
 {
- "source": "story/Mission script.md (batch 1), written in the planning session; batch 2 (missions 5-8, side content, the rest of the report) added Nov 22, 2026 from story/Mission script batch 2.md. Its (twist) lines are here but stay off until \"twist\" is true: the user's call. The tut.* lines are the tutorial's, and the m3.help.* and pipes.help.* lines Contribution Man's help at the merge and link consoles, with puzzle.nohint for the no-hint bonus (Nov 23, 2026), written in the build session; the *.start, m5.end, run.*, hub.bugs, ctx.*, hint.* and lm.* lines are his short start and end briefs, his hints when stuck and his word on what's near (Nov 24, 2026), written in the build session",
+ "source": "story/Mission script.md (batch 1), written in the planning session; batch 2 (missions 5-8, side content, the rest of the report) added Nov 22, 2026 from story/Mission script batch 2.md. Its (twist) lines are here but stay off until \"twist\" is true: the user's call. The tut.* lines are the tutorial's, and the m3.help.* and pipes.help.* lines Contribution Man's help at the merge and link consoles, with puzzle.nohint for the no-hint bonus (Nov 23, 2026), written in the build session; the *.start, m5.end, run.*, hub.bugs, ctx.*, hint.* and lm.* lines are his short start and end briefs, his hints when stuck and his word on what's near (Nov 24, 2026), written in the build session; upgrade.intro.short and upgrade.afford (mission 2's word on the Upgrade terminal when the score doesn't cover a patch yet, and when it first does) and m1.debrief's \"Welcome back to Repo City\" are from the Nov 24 playtest fixes",
  "twist": false,
  "lines": [
   {
@@ -148,7 +148,7 @@
   },
   {
    "id": "m1.debrief",
-   "text": "Welcome to Main. That was the easy one."
+   "text": "Welcome back to Repo City. That was the easy one."
   },
   {
    "id": "m2.brief.1",
@@ -181,6 +181,14 @@
   {
    "id": "upgrade.intro",
    "text": "You've banked enough to patch yourself. The terminal by the plaza takes score."
+  },
+  {
+   "id": "upgrade.intro.short",
+   "text": "The terminal by the plaza takes banked score now. Another extraction or so, and you can patch yourself."
+  },
+  {
+   "id": "upgrade.afford",
+   "text": "You can afford a patch now. The Upgrade terminal's by the plaza."
   },
   {
    "id": "m3.brief.1",

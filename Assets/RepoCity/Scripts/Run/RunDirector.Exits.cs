@@ -374,8 +374,10 @@ namespace RepoCity.Run
                     {
                         Squad.Alert(here.at);
                         GameSounds.Play("push");
-                        if (here.kind != ExitKind.Key) Say(push, 3f, 6f);
+                        if (here.kind != ExitKind.Key) Say(push, 3f, 6f, () => Session.State == RunState.Extracting);
                     }
+                    // He's pushing: "stand in the ring" has had its moment (after the push's own lines, which take its place).
+                    game.Comm?.CutIf("ctx.extract");
                 }
             }
             else if (Session.State == RunState.Extracting)
@@ -466,14 +468,28 @@ namespace RepoCity.Run
             {
                 if (p.taken || !p.inside) continue;
                 if (game.InsideRepo == p.repoIndex) { TakePage(p); return; }
-                if (!game.Inside && !Said.Contains($"{m.id}.tower") && Flat(p.at - game.Player.transform.position) < 45f)
-                    SayLine($"{m.id}.tower", "That's the tower. Inside, they can't follow you.", 5f);
+                // As he comes up to it (from further off when he's coming fast), while it's still ahead of him.
+                var page = p;
+                if (!game.Inside && !Said.Contains($"{m.id}.tower") && Reaching(p.at, 45f))
+                    SayLineIf(() => !game.Inside && !page.taken && Reaching(page.at, 70f), $"{m.id}.tower", "That's the tower. Inside, they can't follow you.", 5f);
             }
             if (game.Inside || Said.Contains($"{m.id}.edge") || !StoryLines.Has($"{m.id}.edge")) return;
+            if (EdgeAhead(60f)) SayLineIf(() => !game.Inside && EdgeAhead(90f), $"{m.id}.edge", "", 5f);
+        }
+
+        // The Echo's edge (the baked map's end) is within reach, or he's heading at it fast.
+        bool EdgeAhead(float reach)
+        {
             var area = game.Real.Area;
             var me = game.Player.transform.position;
-            float edge = Mathf.Min(Mathf.Min(me.x - area.xMin, area.xMax - me.x), Mathf.Min(me.z - area.yMin, area.yMax - me.z));
-            if (edge < 60f) SayLine($"{m.id}.edge", "", 5f);
+            var v = Moving;
+            float best = float.MaxValue;
+            foreach (var (d, closing) in new[] { (me.x - area.xMin, -v.x), (area.xMax - me.x, v.x), (me.z - area.yMin, -v.z), (area.yMax - me.z, v.z) })
+            {
+                if (d < reach) return true;
+                if (closing > 1f) best = Mathf.Min(best, d / closing);
+            }
+            return best < LeadSeconds;
         }
 
         // The page is read: the alarm (every Overwriter heads for the tower's door), then Contribution Man reads it out
@@ -482,17 +498,25 @@ namespace RepoCity.Run
         {
             var m = Session.Mission;
             int run = Session.RunId;
-            yield return new WaitForSeconds(3f);
+            yield return new WaitForSeconds(1.5f);
+            // The alarm when he's done saying he's found it (the audit: its line came 1.7 s after it), 8 s at most.
+            for (float t = 1.5f; t < 9f && game.Comm != null && game.Comm.Has($"{m.id}.found"); t += 0.1f) yield return new WaitForSeconds(0.1f);
             if (!Session.ClockRunning || Session.RunId != run) yield break;
             Squad.Alert(p.at);
             GameSounds.Play("spotted");
             Flash(0.25f);
             SayLine($"{m.id}.alarm", "Every Overwriter in the city just turned toward you.", 4.5f);
+            string before = $"{m.id}.alarm";
             foreach (var id in new[] { $"{m.id}.read.1", $"{m.id}.read.2", $"{m.id}.twist.1" })
             {
-                yield return new WaitForSeconds(6f);
+                // He reads it out as he goes: each part a beat after he's done with the one before (12 s at most), on his own
+                // clock (his lines run in real time, whatever the game's speed).
+                yield return new WaitForSecondsRealtime(1.5f);
+                for (float t = 1.5f; t < 12f && game.Comm != null && (game.Comm.Has(before) || game.Comm.BusyFor(CommBox.Kind.Event)); t += 0.1f)
+                    yield return new WaitForSecondsRealtime(0.1f);
+                yield return new WaitForSecondsRealtime(0.8f);
                 if (!Session.ClockRunning || Session.RunId != run) yield break;
-                if (StoryLines.Has(id)) SayLine(id, "", 6f);
+                if (StoryLines.Has(id)) { SayLine(id, "", 6f); before = id; }
             }
         }
 
@@ -572,6 +596,7 @@ namespace RepoCity.Run
                 string found = $"{m.id}.found";
                 hud.Toast($"ASSESSMENT 35-014, PAGE {p.n}   The uplinks are open", 6f);
                 SayLine(found, "That's the page.", 4f);
+                game.Comm?.CutIf($"{m.id}.tower"); // "that's the tower" has had its moment: he's in; the page's line takes its place
                 StartCoroutine(ReadTowerPage(p));
                 return true;
             }

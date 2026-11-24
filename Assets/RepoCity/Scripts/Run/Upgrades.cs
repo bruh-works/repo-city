@@ -45,6 +45,18 @@ namespace RepoCity.Run
         /// <summary>Banked score not spent yet.</summary>
         public static int Spendable(SaveData d) => Math.Max(0, d.score - d.spent);
 
+        /// <summary>The cheapest next tier of any upgrade (0: every tier of every upgrade is bought).</summary>
+        public static int Cheapest(SaveData d)
+        {
+            int best = 0;
+            foreach (var def in All)
+            {
+                int price = NextPrice(d, def);
+                if (price > 0 && (best == 0 || price < best)) best = price;
+            }
+            return best;
+        }
+
         /// <summary>The next tier's price (0: every tier is bought).</summary>
         public static int NextPrice(SaveData d, Def def)
         {

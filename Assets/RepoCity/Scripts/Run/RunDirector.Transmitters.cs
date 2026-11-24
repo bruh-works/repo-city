@@ -134,7 +134,10 @@ namespace RepoCity.Run
             woken.AddRange(Squad.WakeNear(m.at, 2));
             GameSounds.Play("spotted");
             Flash(0.25f);
-            SayLine("tx.start", "That woke two of them. Keep holding E, and Revert (F) if they get close.", 4f);
+            SayLineIf(() => silencing != null, "tx.start", "That woke two of them. Keep holding E, and Revert (F) if they get close.", 4f);
+            // The mast's introductions give way: he's silencing it (the audit: "Silencing" came 2 s late); this line takes their place.
+            game.Comm?.CutIf("tx.first");
+            game.Comm?.CutIf("ctx.mast");
         }
 
         void Silence(Mast m)
@@ -171,6 +174,8 @@ namespace RepoCity.Run
             if (def != null && !string.IsNullOrEmpty(def.side) && CompleteSide(def.side, out string doneLine, out closed) && doneLine.Length > 0) Speak(doneLine, 4.5f);
             if (missionMast && StoryLines.Has($"{mission.id}.page")) Speak($"{mission.id}.page", 4f);
             if (missionMast && mission.rolling) Field.Calm = true; // the storms were its broadcast
+            // The hold's and the mast's lines give way to what it gave (the audit: its done line came 5 s late behind them).
+            foreach (var id in new[] { "tx.start", "ctx.mast", "tx.first" }) game.Comm?.CutIf(id);
             Store.Save();
             hud.Toast($"Silenced: {m.landmark}{(closed.Length > 0 ? "   " + closed : "")}", 4f);
             LastLine = doneId;
@@ -200,7 +205,7 @@ namespace RepoCity.Run
         {
             if (silencing == null) return;
             silenceHold = 0f;
-            SayLine("tx.reset", "Silencing interrupted. Start again.", 2.5f);
+            SayLineIf(() => silenceHold < 1f, "tx.reset", "Silencing interrupted. Start again.", 2.5f);
         }
 
         // The city's own transmitter (its best landmark that isn't a repo's tower) and a mission's, if it names another.

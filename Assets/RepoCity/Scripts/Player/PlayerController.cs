@@ -52,6 +52,9 @@ namespace RepoCity
         CharacterController controller;
         Vector3 velocity;   // vertical part in .y
         Vector3 planar;     // horizontal velocity, kept between frames for the board's momentum
+
+        /// <summary>His speed over the ground (walking, running or on the board), in meters a second.</summary>
+        public Vector3 Planar => planar;
         float lastYaw;
 
         void Awake()

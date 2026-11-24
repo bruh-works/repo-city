@@ -125,7 +125,7 @@ namespace RepoCity.Run
                 string cast = def != null && StoryLines.Has(def.cast) ? StoryLines.Get(def.cast) : "";
                 // The broadcast is the Grounded's (a line off to the side, the whole of it in the Logbook); what Contribution
                 // Man says about it is his.
-                if (!Store.Data.seen.Contains("tx.first")) { Store.Data.seen.Add("tx.first"); Store.Save(); Speak("tx.first", 5f); }
+                SayOnce("tx.first", 5f, ChatterWait); // (saved once it's heard)
                 if (cast.Length > 0) { Notice(cast, $"GROUNDED RADIO at {m.landmark}", 6f); LastLine = def.cast; Said.Add(LastLine); }
             }
         }
@@ -177,12 +177,17 @@ namespace RepoCity.Run
             Reading here = null;
             foreach (var r in readings) if (Flat(r.at - me) < 3f) { here = r; break; }
             if (here == null) { stillFor = 0f; foreach (var r in readings) r.hinted = false; return; }
+            var spot = here;
             if (here.done)
             {
-                if (!here.hinted) { here.hinted = true; SayLine("reading.again", "You've read this one.", 2.5f); }
+                if (!here.hinted) { here.hinted = true; SayLineIf(() => Flat(spot.at - game.Player.transform.position) < 5f, "reading.again", "You've read this one.", 2.5f); }
                 return;
             }
-            if (!here.hinted) { here.hinted = true; SayLine("reading.hint", "Stand still here. Something's written under this place.", 3f); }
+            if (!here.hinted)
+            {
+                here.hinted = true;
+                SayLineIf(() => !spot.done && Flat(spot.at - game.Player.transform.position) < 5f, "reading.hint", "Stand still here. Something's written under this place.", 3f);
+            }
             bool still = moved < 0.02f && !game.Player.Riding && !game.Busy && !MenuOpen;
             stillFor = still ? stillFor + Time.deltaTime : 0f;
             Prompt ??= still ? $"Reading... {Mathf.CeilToInt(ReadSeconds - stillFor)} s" : "Stand still to read what's written here";
@@ -346,7 +351,7 @@ namespace RepoCity.Run
             if (p.go != null) Destroy(p.go);
             if (!ArchiveBook.File(d, p.id)) return false;
             GameSounds.Play("pickup");
-            if (!d.seen.Contains("rumor.first")) { d.seen.Add("rumor.first"); Speak("rumor.first", 5f); }
+            SayOnce("rumor.first", 5f); // (saved once it's heard)
             string src = StoryLines.Has(p.id + ".src") ? StoryLines.Get(p.id + ".src") : "";
             string words = StoryLines.Get(p.id) + (src.Length > 0 ? $"\n{src}" : "");
             string more = "";
@@ -422,7 +427,7 @@ namespace RepoCity.Run
             var d = Store.Data;
             ghostMet = true;
             // The ghost's words are a toast; what Contribution Man says about ghosts is his.
-            if (!d.seen.Contains("ghost.first")) { d.seen.Add("ghost.first"); Store.Save(); Speak("ghost.first", 6f); }
+            SayOnce("ghost.first", 6f); // (saved once it's heard)
             string intro = $"{ghostDef.name}: \"{StoryLines.Get($"ghost.{ghostDef.city}.intro")}\"";
             Note(intro);
             hud.Toast(intro, 6f);

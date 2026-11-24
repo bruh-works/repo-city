@@ -53,6 +53,8 @@ namespace RepoCity
         /// <summary>The ground the baked tiles cover, in world X and Z (the map pans within it).</summary>
         public Rect Area { get; private set; }
         public bool Built => root != null;
+        /// <summary>The code skin (the characters' material): a landmark built to its own shape wears it.</summary>
+        public Material CodeSkin { get; set; }
 
         GameObject root;
 
@@ -103,6 +105,7 @@ namespace RepoCity
             var proj = new RealProjection(manifest.lat, manifest.lon, manifest.zoom);
             Projection = proj;
             var buildings = new List<RealBuilding>();
+            RealCityBuilder.Outlines.Clear();
             var streets = new List<RealLine>();
             var areas = new List<RealArea>();
             var streetNames = new List<RealStreetName>();
@@ -121,6 +124,8 @@ namespace RepoCity
 
             Roads = streets;
             var towers = Adopt(manifest, city, proj, buildings, streets);
+            var landmarks = RealLandmarks.Choose(pois, allNames, Origin);
+            var shaped = Reshape(landmarks, buildings);
 
             root = new GameObject($"Real city: {manifest.name}");
             root.transform.position = Origin;
@@ -141,6 +146,7 @@ namespace RepoCity
             }
             AddGround(manifest, proj, ground);
             AddTowers(towers, city, glow);
+            AddShapes(shaped, glow);
             var namesGo = new GameObject("Street names");
             namesGo.transform.SetParent(root.transform, false);
             Names = namesGo.AddComponent<RealStreets>();
@@ -148,7 +154,7 @@ namespace RepoCity
             var landmarksGo = new GameObject("Landmarks");
             landmarksGo.transform.SetParent(root.transform, false);
             Landmarks = landmarksGo.AddComponent<RealLandmarks>();
-            Landmarks.Build(RealLandmarks.Choose(pois, allNames, Origin), towers, Names, Origin, glow);
+            Landmarks.Build(landmarks, towers, Names, Origin, glow);
             var onTowers = Landmarks.Landmarks.FindAll(l => l.towerRepo >= 0)
                                               .ConvertAll(l => $"{l.name} is {city.City.repos[l.towerRepo].id}'s tower");
             Debug.Log($"Repo City: {manifest.name}'s landmarks: {string.Join(", ", Landmarks.Landmarks.ConvertAll(l => l.name))}" +
@@ -176,6 +182,9 @@ namespace RepoCity
         }
 
         const float MinDoorClear = 8f;
+        /// <summary>The towers (and their doors' open ground) were picked on doubled heights until Nov 24, 2026, when the
+        /// tile reader was fixed to read them right: they still are, so no repo's tower, door or mission moves.</summary>
+        public const float PickedHeights = 2f;
         /// <summary>Buildings a repo would have taken as its tower but passed over: no wall opens onto open ground.</summary>
         public int PassedOver { get; private set; }
 
@@ -199,10 +208,13 @@ namespace RepoCity
                 scored.Clear();
                 foreach (var b in buildings)
                 {
-                    if (b.repo >= 0 || b.area < 120f || b.top < 5f || b.bottom > 0.5f) continue;
+                    // On the heights the towers were first picked with (the tile reader doubled them until Nov 24), so every
+                    // repo keeps the tower, door and missions it had.
+                    float top = b.top * PickedHeights, bottom = b.bottom * PickedHeights;
+                    if (b.repo >= 0 || b.area < 120f || top < 5f || bottom > 0.5f) continue;
                     float d = (b.center - target).magnitude;
                     if (d > 900f) continue;
-                    scored.Add((b.top * 1.5f + Mathf.Sqrt(b.area) * 0.5f - d * 0.04f, b));
+                    scored.Add((top * 1.5f + Mathf.Sqrt(b.area) * 0.5f - d * 0.04f, b));
                 }
                 scored.Sort((x, y) => y.score.CompareTo(x.score));
                 RealBuilding chosen = null;
@@ -275,7 +287,7 @@ namespace RepoCity
             {
                 foreach (var b in buildings)
                 {
-                    if (b.bottom > 2.5f) continue; // a part held up off the ground: Repo Man walks under it
+                    if (b.bottom * PickedHeights > 2.5f) continue; // a part held up off the ground: Repo Man walks under it
                     Bounds(b.rings[0], out var min, out var max);
                     for (int x = C(min.x); x <= C(max.x); x++)
                         for (int y = C(min.y); y <= C(max.y); y++) At(buildingCells, x, y).Add(b);
@@ -387,14 +399,298 @@ namespace RepoCity
                 kit.Box(local + outward * 0.07f + rot * new Vector3(-(w + t) * 0.5f, h * 0.5f, 0f), new Vector3(t, h, 0.08f), rot, color);
                 kit.Box(local + outward * 0.07f + rot * new Vector3((w + t) * 0.5f, h * 0.5f, 0f), new Vector3(t, h, 0.08f), rot, color);
                 kit.Box(local + outward * 1.6f + Vector3.up * 0.05f, new Vector3(w * 0.7f, 0.03f, 2.4f), rot, color * 0.6f);
-                kit.Box(new Vector3(b.center.x, b.top + 56f, b.center.y), new Vector3(1.2f, 80f, 1.2f), color * 0.9f); // starts above the name
+                float crown = b.crownTop > 0f ? b.crownTop : b.top;
+                var over = b.crownTop > 0f ? b.crownAt : b.center;
+                kit.Box(new Vector3(over.x, crown + 56f, over.y), new Vector3(1.2f, 80f, 1.2f), color * 0.9f); // starts above the name
 
                 var repo = city.City.repos[b.repo];
-                var label = InteriorBuilder.Label(root.transform, $"{repo.id}\n{repo.stars:N0} stars", new Vector3(b.center.x, b.top + 7f, b.center.y),
+                var label = InteriorBuilder.Label(root.transform, $"{repo.id}\n{repo.stars:N0} stars", new Vector3(over.x, crown + 7f, over.y),
                                                   Quaternion.identity, 2.6f, Color.Lerp(b.tint, Color.white, 0.35f), TextAnchor.LowerCenter);
                 label.gameObject.AddComponent<FaceCamera>();
             }
             if (kit.VertexCount > 0) kit.Spawn("Repo towers", root.transform, glow);
+        }
+
+        // ---------- landmarks in their own shape ----------
+
+        /// <summary>
+        /// Landmarks built to their real shape instead of their map outline's box, by the name the map gives them (as
+        /// RealLandmarks labels it; research/Landmarks by city.md). Only the outside changes: a repo's tower there keeps
+        /// its door and interior, its beam and label, its collisions, the Overwriters' paths around it and its place on
+        /// the map. The shapes themselves are in RealShapes.
+        /// </summary>
+        public static readonly string[] Shapes = { "Washington Monument", "Sydney Tower", "Burj Khalifa" };
+
+        /// <summary>For tests: each landmark built to its own shape: its name, its top and its width at the street (m), and
+        /// its object (null for one drawn by its own map parts, the Burj Khalifa).</summary>
+        public readonly List<(string name, float top, float baseWidth, GameObject shape)> Shaped = new List<(string, float, float, GameObject)>();
+
+        // Each shaped landmark's building: the tallest standing on the street that holds the landmark's point (Sydney
+        // Tower's point is also inside the shopping centre it stands on); its parts are the others whose middle is within
+        // reach of the point, high off the street or small (a tile's edge can split one: Sydney Tower's turret is in two;
+        // the shopping centre stays). The building takes the landmark's real footprint and height (its door moves to the
+        // face that looks the way the old one did); the parts give way to the shape. The Burj Khalifa is already its parts
+        // (ShapeFromParts).
+        List<RealBuilding> Reshape(List<RealLandmarks.Landmark> landmarks, List<RealBuilding> buildings)
+        {
+            var list = new List<RealBuilding>();
+            Shaped.Clear();
+            foreach (var l in landmarks)
+            {
+                if (Array.IndexOf(Shapes, l.name) < 0) continue;
+                var at = new Vector2(l.position.x - Origin.x, l.position.z - Origin.z);
+                if (l.name == "Burj Khalifa")
+                {
+                    var tower = ShapeFromParts(l.name, at, buildings);
+                    if (tower != null) list.Add(tower);
+                    continue;
+                }
+                RealBuilding main = null;
+                foreach (var b in buildings)
+                    if (b.bottom < 0.5f && b.shape == null && Contains(b.rings[0], at) && (main == null || b.top > main.top)) main = b;
+                if (main == null) { Debug.LogWarning($"Repo City: no building holds the {l.name} to build its shape on"); continue; }
+                float reach = l.name == "Sydney Tower" ? 18f : 0f;
+                var parts = new List<RealBuilding>();
+                foreach (var b in buildings)
+                    if (b != main && b.shape == null && (b.center - at).magnitude < reach && (b.bottom > 100f || b.area < main.area * 3f)) parts.Add(b);
+                string was = $"the map's {main.rings[0].Length}-point outline ({main.area:0} m², {main.top:0} m tall; {parts.Count} parts; " +
+                             $"repo {main.repo}, door edge {main.doorEdge})";
+                if (l.name == "Washington Monument") ShapeObelisk(main);
+                else ShapeSydneyTower(main, parts);
+                main.shape = l.name;
+                Debug.Log($"Repo City: the {l.name} is built to its real shape: {was} becomes {main.top:0.0} m tall");
+                list.Add(main);
+            }
+            return list;
+        }
+
+        // The Washington Monument: its 16.80 m square, centered where the map's outline was and turned the same way.
+        void ShapeObelisk(RealBuilding b)
+        {
+            var ring = b.rings[0];
+            Vector2 u = Vector2.right;
+            float longest = 0f;
+            for (int i = 0; i < ring.Length; i++)
+            {
+                var e = ring[(i + 1) % ring.Length] - ring[i];
+                if (e.magnitude > longest) { longest = e.magnitude; u = e.normalized; }
+            }
+            var v = new Vector2(-u.y, u.x);
+            var center = Centroid(ring, out float signed);
+            float h = RealShapes.ObeliskBase * 0.5f;
+            Refoot(b, new[] { center + (u + v) * h, center + (-u + v) * h, center + (-u - v) * h, center + (u - v) * h }, signed);
+            b.center = center;
+            b.area = RealShapes.ObeliskBase * RealShapes.ObeliskBase;
+            b.top = RealShapes.ObeliskTop;
+        }
+
+        // Sydney Tower: the map's parts (a 15 m shaft, the turret, the mast) give way to its real shaft, 6.7 m round, which
+        // takes the door; the turret's outline, if the map has it, sets the turret's width.
+        void ShapeSydneyTower(RealBuilding b, List<RealBuilding> parts)
+        {
+            var center = Centroid(b.rings[0], out float signed);
+            float turret = RealShapes.SydneyShaft * 2.5f;
+            float widest = 0f;
+            foreach (var p in parts)
+            {
+                p.shape = "Sydney Tower";
+                if (p.bottom > 100f && p.area > widest) // the turret, high off the street (the biggest piece of it): its half width
+                {
+                    widest = p.area;
+                    float far = 0f;
+                    foreach (var q in p.rings[0]) far = Mathf.Max(far, (q - center).magnitude);
+                    turret = far;
+                }
+            }
+            const int sides = 24;
+            var round = new Vector2[sides];
+            for (int i = 0; i < sides; i++)
+            {
+                float a = i * Mathf.PI * 2f / sides;
+                round[i] = center + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (RealShapes.SydneyShaft * 0.5f);
+            }
+            Refoot(b, round, signed);
+            b.center = center;
+            b.area = Mathf.PI * RealShapes.SydneyShaft * RealShapes.SydneyShaft * 0.25f;
+            b.top = RealShapes.SydneyTop;
+            b.shapeSize = turret;
+        }
+
+        // The Burj Khalifa: the map already draws it as its parts (its 27 setbacks, each from the street to its height; the
+        // outline over them all is hidden, hide_3d), so nothing of it is hidden here. They take the repo's tower look (its
+        // district color in a band at the top of each one, the tower's lit windows, the map's search) from whichever of them
+        // is the repo's tower, whose beam and label go over the spire; and the spire's last stretch, too thin for the map
+        // (under 6 m²), is built to its tip at 828 m (AddShapes). Returns the tallest part (where the spire stands).
+        RealBuilding ShapeFromParts(string name, Vector2 at, List<RealBuilding> buildings)
+        {
+            RealBuilding outline = null;
+            foreach (var o in RealCityBuilder.Outlines)
+                if (Contains(o.rings[0], at) && (outline == null || o.area > outline.area)) outline = o;
+            if (outline == null) { Debug.LogWarning($"Repo City: no outline holds the {name}"); return null; }
+            var parts = new List<RealBuilding>();
+            RealBuilding tower = null, tallest = null;
+            foreach (var b in buildings)
+            {
+                if (b.shape != null || !Contains(outline.rings[0], b.center)) continue;
+                parts.Add(b);
+                if (b.repo >= 0 && tower == null) tower = b;
+                if (tallest == null || b.top > tallest.top) tallest = b;
+            }
+            if (tallest == null) return null;
+            if (tower != null)
+                foreach (var p in parts)
+                    if (p != tower && p.repo < 0) { p.repo = tower.repo; p.tint = tower.tint; }
+            float top = Mathf.Max(outline.top, RealShapes.BurjTop);
+            if (tower != null) { tower.crownTop = top; tower.crownAt = tallest.center; }
+            tallest.shape = name; // (marks it; it's still drawn, as one of the parts)
+            tallest.shapeSize = top;
+            Debug.Log($"Repo City: the {name} is built to its real shape: its {parts.Count} parts (the tallest {tallest.top:0} m; the outline over them " +
+                      $"{outline.top:0} m, not drawn), the spire to {top:0} m; the repo's tower among them: {(tower != null ? tower.repo.ToString() : "none")}");
+            return tallest;
+        }
+
+        // A building's new footprint, wound the way its old outline was (its walls face out the same way); its door on the
+        // new edge that faces most nearly the way the old door did.
+        static void Refoot(RealBuilding b, Vector2[] ring, float oldSigned)
+        {
+            Centroid(ring, out float signed);
+            if (Mathf.Sign(signed) != Mathf.Sign(oldSigned)) Array.Reverse(ring);
+            var old = b.rings[0];
+            if (b.doorEdge >= 0)
+            {
+                var d0 = (old[(b.doorEdge + 1) % old.Length] - old[b.doorEdge]).normalized;
+                var oldOut = new Vector2(d0.y, -d0.x);
+                int pick = 0;
+                float best = float.MinValue;
+                for (int i = 0; i < ring.Length; i++)
+                {
+                    var d = (ring[(i + 1) % ring.Length] - ring[i]).normalized;
+                    float s = Vector2.Dot(new Vector2(d.y, -d.x), oldOut);
+                    if (s > best) { best = s; pick = i; }
+                }
+                b.doorEdge = pick;
+            }
+            b.rings[0] = ring;
+            b.cut[0] = new bool[ring.Length];
+        }
+
+        static bool Contains(Vector2[] ring, Vector2 p)
+        {
+            bool inside = false;
+            for (int i = 0, j = ring.Length - 1; i < ring.Length; j = i++)
+                if ((ring[i].y > p.y) != (ring[j].y > p.y) &&
+                    p.x < (ring[j].x - ring[i].x) * (p.y - ring[i].y) / (ring[j].y - ring[i].y) + ring[i].x) inside = !inside;
+            return inside;
+        }
+
+        // The outline's center of area, and its signed area (positive: counter-clockwise).
+        static Vector2 Centroid(Vector2[] ring, out float signedArea)
+        {
+            double a = 0, cx = 0, cy = 0;
+            for (int i = 0; i < ring.Length; i++)
+            {
+                var p = ring[i]; var q = ring[(i + 1) % ring.Length];
+                double cross = (double)p.x * q.y - (double)q.x * p.y;
+                a += cross;
+                cx += (p.x + q.x) * cross;
+                cy += (p.y + q.y) * cross;
+            }
+            signedArea = (float)(a * 0.5);
+            if (Math.Abs(a) < 1e-6) { var sum = Vector2.zero; foreach (var p in ring) sum += p; return sum / ring.Length; }
+            return new Vector2((float)(cx / (3.0 * a)), (float)(cy / (3.0 * a)));
+        }
+
+        // Pale code, in the consoles' text green: what the landmarks in their own shape wear.
+        static readonly Color ShapeGlyphs = new Color(0.7f, 1f, 0.76f) * 0.85f;
+
+        // The shapes, built: each in the Glow material by its vertex colors, its stone in the characters' code skin, and
+        // colliders of its own where the city's tiles no longer have its walls.
+        void AddShapes(List<RealBuilding> shaped, Material glow)
+        {
+            foreach (var b in shaped)
+            {
+                var at = new Vector3(b.center.x, b.bottom, b.center.y);
+                if (b.shape == "Washington Monument")
+                {
+                    var ring = b.rings[0];
+                    var u = (ring[1] - ring[0]).normalized;
+                    var mesh = RealShapes.Obelisk(u, new Vector2(-u.y, u.x));
+                    var go = Shape(b.shape + " (obelisk)", at, mesh, glow, 2);
+                    var solid = go.AddComponent<MeshCollider>();
+                    solid.convex = true; // (its windows are a hair out from its faces: one convex shape)
+                    solid.sharedMesh = mesh;
+                    Skin(go, mesh, new Vector2(1.1f, 1.54f));
+                    Shaped.Add((b.shape, RealShapes.ObeliskTop, RealShapes.ObeliskBase, go));
+                }
+                else if (b.shape == "Sydney Tower")
+                {
+                    var mesh = RealShapes.SydneyTower(b.shapeSize);
+                    var go = Shape(b.shape + " (tower)", at, mesh, glow, 4);
+                    Solid(go, "Shaft", RealShapes.Prism("Sydney Tower shaft", RealShapes.SydneyShaft * 0.5f, 0f, RealShapes.SydneyTurretRoof));
+                    Solid(go, "Turret", RealShapes.Prism("Sydney Tower turret", b.shapeSize, RealShapes.SydneyTurretBottom, RealShapes.SydneyTurretRoof));
+                    Skin(go, mesh, new Vector2(0.4f, 0.56f));
+                    Shaped.Add((b.shape, RealShapes.SydneyTop, RealShapes.SydneyShaft, go));
+                }
+                else
+                {
+                    // The spire's last stretch, from the tallest part's roof to the tip, over that part's middle.
+                    var ring = b.rings[0];
+                    float half = 0f;
+                    foreach (var p in ring) half = Mathf.Max(half, (p - b.center).magnitude);
+                    var mesh = RealShapes.Spire(Mathf.Clamp(half * 0.6f, 0.4f, 2.2f), b.top, b.shapeSize);
+                    var go = Shape(b.shape + " (spire)", new Vector3(b.center.x, 0f, b.center.y), mesh, glow, 2);
+                    Shaped.Add((b.shape, b.shapeSize, half * 2f, go));
+                }
+            }
+        }
+
+        GameObject Shape(string name, Vector3 at, Mesh mesh, Material glow, int parts)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(root.transform, false);
+            go.transform.localPosition = at;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            var mats = new Material[parts];
+            for (int i = 0; i < parts; i++) mats[i] = glow;
+            r.sharedMaterials = mats;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            return go;
+        }
+
+        static void Solid(GameObject shape, string name, Mesh mesh)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(shape.transform, false);
+            var c = go.AddComponent<MeshCollider>();
+            c.convex = true;
+            c.sharedMesh = mesh;
+        }
+
+        // The code skin over a shape's stone (its mesh's first part): the characters' glyphs, a stone's size.
+        void Skin(GameObject shape, Mesh mesh, Vector2 cell)
+        {
+            if (CodeSkin == null) return;
+            var skin = new GameObject("Code skin");
+            skin.transform.SetParent(shape.transform, false);
+            skin.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = skin.AddComponent<MeshRenderer>();
+            var mat = new Material(CodeSkin) { name = $"{shape.name} code skin" };
+            mat.SetTexture("_GlyphTex", GlyphAtlas.Texture);
+            mat.SetColor("_Color", ShapeGlyphs);
+            mat.SetVector("_CellSize", new Vector4(cell.x, cell.y, 0f, 0f));
+            mat.SetFloat("_Density", 0.7f);
+            mat.SetFloat("_FlickerRate", 1.5f);
+            mat.SetFloat("_Fill", 0.05f);
+            mat.SetFloat("_RimStrength", 0.25f);
+            mat.SetFloat("_PulseSpeed", 0.05f);
+            mat.SetFloat("_Integrity", 1f);
+            mat.SetVector("_UpAxis", new Vector4(0f, 0f, 1f, 0f));
+            mat.SetFloat("_FarAverage", 1f); // far off, the glyphs blend into an even glow instead of flickering
+            r.sharedMaterials = new[] { mat }; // the first part only: the stone
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
         }
 
         static Vector2 Turn(Vector2 v, float degrees)

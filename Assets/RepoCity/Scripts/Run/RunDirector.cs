@@ -127,11 +127,12 @@ namespace RepoCity.Run
             Squad = gameObject.AddComponent<OverwriterSquad>();
             Squad.Init(game, this, RepoManLayer);
             Squad.HitRepoMan += OnOverwriterHit;
-            Squad.Noticing += _ => Say("ow.suspicious", 3f, 12f);
+            Squad.Noticing += _ => Say("ow.suspicious", 3f, 12f, () => Session.ClockRunning && Watched(true));
             Squad.Spotting += OnSpotted;
-            Squad.Losing += _ => Say("ow.lost", 2.5f, 10f);
-            Squad.Waiting += _ => Say("ow.door", 3.5f, 15f);
+            Squad.Losing += _ => Say("ow.lost", 2.5f, 10f, () => Session.ClockRunning && !Watched(false));
+            Squad.Waiting += _ => Say("ow.door", 3.5f, 15f, () => Session.ClockRunning && game.Inside);
             if (game.Comm != null) game.Comm.Spoke += OnSpoke; // the Logbook keeps every line he says
+            CommBox.Where = WhereNow; // for the timing audit
             // The Integrity look: URP's own vignette, desaturation, color fringes and grain, stronger as Integrity falls.
             var profile = Resources.Load<UnityEngine.Rendering.VolumeProfile>("IntegrityProfile");
             if (profile != null)
@@ -154,6 +155,23 @@ namespace RepoCity.Run
             if (NextContract(out var at) != null) return at;
             has = false;
             return game.OutdoorPosition;
+        }
+
+        // An Overwriter has noticed him (suspicious: or chasing), or is chasing him.
+        bool Watched(bool suspiciousToo)
+        {
+            foreach (var a in Squad.Agents)
+                if (a != null && (a.Current == Overwriter.State.Chase || (suspiciousToo && a.Current == Overwriter.State.Suspicious))) return true;
+            return false;
+        }
+
+        /// <summary>Where the game is, for the timing audit: a mission and its city, a contract run, free roam, the plaza.</summary>
+        public string WhereNow()
+        {
+            var s = Session;
+            string city = game != null && game.InRealCity ? game.Real.Manifest?.slug ?? "" : "";
+            if (s != null && s.InRun) return s.Mission != null ? $"{s.Mission.id} {city}" : $"run {city}";
+            return city.Length > 0 ? $"free {city}" : "hub";
         }
 
         int RepoIndex(string id)
@@ -291,7 +309,7 @@ namespace RepoCity.Run
             if (!overwriters) return;
             var patch = Items.Of(ItemKind.PatchModule, $"{Session.RunId}:loadout:patch");
             patch.value = 0;
-            if (Session.Memory.TryAdd(patch)) SayOnce("patch.tutorial", 6f);
+            if (Session.Memory.TryAdd(patch) && !Store.Data.seen.Contains("patch.tutorial")) patchTip = true; // said after the brief
             if (mission != null && mission.quiet) return; // they wake when the objective is taken (WakeSquad)
             EnsureSightTarget();
             var anchors = new List<Vector3>(contractDoors.Values);
@@ -437,6 +455,7 @@ namespace RepoCity.Run
             if (terminalLabel != null) terminalLabel.SetActive(true);
             hud.SetScreen("");
             hud.SetRun("", Calm);
+            ResetGuide();
         }
 
         void Update()
@@ -473,10 +492,10 @@ namespace RepoCity.Run
             if (heavy && !wasHeavy && !saidHeavy)
             {
                 saidHeavy = true;
-                SayLine("weight.over", $"Over {RunSession.HeavyAbove} units: you're slower, and the board won't carry you.", 3.5f);
+                SayLineIf(() => Session.Heavy, "weight.over", $"Over {RunSession.HeavyAbove} units: you're slower, and the board won't carry you.", 3.5f);
             }
-            if (!heavy && wasHeavy && Session.ClockRunning) SayLine("weight.ok", "Light enough to board again.", 2.5f);
-            if (heavy && player.BoardRefused) SayLine("weight.board", "Too heavy to board.", 2.5f);
+            if (!heavy && wasHeavy && Session.ClockRunning) SayLineIf(() => !Session.Heavy, "weight.ok", "Light enough to board again.", 2.5f);
+            if (heavy && player.BoardRefused) SayLineIf(() => Session.Heavy, "weight.board", "Too heavy to board.", 2.5f);
             player.BoardRefused = false;
             if (!Session.ClockRunning) saidHeavy = false;
             wasHeavy = heavy;
@@ -488,8 +507,8 @@ namespace RepoCity.Run
         {
             GameSounds.Play("spotted");
             Flash(0.3f); // a glitch burst: he's been seen
-            if (SayOnce("ow.first", 6f)) Say("revert.tutorial", 5f);
-            else Say("ow.spotted", 3f, 8f);
+            if (SayOnce("ow.first", 6f, ChatterWait, () => Session.ClockRunning && Watched(false))) Say("revert.tutorial", 5f);
+            else Say("ow.spotted", 3f, 8f, () => Session.ClockRunning && Watched(false));
         }
 
         // Touched by one: Integrity, one carried item knocked onto the street (E picks it back up), and the push resets.
@@ -513,7 +532,7 @@ namespace RepoCity.Run
             if (s.State == RunState.Extracting)
             {
                 s.ExtractCancel();
-                Say("push.reset", 2.5f);
+                Say("push.reset", 2.5f, 0f, () => Session.State != RunState.Extracting);
             }
         }
 
@@ -601,7 +620,7 @@ namespace RepoCity.Run
                 var side = Random.insideUnitCircle.normalized * (Radius + 2f);
                 Field.Spawn((pushing != null ? pushing.at : ExtractionPoint) + new Vector3(side.x, 0f, side.y), 7.5f, warning: true);
                 GameSounds.Play("dome");
-                Say("push.dome", 3.5f);
+                Say("push.dome", 3.5f, 0f, () => Session.State == RunState.Extracting);
             }
             if (s.State != RunState.Extracting) pushDome = false;
         }
@@ -609,7 +628,7 @@ namespace RepoCity.Run
         /// <summary>The Revert pulse: Overwriters within 8 m forget him for 4 s. 30 s to recharge (less upgraded). False if it wasn't ready.</summary>
         public bool Revert()
         {
-            if (Time.time < revertReady) { Say("revert.cooldown", 2f, 3f); return false; }
+            if (Time.time < revertReady) { Say("revert.cooldown", 2f, 3f, () => Time.time < revertReady); return false; }
             revertReady = Time.time + Upgrades.RevertCooldown(Store.Data);
             int caught = Squad.Revert(game.Player.transform.position, OverwriterSquad.RevertRange);
             GameSounds.Play("revert");
@@ -657,12 +676,26 @@ namespace RepoCity.Run
         }
 
         // Everything Contribution Man says goes through his comm box (CommBox): never a toast, which is for the game's own
-        // notices. In play his lines take their turn and move on by themselves; chatter that waited too long to come up
-        // (an Overwriter's "lost you" ten seconds late) is dropped instead.
-        void Speak(string id, string text, float seconds)
+        // notices. In play his lines take their turn and move on by themselves. A line with a condition (<paramref
+        // name="still"/>) is dropped if it no longer holds when its turn comes, and chatter that waited too long to come up
+        // (an Overwriter's "lost you" ten seconds late) is dropped too.
+        void Speak(string id, string text, float seconds, System.Func<bool> still = null)
         {
             if (string.IsNullOrEmpty(text) || game.Comm == null) return;
-            game.Comm.Say(id, text, seconds, Chatter(id) ? 8f : 0f);
+            game.Comm.Say(id, text, seconds, Chatter(id) ? ChatterWait : 0f, CommBox.Kind.Event, still);
+        }
+
+        /// <summary>How long a line about the moment can wait for its turn before it's out of date (seconds): more than a
+        /// second late is late (the Nov 24 timing audit).</summary>
+        public const float ChatterWait = 1f;
+
+        /// <summary>A brief's line (as he lands or comes home): it gives way to anything that happens meanwhile.</summary>
+        void Brief(string id, float seconds)
+        {
+            if (!StoryLines.Has(id) || game.Comm == null) return;
+            LastLine = id;
+            Said.Add(id);
+            game.Comm.Say(id, StoryLines.Get(id), seconds, 0f, CommBox.Kind.Brief);
         }
 
         /// <summary>One of Contribution Man's lines by its id, in his comm box (recorded as said).</summary>
@@ -671,22 +704,42 @@ namespace RepoCity.Run
             if (!StoryLines.Has(id)) return;
             LastLine = id;
             Said.Add(id);
-            Speak(id, StoryLines.Get(id, fill), seconds);
+            // A stage's line (its time left in it) holds only while that stage is still on.
+            System.Func<bool> still = null;
+            if (id.StartsWith("stage."))
+            {
+                int stage = Session.Stage, run = Session.RunId;
+                still = () => Session.ClockRunning && Session.RunId == run && Session.Stage == stage;
+            }
+            Speak(id, StoryLines.Get(id, fill), seconds, still);
         }
 
-        // Lines about the moment, not the story: out of date if they wait long for their turn.
+        // Lines about the moment, not the story: out of date if they wait long for their turn. (ow.first is the tutorial
+        // about them: it waits.)
         static bool Chatter(string id) =>
-            id.StartsWith("ow.") || id.StartsWith("stage.") || id.StartsWith("weight.") || id.StartsWith("revert.") || id.StartsWith("push.") ||
-            id == "patch.used" || id == "tx.reset" || id == "reading.again" || id == "reading.hint" || id == "exit.far.closed" || id == "storm.walls";
+            (id.StartsWith("ow.") && id != "ow.first") || id.StartsWith("stage.") || id.StartsWith("weight.") || id.StartsWith("revert.") ||
+            id.StartsWith("push.") || id == "patch.used" || id == "tx.reset" || id == "reading.again" || id == "reading.hint" ||
+            id == "exit.far.closed" || id == "storm.walls" || id == "exit.key.used" || id == "stash.added";
 
-        // A story line in his comm box, not again within <paramref name="quiet"/> seconds.
-        void Say(string id, float seconds, float quiet = 0f)
+        // A story line in his comm box, not again within <paramref name="quiet"/> seconds; with a condition, dropped if it
+        // no longer holds when its turn comes.
+        void Say(string id, float seconds, float quiet = 0f, System.Func<bool> still = null)
         {
             if (quiet > 0f && lastSaid.TryGetValue(id, out float at) && Time.time - at < quiet) return;
             lastSaid[id] = Time.time;
             LastLine = id;
             Said.Add(id);
-            Speak(id, StoryLines.Has(id) ? StoryLines.Get(id) : id, seconds);
+            Speak(id, StoryLines.Has(id) ? StoryLines.Get(id) : id, seconds, still);
+        }
+
+        // SayLine with a condition, checked when its turn comes.
+        void SayLineIf(System.Func<bool> still, string id, string fallback, float seconds)
+        {
+            string text = StoryLines.Has(id) ? StoryLines.Get(id) : fallback;
+            lastSaid[id] = Time.time;
+            LastLine = id;
+            Said.Add(id);
+            Speak(id, text, seconds, still);
         }
 
         // A story line by id (placeholders filled) when the script has it, else plain words. Recorded by its id either
@@ -700,17 +753,26 @@ namespace RepoCity.Run
             Speak(id, text, seconds);
         }
 
-        // A line said once ever (it's saved): the first Overwriter, the tutorials. True if it was said now.
-        bool SayOnce(string id, float seconds)
+        // A line said once ever: the first Overwriter, a mast, the tutorials. It counts as said (saved) once it's come up
+        // (OnSpoke); one dropped before it could (its moment passed) comes at the next moment. A line about a moment waits
+        // <paramref name="stale"/> seconds at most. True if it was given to his box now.
+        readonly HashSet<string> onceLines = new HashSet<string>();
+        bool SayOnce(string id, float seconds, float stale = 0f, System.Func<bool> still = null)
         {
-            var seen = Store.Data.seen;
-            if (seen.Contains(id)) return false;
-            seen.Add(id);
-            Store.Save();
+            if (!StoryLines.Has(id) || Store.Data.seen.Contains(id) || game.Comm == null || game.Comm.Has(id)) return false;
+            onceLines.Add(id);
             LastLine = id;
             Said.Add(id);
-            Speak(id, StoryLines.Get(id), seconds);
+            game.Comm.Say(id, StoryLines.Get(id), seconds, stale, CommBox.Kind.Event, still);
             return true;
+        }
+
+        // A once-ever line that came up: saved as said.
+        void SavedOnce(string id)
+        {
+            if (!onceLines.Contains(id) || Store.Data.seen.Contains(id)) return;
+            Store.Data.seen.Add(id);
+            Store.Save();
         }
 
         // Integrity on screen: Repo Man's code skin decompiles from the feet up (CodeSkin's _Integrity), the Integrity
@@ -856,7 +918,7 @@ namespace RepoCity.Run
             // Mission 8: straight to the choice of what goes into Main, its ending and the credits (RunDirector.Ending.cs).
             var finale = extracted && record != null ? MissionBook.Get(record.mission) : null;
             if (finale != null && finale.ending && s.MissionCompleted) yield return Ending(record, finale);
-            else foreach (var id in endLines) Speak(id, 4f);
+            else foreach (var id in endLines) Brief(id, 4f);
         }
 
         string CommitLog(RunRecord r, List<(string, string)> his)
@@ -890,7 +952,7 @@ namespace RepoCity.Run
                 }
                 var opened = Opened(m);
                 if (opened.Count > 0) sb.Append($"<color=#ffd27a>Unlocked: {string.Join(", ", opened)}</color>\n");
-                if (!string.IsNullOrEmpty(m.unlockLine) && Built(m.unlockLine)) His(his, m.unlockLine);
+                if (!string.IsNullOrEmpty(m.unlockLine) && Built(m.unlockLine)) His(his, UnlockLine(m));
                 sb.Append('\n');
                 if (m.ending) { sb.Append("E  Choose what goes into Main"); return sb.ToString(); }
             }
@@ -1214,9 +1276,9 @@ namespace RepoCity.Run
         // Mission 1's first dome gets Contribution Man's warning, once ever.
         void OnDomeSpawned(CorruptionField.Hazard h)
         {
-            if (Field.Rolling && Session.ClockRunning) SayOnce("storm.first", 4f);
+            if (Field.Rolling && Session.ClockRunning) SayOnce("storm.first", 4f, ChatterWait, () => Session.ClockRunning && DomeAhead(90f));
             var m = Session.Mission;
-            if (m != null && Session.ClockRunning && StoryLines.Has($"{m.id}.dome")) SayOnce($"{m.id}.dome", 4f);
+            if (m != null && Session.ClockRunning && StoryLines.Has($"{m.id}.dome")) SayOnce($"{m.id}.dome", 4f, ChatterWait, () => Session.ClockRunning && DomeAhead(90f));
         }
 
         // What a finished mission opened, as the commit screen names it (features not built yet stay quiet).
@@ -1247,6 +1309,21 @@ namespace RepoCity.Run
 
         // Unlock lines about something this build has (the Upgrade and Archive terminals; Leads come later).
         static bool Built(string line) => line == "upgrade.intro" || line == "archive.intro";
+
+        /// <summary>The banked score covers the cheapest upgrade left (none left to buy: no).</summary>
+        public bool CanAffordUpgrade
+        {
+            get
+            {
+                int cheapest = Upgrades.Cheapest(Store.Data);
+                return cheapest > 0 && Upgrades.Spendable(Store.Data) >= cheapest;
+            }
+        }
+
+        // A mission's word on what it opened. The Upgrade terminal's "you've banked enough" only when the score covers a
+        // patch; otherwise that it's open, takes score, and another extraction or so gets there.
+        string UnlockLine(MissionDef m) =>
+            m.unlockLine == "upgrade.intro" && !CanAffordUpgrade && StoryLines.Has("upgrade.intro.short") ? "upgrade.intro.short" : m.unlockLine;
 
         /// <summary>Mission 3: this repo's crack is a merge conflict (its contract isn't done yet), fixed at the console.</summary>
         public bool PuzzleAt(int repoIndex)

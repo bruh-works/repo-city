@@ -18,6 +18,7 @@ Shader "RepoCity/CodeSkin"
         _Integrity ("Integrity (1 whole, 0 decompiled)", Range(0, 1)) = 1
         [HDR] _DamageColor ("Damage edge color", Color) = (3.2, 0.35, 0.25, 1)
         _UpAxis ("Rest-pose up axis (mesh space)", Vector) = (0, 0, -1, 0)
+        _FarAverage ("Far off, blend glyphs to their average (0 off)", Range(0, 1)) = 0
     }
 
     SubShader
@@ -54,6 +55,7 @@ Shader "RepoCity/CodeSkin"
                 half _Integrity;
                 half4 _DamageColor;
                 float4 _UpAxis;
+                half _FarAverage;
             CBUFFER_END
 
             struct Attributes
@@ -118,6 +120,9 @@ Shader "RepoCity/CodeSkin"
                 float glyphIndex = floor(Hash21(cell + tick * 0.37) * 16.0);
                 float2 atlas = float2(fmod(glyphIndex, 4.0), floor(glyphIndex / 4.0));
                 half glyph = SAMPLE_TEXTURE2D(_GlyphTex, sampler_GlyphTex, (atlas + local) / 4.0).a;
+                // Far off (a glyph under a few pixels), its average lit share instead of a flickering pixel or two.
+                float cellsPerPixel = max(fwidth(g.x), fwidth(g.y));
+                glyph = lerp(glyph, 0.32, saturate((cellsPerPixel - 0.12) / 0.2) * _FarAverage);
 
                 half present = step(1.0 - _Density, Hash21(cell + 11.0));
                 half bright = 0.35 + 0.65 * Hash21(cell + 23.0);

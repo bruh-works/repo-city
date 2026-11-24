@@ -9,7 +9,8 @@ license allows instead. [CREDITS.md](CREDITS.md) has the short list.
 ### mapbox/vector-tile-cs (BSD 3-Clause)
 
 Reads the real cities' map tiles. Vendored in `Assets/RepoCity/ThirdParty/VectorTile`, from
-https://github.com/mapbox/vector-tile-cs.
+https://github.com/mapbox/vector-tile-cs, with one change of ours: signed integer values are zigzag-decoded, as the
+vector tile format says.
 
 ```text
 BSD 3-Clause License
@@ -396,7 +397,7 @@ motion-graphics shots are our own, made with ffmpeg.
 
 ## Contribution Man's voice
 
-His spoken lines (`Assets/RepoCity/Resources/Voice`, 326 clips indexed in `voice.json`) were made for Repo City from
+His spoken lines (`Assets/RepoCity/Resources/Voice`, 328 clips indexed in `voice.json`) were made for Repo City from
 our own script (`Assets/RepoCity/Resources/Story/lines.json`). AI disclosure: they are AI-generated text-to-speech,
 made with ElevenLabs' Eleven v4 model on Higgsfield in its preset voice "Knox", directed to an Australian accent, on the
 project owner's paid plan. No real person's voice was cloned.

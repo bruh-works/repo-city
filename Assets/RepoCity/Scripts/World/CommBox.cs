@@ -16,8 +16,11 @@ namespace RepoCity
     /// How a line moves on depends on where he's saying it:
     /// <list type="bullet">
     /// <item>In play (a run, free roam, the plaza): by itself, after a pause long enough to read it, so the box never
-    /// stops play. Lines that come together wait their turn, and chatter that waited too long is dropped. Enter (or a
-    /// click on the box) finishes a line sooner; Space stays the jump.</item>
+    /// stops play. An event (something that just happened, the story) goes ahead of ambient lines (a word on what's near,
+    /// a hint) and takes over from one on screen at once; ambient lines never take over, and one that can't come up within
+    /// <see cref="AmbientWait"/> seconds is dropped instead of said late. A line's condition is checked right before it
+    /// shows: if it no longer holds, the line is dropped. Enter (or a click on the box) finishes a line sooner; Space
+    /// stays the jump.</item>
     /// <item>Over a screen (Dispatch's Story and Leads tabs, the Archive, the commit screen, the endings): when the player
     /// says so. Space, Enter or a click shows the rest of the line at once; pressing again goes to the next line, and
     /// after the last one closes the box. Those lines belong to the screen (its context) and stop when it closes, and
@@ -52,11 +55,56 @@ namespace RepoCity
 
         public enum Mode { Play, Screen, Console }
 
+        /// <summary>
+        /// How a line in play takes its turn. An event (something that just happened, the story) goes ahead of the ambient
+        /// lines waiting and takes over from one on screen at once, with no transition. A brief (what to do, as he lands or
+        /// comes home) waits its turn like an event, but gives way to one: when something happens during it, the rest of
+        /// the brief is dropped (the Logbook keeps it). An ambient line (a word on what's near, a hint) never takes over,
+        /// and one that can't come up within <see cref="AmbientWait"/> seconds of its moment is dropped rather than said late.
+        /// </summary>
+        public enum Kind { Event, Ambient, Brief }
+        /// <summary>How long an ambient line can wait for its turn before it's out of date (seconds): a line more than
+        /// about a second late is late (the Nov 24 timing audit).</summary>
+        public const float AmbientWait = 1f;
+        /// <summary>A finished line moves on this soon (once he's done saying it) when an event is waiting behind it.</summary>
+        public const float HurryPause = 0.3f;
+
+        /// <summary>For the timing audit: a line he was given, when (unscaled seconds), when its first letter showed, and
+        /// whether it came up at all.</summary>
+        public sealed class Timing
+        {
+            public string id, where = "", dropped = "", cutBy = "";
+            public Kind kind;
+            public Mode mode;
+            /// <summary>When it was said (for a line said together with the one before it, when that one finished).</summary>
+            public float said;
+            /// <summary>When its first letter showed (-1: never), and when it was done with (moved on, cut or silenced).</summary>
+            public float shown = -1f, ended = -1f;
+            /// <summary>Said together with the line before it (a brief's second line): its wait was that line.</summary>
+            public bool chained;
+            /// <summary>It has a condition of its own, checked right before it shows (false drops it) and again once its
+            /// letters are all out.</summary>
+            public bool conditioned;
+            /// <summary>Its condition held when it showed, and when its letters were all out.</summary>
+            public bool held = true, heldToEnd = true;
+            public float Delay => shown >= 0f ? shown - said : -1f;
+        }
+        /// <summary>Every line given to him this session (the last 4000), for the timing audit.</summary>
+        public static readonly List<Timing> Timings = new List<Timing>();
+        /// <summary>Where the game is when a line is given (a mission and its city, free roam, the plaza): the run director
+        /// sets it, for the audit.</summary>
+        public static System.Func<string> Where;
+
         sealed class Entry
         {
             public string id, text, context;
             public Mode mode;
+            public Kind kind;
             public float seconds, staleAt;
+            public System.Func<bool> still;
+            public Timing timing;
+            public bool chained, typed;
+            public Entry head; // a line said together with one before it: the first of them
         }
 
         public static CommBox Instance { get; private set; }
@@ -330,19 +378,45 @@ namespace RepoCity
 
         /// <summary>
         /// A line in play: it waits its turn behind what he's saying and moves on by itself, staying at least
-        /// <paramref name="seconds"/> in all. A line with <paramref name="stale"/> seconds that hasn't come up by then is
-        /// dropped (chatter that would be out of date); 0 keeps it however long it waits. The same line twice in the
-        /// queue is said once.
+        /// <paramref name="seconds"/> in all. An event goes ahead of the ambient lines waiting and takes over from one on
+        /// screen (<see cref="Kind"/>). A line with <paramref name="stale"/> seconds that hasn't come up by then is dropped
+        /// (chatter that would be out of date); 0 keeps an event however long it waits, and an ambient line waits
+        /// <see cref="AmbientWait"/> at most. <paramref name="still"/> is checked right before it shows: false drops it.
+        /// The same line twice in the queue is said once. Lines said in the same moment are one thing said: each after the
+        /// one before. Returns the line's timing (null: not added, it's already waiting or on screen).
         /// </summary>
-        public void Say(string id, string text, float seconds = 0f, float stale = 0f)
+        public Timing Say(string id, string text, float seconds = 0f, float stale = 0f, Kind kind = Kind.Event, System.Func<bool> still = null,
+                          bool follows = false)
         {
-            if (string.IsNullOrEmpty(text)) return;
+            if (string.IsNullOrEmpty(text)) return null;
             said.Add(id);
             // At a console he answers at once, in the console's place (a bad merge): it stays until his next line there.
-            if (current != null && current.mode == Mode.Console) { Begin(Make(id, text, Mode.Console, current.context, seconds, 0f)); return; }
-            if ((current != null && current.id == id && current.mode == Mode.Play) || queue.Exists(e => e.id == id)) return;
-            Add(Make(id, text, Mode.Play, null, seconds, stale > 0f ? Time.unscaledTime + stale : 0f));
+            if (current != null && current.mode == Mode.Console)
+            {
+                var here = Make(id, text, Mode.Console, current.context, seconds, 0f);
+                Begin(here);
+                return here.timing;
+            }
+            if ((current != null && current.id == id && current.mode == Mode.Play) || queue.Exists(e => e.id == id)) return null;
+            if (kind == Kind.Ambient && (stale <= 0f || stale > AmbientWait)) stale = AmbientWait;
+            var entry = Make(id, text, Mode.Play, null, seconds, stale > 0f ? Time.unscaledTime + stale : 0f);
+            entry.kind = entry.timing.kind = kind;
+            entry.still = still;
+            entry.timing.conditioned = still != null;
+            // (or, with follows, a line that goes on from what he's still saying of the last few seconds: a console's lines,
+            // then the uplink it opened)
+            entry.chained = entry.timing.chained = (sayFrame == Time.frameCount || (follows && lastGiven?.timing != null &&
+                                                    Time.unscaledTime - lastGiven.timing.said < 6f)) &&
+                                                   lastGiven != null && lastGiven.mode == Mode.Play && (lastGiven == current || queue.Contains(lastGiven));
+            if (entry.chained) entry.head = lastGiven.head ?? lastGiven;
+            sayFrame = Time.frameCount;
+            Add(entry);
+            lastGiven = entry;
+            return entry.timing;
         }
+
+        int sayFrame = -1;
+        Entry lastGiven;
 
         /// <summary>
         /// Lines he says over a screen: they take over from whatever he was saying, and each waits for Space, Enter or a
@@ -350,8 +424,7 @@ namespace RepoCity
         /// </summary>
         public void SayOver(string context, params (string id, string text)[] lines)
         {
-            queue.Clear();
-            current = null;
+            DropAll("a screen opened");
             foreach (var (id, text) in lines)
             {
                 if (string.IsNullOrEmpty(text)) continue;
@@ -366,14 +439,98 @@ namespace RepoCity
         {
             if (string.IsNullOrEmpty(text)) return;
             said.Add(id);
-            queue.RemoveAll(e => e.context == context);
-            if (current != null && current.mode != Mode.Console) queue.Clear(); // the console has him now
+            Remove(e => e.context == context, "the console moved on");
+            if (current != null && current.mode != Mode.Console) Remove(e => true, "a console opened"); // the console has him now
             Begin(Make(id, text, Mode.Console, context, 0f, 0f));
         }
 
         /// <summary>Lines in play still waiting their turn are dropped (the one on screen finishes): a run's own once it's
-        /// over, so they don't play at home, and what was waiting before a run or a visit once it starts.</summary>
-        public void DropWaiting() => queue.RemoveAll(e => e.mode == Mode.Play);
+        /// over, so they don't play at home.</summary>
+        public void DropWaiting() => Remove(e => e.mode == Mode.Play, "moved on");
+
+        /// <summary>Somewhere new (a run's landing, a city or back home): what he was saying about the last place stops,
+        /// the line on screen too, so what he says here comes at once (in the same frame: no close and open between).</summary>
+        public void Interrupt()
+        {
+            Remove(e => e.mode == Mode.Play, "moved on");
+            if (current != null && current.mode == Mode.Play)
+            {
+                if (current.timing != null) current.timing.cutBy = "a new place";
+                Next();
+            }
+        }
+
+        /// <summary>This line gives way, on screen or waiting (an introduction, once he's doing the thing); the line said
+        /// last, if it's waiting, takes its place.</summary>
+        public void CutIf(string id)
+        {
+            Remove(e => e.mode == Mode.Play && e.id == id, "its moment passed");
+            if (current != null && current.mode == Mode.Play && current.id == id)
+            {
+                // (the whole of what was said last: its first line and the ones said with it, in order)
+                var lead = lastGiven?.head ?? lastGiven;
+                if (lead != null && lead != current)
+                {
+                    var moving = queue.FindAll(q => q == lead || (q.head != null && q.head == lead));
+                    foreach (var q in moving) queue.Remove(q);
+                    queue.InsertRange(0, moving);
+                }
+                if (current.timing != null) current.timing.cutBy = "its moment passed";
+                Next();
+            }
+        }
+
+        /// <summary>Whether this line is on screen or waiting its turn.</summary>
+        public bool Has(string id) => (current != null && current.id == id) || queue.Exists(e => e.id == id);
+
+        /// <summary>A line of this kind would have to wait its turn now (an event waits for an event on screen or waiting;
+        /// an ambient line for anything).</summary>
+        public bool BusyFor(Kind kind)
+        {
+            if (current != null && current.mode != Mode.Play) return true;
+            if (kind == Kind.Ambient) return current != null || queue.Count > 0;
+            return (current != null && current.kind != Kind.Ambient) || queue.Exists(q => q.kind != Kind.Ambient);
+        }
+
+        // Lines waiting that match are dropped (why, for the audit).
+        void Remove(System.Predicate<Entry> which, string why)
+        {
+            foreach (var e in queue) if (which(e)) Dropped(e, why);
+            queue.RemoveAll(which);
+        }
+
+        // Everything waiting is dropped, and the line on screen is done.
+        void DropAll(string why)
+        {
+            Remove(e => true, why);
+            Finish(current, why);
+            current = null;
+        }
+
+        static void Dropped(Entry e, string why)
+        {
+            if (e?.timing != null && e.timing.shown < 0f && e.timing.dropped.Length == 0) e.timing.dropped = why;
+        }
+
+        // The line on screen is done with: moved on, cut or silenced (one that never showed is dropped, and why).
+        static void Finish(Entry e, string why = "")
+        {
+            if (e?.timing == null) return;
+            if (e.timing.ended < 0f) e.timing.ended = Time.unscaledTime;
+            if (why.Length > 0) Dropped(e, why);
+        }
+
+        // Its condition, now (one that fails to run counts as not holding).
+        static bool Holds(Entry e)
+        {
+            if (e.still == null) return true;
+            try { return e.still(); }
+            catch (System.Exception ex)
+            {
+                Debug.LogWarning($"Repo City: the condition on his line {e.id} failed: {ex.Message}");
+                return false;
+            }
+        }
 
         /// <summary>Whether he's saying (or about to say) something for this screen or console.</summary>
         public bool Saying(string context) => (current != null && current.context == context) || queue.Exists(e => e.context == context);
@@ -382,15 +539,14 @@ namespace RepoCity
         public void End(string context)
         {
             if (context == null) return;
-            queue.RemoveAll(e => e.context == context);
+            Remove(e => e.context == context, "its screen closed");
             if (current != null && current.context == context) Next();
         }
 
         /// <summary>Everything stops at once.</summary>
         public void Silence()
         {
-            queue.Clear();
-            current = null;
+            DropAll("silenced");
             StopVoice();
         }
 
@@ -400,34 +556,119 @@ namespace RepoCity
             voicePaused = false;
         }
 
-        static Entry Make(string id, string text, Mode mode, string context, float seconds, float staleAt) =>
-            new Entry { id = id ?? text, text = text, mode = mode, context = context, seconds = seconds, staleAt = staleAt };
+        static Entry Make(string id, string text, Mode mode, string context, float seconds, float staleAt)
+        {
+            var e = new Entry { id = id ?? text, text = text, mode = mode, context = context, seconds = seconds, staleAt = staleAt };
+            string where = "";
+            try { where = Where?.Invoke() ?? ""; } catch (System.Exception) { }
+            e.timing = new Timing { id = e.id, mode = mode, said = Time.unscaledTime, where = where };
+            if (Timings.Count >= 4000) Timings.RemoveAt(0);
+            Timings.Add(e.timing);
+            return e;
+        }
 
         void Add(Entry e)
         {
-            // In play he never stacks up: past six waiting, the oldest goes.
-            if (queue.Count >= 6) queue.RemoveAt(0);
-            queue.Add(e);
+            // In play he never stacks up: past eight waiting, one goes: an ambient line, else a line about a moment, else a
+            // brief, else the one said longest ago (the story's lines last).
+            if (queue.Count >= 8)
+            {
+                int drop = queue.FindIndex(q => q.kind == Kind.Ambient);
+                if (drop < 0) drop = queue.FindIndex(q => q.staleAt > 0f);
+                if (drop < 0) drop = queue.FindIndex(q => q.kind == Kind.Brief);
+                if (drop < 0)
+                {
+                    drop = 0;
+                    for (int i = 1; i < queue.Count; i++)
+                        if (queue[i].timing != null && queue[drop].timing != null && queue[i].timing.said < queue[drop].timing.said) drop = i;
+                }
+                Dropped(queue[drop], "too many waiting");
+                queue.RemoveAt(drop);
+            }
+            if (e.kind == Kind.Event)
+            {
+                // Something just happened. A brief waiting gives way to it. What's on screen gives way to it at once if it's
+                // an ambient line, a brief, or a line about a moment (one that would be out of date waiting: a stage, an
+                // Overwriter), and so do the lines said together with that one; then it goes first. Otherwise it waits its
+                // turn behind the story's lines already waiting, ahead of the rest (a line said with it follows it).
+                Remove(q => q.mode == Mode.Play && q.kind == Kind.Brief, $"gave way to {e.id}");
+                bool takeOver = !e.chained && current != null && current.mode == Mode.Play &&
+                                (current.kind == Kind.Ambient || current.kind == Kind.Brief || current.staleAt > 0f);
+                int at;
+                if (e.chained && lastGiven != null && queue.Contains(lastGiven)) at = queue.IndexOf(lastGiven) + 1;
+                else if (e.chained || takeOver) at = 0;
+                else
+                {
+                    at = queue.FindIndex(q => q.mode == Mode.Play && (q.kind != Kind.Event || q.staleAt > 0f));
+                    if (at < 0) at = queue.Count;
+                }
+                queue.Insert(at, e);
+                if (takeOver)
+                {
+                    var cut = current.head ?? current;
+                    Remove(q => q.mode == Mode.Play && q.head != null && q.head == cut, $"gave way to {e.id}");
+                    if (current.timing != null) current.timing.cutBy = e.id;
+                    Next();
+                    return;
+                }
+            }
+            else if (e.kind == Kind.Brief)
+            {
+                int at = queue.FindIndex(q => q.mode == Mode.Play && q.kind == Kind.Ambient);
+                if (at < 0) queue.Add(e); else queue.Insert(at, e);
+                if (current != null && current.mode == Mode.Play && current.kind == Kind.Ambient)
+                {
+                    if (current.timing != null) current.timing.cutBy = e.id;
+                    Next();
+                    return;
+                }
+            }
+            else queue.Add(e);
             if (current == null) Next();
         }
 
         void Next()
         {
+            Finish(current);
             current = null;
             StopVoice();
             while (queue.Count > 0)
             {
                 var e = queue[0];
                 queue.RemoveAt(0);
-                if (e.mode == Mode.Play && e.staleAt > 0f && Time.unscaledTime > e.staleAt) continue;
+                // A line said together with the one before it waited for that one, not for its moment.
+                if (e.chained && e.timing != null) e.timing.said = Mathf.Max(e.timing.said, Time.unscaledTime);
+                if (e.mode == Mode.Play && !e.chained && e.staleAt > 0f && Time.unscaledTime > e.staleAt) { Dropped(e, "out of date"); continue; }
+                if (!Holds(e)) { Dropped(e, "no longer true"); continue; }
                 Begin(e);
                 return;
+            }
+        }
+
+        // An event waiting its turn (a finished line doesn't keep it waiting for a long read pause).
+        bool EventWaiting => queue.Exists(q => q.mode == Mode.Play && q.kind != Kind.Ambient);
+
+        // The audit's stamps: the first letter out (and its condition then), and all of them (its condition then).
+        void Stamp(Entry e)
+        {
+            var t = e?.timing;
+            if (t == null) return;
+            if (shown > 0 && t.shown < 0f)
+            {
+                t.shown = Time.unscaledTime;
+                t.held = Holds(e);
+            }
+            if (!e.typed && shown >= e.text.Length)
+            {
+                e.typed = true;
+                t.heldToEnd = Holds(e);
             }
         }
 
         void Begin(Entry e)
         {
             StopVoice();
+            if (current != null && current != e) Finish(current);
             voiceKey = VoiceLines.KeyFor(e.id, e.text);
             voiceStarted = false;
             current = last = e;
@@ -453,7 +694,7 @@ namespace RepoCity
             if (current != null && !paused && Pressed())
             {
                 tookFrame = Time.frameCount;
-                if (Typing) shown = current.text.Length;
+                if (Typing) { shown = current.text.Length; Stamp(current); }
                 else if (current.mode != Mode.Console) Next();
             }
             // His voice: it starts with the letters, waits with the game while it's paused, and the music dips under it.
@@ -478,12 +719,14 @@ namespace RepoCity
                         charClock -= 1f;
                         if (shown < current.text.Length && char.IsWhiteSpace(current.text[shown]) && !char.IsWhiteSpace(current.text[shown - 1])) portrait.Word();
                     }
+                    Stamp(current);
                 }
                 else
                 {
                     heldFor += dt;
-                    // In play a line moves on once it's been up long enough to read and he's finished saying it.
-                    if (current.mode == Mode.Play && heldFor >= Hold(current) && !VoicePlaying) Next();
+                    // In play a line moves on once it's been up long enough to read and he's finished saying it (sooner
+                    // when an event is waiting: it shouldn't wait out a read pause).
+                    if (current.mode == Mode.Play && heldFor >= (EventWaiting ? HurryPause : Hold(current)) && !VoicePlaying) Next();
                 }
             }
 

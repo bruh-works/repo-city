@@ -56,8 +56,60 @@ namespace RepoCity
         public Font LocationFont => location.font;
 
         /// <summary>A list shown in the middle of the screen (the elevator panel). Empty text hides it.</summary>
-        public void SetMenu(string text) => GameFonts.Set(menu, text);
-        Image fade;
+        public void SetMenu(string text)
+        {
+            GameFonts.Set(menu, text ?? "");
+            bool on = !string.IsNullOrEmpty(text);
+            menuBack.enabled = on && InfoShown;
+            if (on) FitMenu();
+        }
+        public string MenuText => menu.text;
+        Image fade, menuBack;
+
+        /// <summary>The elevator panel's padding inside its frame, and its least gap from the screen's sides (reference
+        /// pixels).</summary>
+        public const float MenuPad = 28f, MenuSide = 40f;
+
+        // The panel: its text's own size, padded; placed and shrunk to fit (MenuLayout).
+        void FitMenu()
+        {
+            var size = new Vector2(menu.preferredWidth + 2f * MenuPad, menu.preferredHeight + 2f * MenuPad);
+            var rt = menuBack.rectTransform;
+            rt.sizeDelta = size;
+            rt.anchoredPosition = MenuLayout(((RectTransform)transform).rect.size, size, out float scale);
+            if (!Mathf.Approximately(rt.localScale.x, scale)) rt.localScale = new Vector3(scale, scale, 1f);
+        }
+
+        /// <summary>
+        /// Where the elevator panel goes on a HUD canvas this size (reference units, which follow the window: narrower than
+        /// 1920 in a narrow window, shorter than 1080 in a wide one): centered across, and in the middle of the room between
+        /// what's along the bottom (Contribution Man's comm box, the minimap, his face) and the title at the top; shrunk
+        /// (<paramref name="scale"/>) where the room is smaller than the panel. Returns its center from the canvas's middle.
+        /// </summary>
+        public static Vector2 MenuLayout(Vector2 canvas, Vector2 size, out float scale)
+        {
+            float bottom = MenuBottom, top = canvas.y - ConsoleUi.BandTop;
+            float roomH = Mathf.Max(top - bottom, 1f), roomW = Mathf.Max(canvas.x - 2f * MenuSide, 1f);
+            scale = Mathf.Min(1f, Mathf.Min(roomW / Mathf.Max(size.x, 1f), roomH / Mathf.Max(size.y, 1f)));
+            return new Vector2(0f, (bottom + top) * 0.5f - canvas.y * 0.5f);
+        }
+
+        /// <summary>The lowest the elevator panel goes (reference units from the bottom): over the comm box, the minimap and
+        /// his face.</summary>
+        public static float MenuBottom => Mathf.Max(ConsoleUi.BandBottom, Mathf.Max(MiniMap.Margin + MiniMap.Size, CommBox.AvatarLift)) + 12f;
+
+        /// <summary>For tests: the elevator panel's rectangle on the screen, in pixels from the bottom left (empty when it's
+        /// hidden).</summary>
+        public Rect MenuRect
+        {
+            get
+            {
+                if (!menuBack.enabled) return Rect.zero;
+                var c = new Vector3[4];
+                menuBack.rectTransform.GetWorldCorners(c);
+                return new Rect(c[0].x, c[0].y, c[2].x - c[0].x, c[2].y - c[0].y);
+            }
+        }
         float toastUntil;
 
         public static GameHud Create()
@@ -87,7 +139,19 @@ namespace RepoCity
             // The controls line starts past the minimap in the bottom-left corner.
             hud.help = MakeText(go.transform, font, 20, TextAnchor.LowerLeft, new Vector2(0f, 0f), new Vector2(MiniMap.Side + MiniMap.Size + 18f, 24), new Color(0.55f, 0.65f, 0.7f));
             hud.help.text = "WASD move   Shift sprint/boost   Ctrl walk   Space jump   E interact   H hoverboard   M map   L logbook   Mouse look (click to capture, Esc to release)";
-            hud.menu = MakeText(go.transform, font, 30, TextAnchor.MiddleLeft, new Vector2(0.5f, 0.5f), new Vector2(-180, 0), new Color(0.75f, 1f, 0.8f));
+            // The elevator panel: a framed box in the console colors, its list inside from the top left.
+            var menuGo = new GameObject("Menu panel", typeof(RectTransform));
+            menuGo.transform.SetParent(go.transform, false);
+            hud.menuBack = menuGo.AddComponent<Image>();
+            hud.menuBack.color = new Color(0.01f, 0.03f, 0.02f, 0.94f);
+            hud.menuBack.raycastTarget = false;
+            var mrt = hud.menuBack.rectTransform;
+            mrt.anchorMin = mrt.anchorMax = mrt.pivot = new Vector2(0.5f, 0.5f);
+            var frame = menuGo.AddComponent<Outline>();
+            frame.effectColor = new Color(0.2f, 1f, 0.6f, 0.8f); // the consoles' glowing edge
+            frame.effectDistance = new Vector2(3f, -3f);
+            hud.menuBack.enabled = false;
+            hud.menu = MakeText(menuGo.transform, font, 30, TextAnchor.UpperLeft, new Vector2(0f, 1f), new Vector2(MenuPad, -MenuPad), new Color(0.75f, 1f, 0.8f));
             hud.footnote = MakeText(go.transform, font, 18, TextAnchor.LowerRight, new Vector2(1f, 0f), new Vector2(-30, 24), new Color(0.55f, 0.65f, 0.7f));
             hud.location = MakeText(go.transform, font, 32, TextAnchor.LowerRight, new Vector2(1f, 0f), new Vector2(-30, 54), new Color(0.75f, 1f, 0.8f));
             hud.run = MakeText(go.transform, font, 28, TextAnchor.UpperLeft, new Vector2(0f, 1f), new Vector2(30, -24), new Color(0.62f, 1f, 0.7f));
@@ -162,6 +226,7 @@ namespace RepoCity
         {
             InfoShown = visible;
             foreach (var t in new[] { prompt, title, toast, help, menu, footnote, location, run }) t.enabled = visible;
+            menuBack.enabled = visible && menu.text.Length > 0;
         }
 
         public void SetPrompt(string text) => GameFonts.Set(prompt, text);

@@ -147,9 +147,49 @@ namespace RepoCity.EditorTools
             report?.AppendLine((ok ? "PASS  " : "FAIL  ") + what);
         }
 
+        /// <summary>
+        /// The timing audit (Nov 24 playtest: he was late): each line given to his box in play, where, when it was said,
+        /// when its first letter showed, how long that took, whether its condition still held, and why any never came up.
+        /// Written next to the results; returns the lines that came up more than a second late (a line said together with
+        /// the one before it counts from when that one finished) or after their condition stopped holding.
+        /// </summary>
+        static List<string> TimingReport(string file)
+        {
+            var late = new List<string>();
+            var sb = new StringBuilder("where | id | kind | said | first letter | delay | chained | conditioned | held at show | held at end | dropped | cut by\n");
+            int play = 0, shown = 0;
+            var drops = new Dictionary<string, List<string>>();
+            foreach (var t in CommBox.Timings)
+            {
+                if (t.mode != CommBox.Mode.Play || t.id.StartsWith("test.")) continue;
+                play++;
+                sb.Append($"{t.where} | {t.id} | {t.kind} | {t.said:0.00} | {(t.shown >= 0f ? t.shown.ToString("0.00") : "-")} | " +
+                          $"{(t.shown >= 0f ? t.Delay.ToString("0.00") : "-")} | {t.chained} | {t.conditioned} | {t.held} | {t.heldToEnd} | {t.dropped} | {t.cutBy}\n");
+                if (t.shown >= 0f)
+                {
+                    shown++;
+                    if (t.Delay > 1f || !t.held) late.Add($"{t.id} ({t.where}: {t.Delay:0.0} s{(t.held ? "" : ", its condition no longer held")})");
+                }
+                else if (t.dropped.Length > 0)
+                {
+                    if (!drops.TryGetValue(t.dropped, out var list)) drops[t.dropped] = list = new List<string>();
+                    list.Add(t.id);
+                }
+            }
+            sb.Append($"\n{play} lines in play, {shown} came up; {late.Count} more than a second late or no longer true:\n");
+            foreach (var l in late) sb.Append($"  {l}\n");
+            foreach (var kv in drops) sb.Append($"dropped ({kv.Key}): {kv.Value.Count}: {string.Join(", ", kv.Value)}\n");
+            Directory.CreateDirectory(Path.GetDirectoryName(ResultPath));
+            File.WriteAllText(Path.Combine(Path.GetDirectoryName(ResultPath), file), sb.ToString());
+            return late;
+        }
+
         static void Finish()
         {
             Application.logMessageReceived -= OnLog;
+            var late = TimingReport(Part.Length > 0 ? $"linetiming-{Part.Replace(':', '-')}.txt" : CameraOnly ? "linetiming-cam.txt" : "linetiming.txt");
+            report.AppendLine($"INFO  his lines' timing: {late.Count} came up more than a second late or no longer true" +
+                              (late.Count > 0 ? $": {string.Join("; ", late.GetRange(0, Mathf.Min(12, late.Count)))}" : ""));
             Check(errors.Count == 0, errors.Count == 0 ? "no errors or exceptions in the console"
                                                        : $"{errors.Count} errors in the console, first: {errors[0]}");
             report.AppendLine($"{passed} passed, {failed} failed");
@@ -458,7 +498,7 @@ namespace RepoCity.EditorTools
             runs.TestHold = true;
             yield return 0.3f;
             int coming = squad.Agents.FindAll(a => a.Current == Overwriter.State.Alerted || a.Current == Overwriter.State.Suspicious || a.Current == Overwriter.State.Chase).Count;
-            Check(session.State == RunState.Extracting && squad.Agents.Count > 0 && coming == squad.Agents.Count && GameSounds.Last == "push" && runs.LastLine == "push.start",
+            Check(session.State == RunState.Extracting && squad.Agents.Count > 0 && coming == squad.Agents.Count && GameSounds.Last == "push" && runs.Said.Contains("push.start"),
                   $"the push is loud: all {squad.Agents.Count} Overwriters in the city head for the ring ({coming} on their way): \"{StoryLines.Get("push.start")}\"");
 
             // One reaches him there: the push resets, and the Commit Fragment he just earned hits the street.
@@ -584,18 +624,28 @@ namespace RepoCity.EditorTools
             Check(session.ExtractionOpen && session.ContractsDone == 1 && runs.Exits.Count == 1, "the retry: the crack is fixed and the uplink opens");
             if (runs.Exits.Count > 0) yield return ExtractAt(game, player, runs.Exits[0]);
             runs.Squad.enabled = true;
+            // Nov 24 playtest: "you've banked enough" only when the score covers a patch (the test's runs bank little): otherwise
+            // that the terminal's open, takes score, and another extraction or so gets there.
+            int spendAfter2 = Upgrades.Spendable(store.Data), cheapest = Upgrades.Cheapest(store.Data);
+            string upgradeLine = spendAfter2 >= cheapest ? "upgrade.intro" : "upgrade.intro.short";
             Check(session.End == RunEnd.Extracted && !runs.ScreenOpen && runs.ReportText.Contains("MISSION 2 COMPLETE: Root access") && EndSaid(runs, "m2.debrief") &&
-                  runs.ReportText.Contains("the Upgrade terminal") && EndSaid(runs, "upgrade.intro") &&
+                  runs.ReportText.Contains("the Upgrade terminal") && EndSaid(runs, upgradeLine) &&
+                  !EndSaid(runs, upgradeLine == "upgrade.intro" ? "upgrade.intro.short" : "upgrade.intro") &&
                   store.Data.missionsDone.Contains("m2") && runs.UpgradeShown && MissionBook.Next(store.Data)?.id == "m3",
-                  "extracted, mission 2 is done: no report screen; the report goes into the Logbook, and his end brief is the debrief and the Upgrade terminal, now on the plaza");
+                  $"extracted, mission 2 is done: no report screen; the report goes into the Logbook, and his end brief is the debrief and the Upgrade " +
+                  $"terminal, now on the plaza: with {spendAfter2} to spend and the cheapest upgrade at {cheapest}, \"{StoryLines.Get(upgradeLine)}\"");
             GameViewShot("m2-commit.png");
             yield return 0.4f;
             runs.DismissScreen();
             for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
 
             // The Upgrade terminal: banked score buys upgrades; they're saved, and the next mission brings them.
+            bool affordBefore = runs.AffordLineDue;
             store.Data.score += 1000; // the test's runs bank little: enough to buy two
             store.Save();
+            // Once the score first covers a patch, the next end brief says so (once ever, and not after something's bought).
+            Check(upgradeLine == "upgrade.intro" ? !affordBefore && !runs.AffordLineDue : !affordBefore && runs.AffordLineDue,
+                  $"\"{StoryLines.Get("upgrade.afford")}\" waits until the banked score first covers the cheapest upgrade (due before: {affordBefore}, after: {runs.AffordLineDue})");
             player.Teleport(runs.UpgradeSpot + Vector3.up * 0.1f, Quaternion.identity);
             yield return 0.5f;
             Check(Prompt(player).StartsWith("E  Upgrade terminal"), $"at the Upgrade terminal the prompt reads \"{Prompt(player)}\"");
@@ -978,10 +1028,11 @@ namespace RepoCity.EditorTools
                 Check(runs.Squad.Incident && woke.Count == 2 && woke.TrueForAll(a => a.Current == Overwriter.State.Alerted) && !session.InRun,
                       "holding E wakes two Overwriters in free roam, both heading for the mast (no run, no clock)");
                 foreach (var a in woke) runs.Squad.Remove(a); // the hold on its own (a touch would start it over)
+                int silences = GameSounds.Count("silence");
                 for (int i = 0; i < 60 && runs.LiveMasts > 0; i++) yield return 0.25f;
                 runs.TestSilence = false;
                 yield return 2f;
-                Check(runs.LiveMasts == 0 && runs.Noise == 2 && store.Data.silenced.Contains($"toronto:{mastName}") && GameSounds.Last == "silence" &&
+                Check(runs.LiveMasts == 0 && runs.Noise == 2 && store.Data.silenced.Contains($"toronto:{mastName}") && GameSounds.Count("silence") > silences &&
                       !runs.Squad.Incident && game.RunHudText.Contains("Noise 2"),
                       $"after {RunDirector.SilenceSeconds:0} s it goes silent for good: Toronto's Noise drops to 2, saved, and the woken ones are gone");
                 Shot("transmitter-silenced.png");
@@ -1348,6 +1399,7 @@ namespace RepoCity.EditorTools
             Check(session.Mission?.id == "m6" && mast && mastName == "Dubai Opera" && !session.ExtractionOpen && runs.Field.Rolling &&
                   game.RunHudText.Contains(StoryLines.Get("m6.obj.1")),
                   $"mission 6 deploys: the Grounded mast at {mastName}, no uplink until it's silenced, and the domes roll");
+            yield return Landmark(game, player, "Burj Khalifa", 828f, "burj-khalifa-street.png");
             runs.Field.Spawn(player.transform.position + player.transform.forward * 40f, 6f);
             yield return 0.3f;
             Check(store.Data.seen.Contains("storm.first"), $"a storm's line is said once (block 3's rolling test heard it first): \"{StoryLines.Get("storm.first")}\"");
@@ -1397,6 +1449,7 @@ namespace RepoCity.EditorTools
             bool shard = runs.ShardSpot(out var shardAt);
             Check(session.Mission?.id == "m7" && runs.Squad.Graph == null && shard && !session.ExtractionOpen && session.WeightRule,
                   "mission 7 deploys to Sydney: no Overwriters yet, the Weaver's Core Shard at Sydney Tower, and weight counts");
+            yield return Landmark(game, player, "Sydney Tower", 309f, "sydney-tower-street.png");
             if (shard)
             {
                 player.Teleport(shardAt + Vector3.up * 0.1f, Quaternion.identity);
@@ -1456,6 +1509,7 @@ namespace RepoCity.EditorTools
             Check(session.Mission?.id == "m8" && tower && !session.ExtractionOpen && runs.Field.Rolling && session.Mission.signal &&
                   game.RunHudText.Contains(StoryLines.Get("m8.obj.1")),
                   $"mission 8 deploys: page 14 waits inside the Washington Monument's tower ({towerRepo}), no uplink until it's found, the storms roll");
+            yield return Monument(game, player, pageAt);
 
             // Critical overwrite: the storms close streets on his way with solid red walls (routed on the Overwriters'
             // street graph, so they're sent off only after, keeping the graph).
@@ -1484,8 +1538,9 @@ namespace RepoCity.EditorTools
                 yield return 0.5f;
                 Check(session.PagesFound == 1 && session.ExtractionOpen && runs.Said.Contains("m8.found") && runs.ScreenText.Length == 0,
                       $"inside {towerRepo}: page 14 is found by going in (\"{StoryLines.Get("m8.found")}\"), and the uplinks open");
-                yield return 3.6f;
-                Check(runs.Said.Contains("m8.alarm"), $"then the alarm: \"{StoryLines.Get("m8.alarm")}\"");
+                // The alarm when he's done saying he's found it.
+                for (int i = 0; i < 40 && !runs.Said.Contains("m8.alarm"); i++) yield return 0.25f;
+                Check(runs.Said.Contains("m8.alarm"), $"then, when he's said it, the alarm: \"{StoryLines.Get("m8.alarm")}\"");
                 yield return LeaveTower(game, player, interiorField);
             }
 
@@ -1849,12 +1904,15 @@ namespace RepoCity.EditorTools
         }
 
         static int simShots;
+        /// <summary>How fast the simulation's walks run (2: twice as fast; the timing audit walks at 1, the way a player does,
+        /// so his lines keep their real pace against Repo Man's).</summary>
+        static float SimScale = 2f;
 
         // One walk, the way a player gets there; its line in the report.
         static IEnumerator SimWalk(PlayerController player, StreetGraph graph, string name, Vector3 target, float reach, List<string> failed)
         {
             var r = new RouteWalker.Result { name = name };
-            Time.timeScale = 2f;
+            Time.timeScale = SimScale;
             yield return RouteWalker.Go(player, graph, target, reach, r);
             Time.timeScale = 1f;
             if (!r.reached)
@@ -2140,7 +2198,15 @@ namespace RepoCity.EditorTools
             player.Teleport(square.position + new Vector3(15f, 0.3f, 0f), Quaternion.identity);
             yield return 3f;
             bool held = runs.GuideLog.Count == logged;
+            // The gap over while he's still standing there: its moment has passed, so it isn't said late.
             runs.TestGuideNow(false, true);
+            yield return 2.5f;
+            bool notLate = runs.GuideLog.Count == logged;
+            // Away and back: a new moment.
+            var away = square.position + (square.position - cn.position).normalized * 240f;
+            player.Teleport(away + new Vector3(0f, 0.3f, 0f), Quaternion.identity);
+            yield return 1.2f;
+            player.Teleport(square.position + new Vector3(15f, 0.3f, 0f), Quaternion.identity);
             yield return Heard("lm.toronto.2", 4f, since);
             bool second = runs.GuideLog.FindIndex(since, g => g.id == "lm.toronto.2") >= 0;
             yield return Quiet();
@@ -2148,9 +2214,10 @@ namespace RepoCity.EditorTools
             runs.TestGuideNow(false, true);
             yield return 2.5f;
             bool once = runs.GuideLog.FindAll(g => g.id == "lm.toronto.1").Count - runs.GuideLog.GetRange(0, since).FindAll(g => g.id == "lm.toronto.1").Count == 1;
-            Check(first && held && second && once && visit.said.Contains(StoryLines.Get("lm.toronto.1")),
-                  $"near the CN Tower he says \"{StoryLines.Get("lm.toronto.1")}\"; at Nathan Phillips Square right after, nothing until {RunDirector.GuideGap:0} s " +
-                  $"have passed (then its line); back at the tower, not again this visit (first {first}, held {held}, second {second}, once {once})");
+            Check(first && held && notLate && second && once && visit.said.Contains(StoryLines.Get("lm.toronto.1")),
+                  $"near the CN Tower he says \"{StoryLines.Get("lm.toronto.1")}\"; at Nathan Phillips Square right after, nothing (within {RunDirector.GuideGap:0} s " +
+                  $"of the last), and nothing late once the gap's over; coming up to it again, its line; back at the tower, not again this visit " +
+                  $"(first {first}, held {held}, not late {notLate}, second {second}, once {once})");
             yield return Quiet();
             game.StartCoroutine(game.ShiftFromRepo(null, game.Real.Doors.Count > 0 ? game.Real.Doors[0].repoIndex : -1));
             for (int i = 0; i < 120 && (game.InRealCity || player.Frozen); i++) yield return 0.25f;
@@ -2193,13 +2260,15 @@ namespace RepoCity.EditorTools
                   $"at three minutes left the clock's warning comes at once, gap or not: \"{StoryLines.Get("hint.time.3")}\"");
             yield return Quiet();
             // A line of the run's on screen as it ends, and one still waiting: the waiting one never plays at home.
-            comm.Say("test.run.1", "A line from the run, on screen as it ends.", 8f); // (up all through the trip home)
+            comm.Say("test.run.1", "A line from the run, on screen as it ends: long enough that it's still typing out when the report is " +
+                                   "filed at home, so it has to stop there, mid-sentence, instead of finishing over the end brief, which comes next " +
+                                   "and in its own time.", 8f); // (still typing all through the trip home)
             comm.Say("test.run.2", "A line from the run, still waiting when it ends.", 3f);
             session.SetRemaining(1f);
             yield return WaitReport(runs);
             for (int i = 0; i < 80 && comm.LineId != "end.time"; i++) yield return 0.25f;
             Check(comm.LineId == "end.time" && comm.HasShown("test.run.1") && !comm.HasShown("test.run.2"),
-                  $"as the run ends, the line on screen finishes, the one still waiting is dropped, and the end brief comes next (now \"{comm.LineId}\")");
+                  $"as the run ends, what he was saying about it stops at home (the line on screen and the one waiting), and the end brief comes next (now \"{comm.LineId}\")");
             var contractPage = runs.Logbook.Count > 0 ? runs.Logbook[runs.Logbook.Count - 1] : null;
             Check(contractPage != null && contractPage.kind == "contract" && contractPage.said.Contains(StoryLines.Get("hint.run.1.1")) &&
                   contractPage.said.Contains(StoryLines.Get("hint.time.3")) && contractPage.report.Contains("out of time") && EndSaid(runs, "end.time"),
@@ -2208,15 +2277,221 @@ namespace RepoCity.EditorTools
             runs.Field.enabled = true;
             for (int i = 0; i < 12 && player.Frozen; i++) yield return 0.25f;
 
-            // On the plaza, the arcade: once ever.
+            // On the plaza, the arcade: once ever, when he walks up to it (Nov 24 playtest: it came at the start of the game).
             if (game.Arcade != null)
             {
+                var arcade = game.Arcade;
+                for (int i = 0; i < 80 && runs.TutorialStep.Length > 0; i++) yield return 0.25f; // the tutorial's last tip shows first
                 yield return Quiet();
-                player.Teleport(game.Arcade.Spot + new Vector3(3f, 0.1f, 0f), Quaternion.identity);
+                runs.Store.Data.seen.Remove("ctx.arcade");
+                int before = runs.GuideLog.Count;
+                // Where a game starts, 9 m off and facing north: nothing.
+                player.Teleport(game.PlazaSpawn + Vector3.up * 0.1f, Quaternion.identity);
                 runs.TestGuideNow(false, true);
                 yield return 2.5f;
-                Check(runs.Store.Data.seen.Contains("ctx.arcade"), $"by the arcade on the plaza he says what it is, once ever: \"{StoryLines.Get("ctx.arcade")}\"");
+                bool notAtStart = runs.GuideLog.FindIndex(before, g => g.id == "ctx.arcade") < 0;
+                // Close by but facing away: nothing.
+                player.Teleport(arcade.Front + arcade.Facing * 2.5f + Vector3.up * 0.1f, Quaternion.LookRotation(arcade.Facing));
+                runs.TestGuideNow(false, true);
+                yield return 2.5f;
+                bool notFacingAway = runs.GuideLog.FindIndex(before, g => g.id == "ctx.arcade") < 0;
+                // Walked up to its front, facing it: its line.
+                player.Teleport(arcade.Front + arcade.Facing * 2.5f + Vector3.up * 0.1f, Quaternion.LookRotation(-arcade.Facing));
+                runs.TestGuideNow(false, true);
+                yield return Heard("ctx.arcade", 4f, before);
+                for (int i = 0; i < 12 && !runs.Store.Data.seen.Contains("ctx.arcade"); i++) yield return 0.25f;
+                Check(notAtStart && notFacingAway && runs.Store.Data.seen.Contains("ctx.arcade") && comm.HasShown("ctx.arcade"),
+                      $"the arcade's line waits until he walks up to it: not where a game starts, not facing away, then at its front " +
+                      $"({RunDirector.ArcadeReach:0} m) facing it, once ever: \"{StoryLines.Get("ctx.arcade")}\" " +
+                      $"(start {notAtStart}, facing away {notFacingAway})");
             }
+        }
+
+        // The elevator panel (Nov 24 playtest: its left side was cut off): open, wholly on screen and clear of what's along
+        // the bottom; and at every window size the layout sees (1280 x 720, 1366 x 768, 1920 x 1080, narrow and short
+        // browser windows), inside the HUD's canvas and above the comm box, minimap and face.
+        static IEnumerator ElevatorPanel(RepoCityGame game, PlayerController player)
+        {
+            var hud = Object.FindAnyObjectByType<GameHud>();
+            player.Current?.run?.Invoke();
+            for (int i = 0; i < 12 && !game.ElevatorOpen; i++) yield return 0.1f;
+            yield return 0.3f;
+            var r = hud != null ? hud.MenuRect : Rect.zero;
+            var screen = new Rect(0f, 0f, Screen.width, Screen.height);
+            var mini = game.MiniMap != null ? game.MiniMap.ScreenRect : Rect.zero;
+            var comm = game.Comm;
+            bool inside = r.width > 0f && r.xMin >= 0f && r.yMin >= 0f && r.xMax <= screen.width && r.yMax <= screen.height;
+            bool clear = !r.Overlaps(mini) && (comm == null || (!r.Overlaps(comm.ScreenRect) && !r.Overlaps(comm.FaceRect)));
+            string text = hud != null ? hud.MenuText : "";
+            Check(game.ElevatorOpen && inside && clear && text.StartsWith("ELEVATOR") && text.Contains("W/S or 0-9"),
+                  $"the elevator panel is wholly on screen ({r.xMin:0},{r.yMin:0} to {r.xMax:0},{r.yMax:0} of {screen.width:0} x {screen.height:0}), its " +
+                  $"first line and its keys line whole, clear of the minimap, the comm box and his face");
+            GameViewShot("elevator-panel.png");
+            yield return 0.4f;
+            game.TestCancelElevator();
+            for (int i = 0; i < 12 && game.ElevatorOpen; i++) yield return 0.1f;
+            Check(!game.ElevatorOpen && hud != null && hud.MenuRect.width == 0f && !player.Frozen, "Esc closes it");
+            // The layout at other window sizes: the HUD's canvas follows the window (scale with screen size, 1920 x 1080
+            // reference, matched half width, half height).
+            var size = new Vector2(560f, 520f); // about the tallest list: 10 floors
+            var bad = new List<string>();
+            foreach (var (w, h) in new[] { (1280, 720), (1366, 768), (1920, 1080), (1280, 760), (800, 900), (480, 800), (1600, 500), (2560, 1080) })
+            {
+                float scaleFactor = Mathf.Pow(2f, Mathf.Lerp(Mathf.Log(w / 1920f, 2f), Mathf.Log(h / 1080f, 2f), 0.5f));
+                var canvas = new Vector2(w / scaleFactor, h / scaleFactor);
+                var at = GameHud.MenuLayout(canvas, size, out float s);
+                var half = size * s * 0.5f;
+                var c = canvas * 0.5f + at;
+                bool ok = c.x - half.x >= 0f && c.x + half.x <= canvas.x && c.y + half.y <= canvas.y - ConsoleUi.BandTop + 0.5f &&
+                          c.y - half.y >= GameHud.MenuBottom - 0.5f;
+                if (!ok) bad.Add($"{w}x{h}");
+            }
+            Check(bad.Count == 0, $"at 1280 x 720, 1366 x 768, 1920 x 1080 and narrow, short and wide windows the panel fits between the bottom's " +
+                                  $"comm box, minimap and face and the title{(bad.Count > 0 ? $" (not at {string.Join(", ", bad)})" : "")}");
+        }
+
+        // The Washington Monument in its real shape (Nov 24 playtest: it was a box with rows of windows): the obelisk's tip
+        // 169.29 m up and its base 16.80 m across (NPS), its own collider, still the tower page 14 waits in; one shot from
+        // the street where mission 8 lands, one closer, one from the map.
+        static IEnumerator Monument(RepoCityGame game, PlayerController player, Vector3 pageAt)
+        {
+            var shape = game.Real.Shaped.Find(s => s.name == "Washington Monument").shape;
+            float top = -1f, width = -1f;
+            if (shape != null)
+            {
+                var vs = shape.GetComponent<MeshFilter>().sharedMesh.vertices;
+                var foot = new List<Vector3>();
+                foreach (var p in vs) { top = Mathf.Max(top, p.y); if (p.y < 0.01f) foot.Add(p); }
+                float diagonal = 0f;
+                foreach (var a in foot) foreach (var b in foot) diagonal = Mathf.Max(diagonal, Flat(a - b));
+                width = diagonal / Mathf.Sqrt(2f);
+            }
+            var collider = shape != null ? shape.GetComponent<MeshCollider>() : null;
+            var at = shape != null ? shape.transform.position : Vector3.zero;
+            bool door = shape != null && Flat(pageAt - at) < 8.4f + 4.5f + 2f;
+            bool solid = collider != null && Physics.Raycast(at + new Vector3(30f, 60f, 0f), Vector3.left, out var hit, 40f) && hit.collider == collider;
+            Check(shape != null && Mathf.Abs(top - 169.29f) <= 0.5f && Mathf.Abs(width - 16.80f) <= 0.05f && solid && door,
+                  $"the Washington Monument is its real obelisk: its tip {top:0.00} m up, its base {width:0.00} m across, solid to walk into, " +
+                  $"and page 14's tower door is at its foot ({Flat(pageAt - at):0.0} m from its middle)");
+            if (shape == null) yield break;
+            var cam = Camera.main;
+            var rig = cam.GetComponent<ThirdPersonCamera>();
+            player.enabled = false;
+            if (rig != null) rig.enabled = false;
+            var from = player.transform.position + Vector3.up * 1.7f;
+            cam.transform.position = from;
+            cam.transform.LookAt(at + Vector3.up * 75f);
+            yield return 0.8f;
+            GameViewShot("monument-street.png");
+            yield return 0.4f;
+            var near = at + (from - at).normalized * 110f;
+            cam.transform.position = new Vector3(near.x, 1.7f, near.z);
+            cam.transform.LookAt(at + Vector3.up * 95f);
+            yield return 0.6f;
+            GameViewShot("monument-near.png");
+            yield return 0.4f;
+            if (rig != null) rig.enabled = true;
+            player.enabled = true;
+            game.OpenMap();
+            yield return 0.4f;
+            game.Map.CenterOn(at, 180f);
+            yield return 0.8f;
+            GameViewShot("monument-map.png");
+            yield return 0.4f;
+            game.CloseMap();
+            yield return 0.4f;
+        }
+
+        // A landmark in its real shape (Nov 24: "Yes, both"): its top, what a ray finds at its sides (Sydney Tower: its 6.7 m
+        // shaft; the Burj Khalifa: narrower high up, its setbacks), its repo's door at its foot; one shot from the street
+        // where the mission lands.
+        static IEnumerator Landmark(RepoCityGame game, PlayerController player, string name, float top, string shot)
+        {
+            var real = game.Real;
+            var shaped = real.Shaped.Find(s => s.name == name);
+            var l = real.Landmarks?.Landmarks.Find(x => x.name == name);
+            if (shaped.name == null || l == null) { Check(false, $"{name} is built to its real shape"); yield break; }
+            Vector3 at = shaped.shape != null ? shaped.shape.transform.position : l.position;
+            float tip = shaped.top;
+            var filter = shaped.shape != null ? shaped.shape.GetComponent<MeshFilter>() : null;
+            if (filter != null)
+            {
+                tip = -1f;
+                foreach (var p in filter.sharedMesh.vertices) tip = Mathf.Max(tip, p.y);
+            }
+            // From 60 m off toward its middle, low and high.
+            float Side(float y, Vector3 from)
+            {
+                var o = new Vector3(from.x, y, from.z);
+                var d = new Vector3(at.x, y, at.z) - o;
+                return Physics.Raycast(o, d.normalized, out var hit, d.magnitude + 5f) ? d.magnitude - hit.distance : -1f;
+            }
+            var off = at + Vector3.right * 25f;
+            string detail;
+            bool ok;
+            if (name == "Sydney Tower")
+            {
+                float shaft = Side(100f, off), turret = Side(250f, off);
+                ok = Mathf.Abs(shaft - 3.35f) < 0.4f && turret > 12f;
+                detail = $"its shaft {shaft * 2f:0.0} m across at 100 m, its turret {turret * 2f:0.0} m across at 250 m";
+            }
+            else if (name == "Burj Khalifa")
+            {
+                // Its wings step back: from 900 m up, straight down at points round its spire, the tower is met at many
+                // heights (the outline the map drew over it all stopped at 597 m), and nothing reaches the spire's 828 m but
+                // the spire.
+                var heights = new List<float>();
+                foreach (float reach in new[] { 20f, 35f, 50f, 65f })
+                    for (int k = 0; k < 12; k++)
+                    {
+                        float a = k * Mathf.PI / 6f;
+                        var o = at + new Vector3(Mathf.Cos(a) * reach, 900f, Mathf.Sin(a) * reach);
+                        if (Physics.Raycast(o, Vector3.down, out var hit, 900f) && hit.point.y > 20f) heights.Add(Mathf.Round(hit.point.y / 10f) * 10f);
+                    }
+                var steps = new HashSet<float>(heights);
+                float highest = heights.Count > 0 ? Mathf.Max(heights.ToArray()) : 0f;
+                ok = steps.Count >= 6 && highest < 828f;
+                detail = $"its wings step back: straight down round its spire, the tower is met at {steps.Count} different heights " +
+                         $"({heights.Count} hits, highest {highest:0} m)";
+            }
+            else
+            {
+                ok = true;
+                detail = "its obelisk";
+            }
+            int repo = l.towerRepo;
+            float doorAway = repo >= 0 && real.TryDoor(repo, out var d0) ? Flat(d0.position - at) : -1f;
+            bool door = doorAway >= 0f && doorAway < (name == "Sydney Tower" ? 4.5f : 120f);
+            Check(ok && Mathf.Abs(tip - top) <= 1f && door,
+                  $"{name} is built to its real shape: its top {tip:0.0} m up (real {top:0} m), {detail}; its repo's door at its foot " +
+                  $"({(repo >= 0 ? game.city.City.repos[repo].id : "no repo")}, {doorAway:0.0} m from its middle)");
+            var cam = Camera.main;
+            var rig = cam.GetComponent<ThirdPersonCamera>();
+            player.enabled = false;
+            if (rig != null) rig.enabled = false;
+            // A spot on the street a few hundred meters off with nothing between it and the landmark's upper half.
+            var eye = player.transform.position + Vector3.up * 1.7f;
+            float self = name == "Burj Khalifa" ? 90f : 20f; // (a sight line may end on the landmark itself)
+            bool Blocked(Vector3 from, Vector3 to) => Physics.Linecast(from, to, out var h) && Flat(h.point - at) > self;
+            bool found = false;
+            for (float d = top * 0.9f; d <= top * 2.2f && !found; d += top * 0.15f)
+                for (int k = 0; k < 24 && !found; k++)
+                {
+                    float a = k * Mathf.PI / 12f;
+                    var p = new Vector3(at.x + Mathf.Cos(a) * d, 1.7f, at.z + Mathf.Sin(a) * d);
+                    // On the street: nothing overhead (inside a building's shell would be), and a clear view of its upper half.
+                    if (Physics.Raycast(p + Vector3.up * 900f, Vector3.down, out var roof, 899f) && roof.point.y > 2f) continue;
+                    if (Blocked(p, new Vector3(at.x, top * 0.5f, at.z)) || Blocked(p, new Vector3(at.x, top * 0.85f, at.z))) continue;
+                    eye = p;
+                    found = true;
+                }
+            cam.transform.position = eye;
+            cam.transform.LookAt(new Vector3(at.x, Mathf.Min(top * 0.45f, Flat(at - eye) * 0.5f), at.z));
+            yield return 0.8f;
+            GameViewShot(shot);
+            yield return 0.4f;
+            if (rig != null) rig.enabled = true;
+            player.enabled = true;
         }
 
         static IEnumerator WaitActive(RunSession session, PlayerController player)
@@ -2319,6 +2594,21 @@ namespace RepoCity.EditorTools
             else if (part == "four") yield return BlockFour(game, player);
             else if (part == "arcade") yield return Arcade(game, player);
             else if (part == "sim") yield return Simulation(game, player, interiorField);
+            else if (part == "shapes")
+            {
+                // The landmarks in their real shape, in free roam: each checked and shot from where the city lets him out
+                // (the frame rate is the web tour's, ?cities).
+                foreach (var (slug, name, top) in new[] { ("washington-dc", "Washington Monument", 169.29f), ("sydney", "Sydney Tower", 309f), ("dubai", "Burj Khalifa", 828f) })
+                {
+                    var entry = Array.Find(real.Index.cities, c => c.slug == slug);
+                    game.StartCoroutine(game.Travel(entry));
+                    for (int i = 0; i < 200 && (!game.InRealCity || player.Frozen || real.Manifest?.slug != slug); i++) yield return 0.25f;
+                    yield return 2f;
+                    yield return Landmark(game, player, name, top, $"shape-{slug}.png");
+                    game.StartCoroutine(game.ShiftFromRepo(null, real.Doors.Count > 0 ? real.Doors[0].repoIndex : -1));
+                    for (int i = 0; i < 120 && (game.InRealCity || player.Frozen); i++) yield return 0.25f;
+                }
+            }
             else if (part.StartsWith("simmission:"))
             {
                 // One main mission, the ones before it marked done.
@@ -2331,8 +2621,9 @@ namespace RepoCity.EditorTools
                 if (m != null && m.number == n) yield return SimMission(game, player, interiorField, m);
                 else Check(false, $"mission {n} is the next to play");
             }
-            else if (part == "simmissions")
+            else if (part == "simmissions" || part == "auditmissions")
             {
+                SimScale = part == "auditmissions" ? 1f : 2f; // the audit: at a player's pace (its timing in linetiming-auditmissions.txt)
                 SimPuzzles();
                 var store = game.Runs.Store;
                 for (int i = 0; i < 8 && MissionBook.Next(store.Data) != null; i++)
@@ -2934,6 +3225,7 @@ namespace RepoCity.EditorTools
                 }
                 Check(Prompt(player) == "E  Elevator" && f.elevator.elevatorFloor == k,
                       $"{where}: the elevator answers (\"{Prompt(player)}\", goes from floor {f.elevator.elevatorFloor})");
+                if (k == 0) yield return ElevatorPanel(game, player);
                 if (k == 1) { player.Teleport(f.arrival, f.arrivalRotation); yield return 0.6f; Shot("play-floor1.png"); }
             }
 

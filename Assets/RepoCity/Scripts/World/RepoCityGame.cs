@@ -189,6 +189,7 @@ namespace RepoCity
             map = CityMap.Create(this);
             if (GetComponent<PerfProbe>() == null) gameObject.AddComponent<PerfProbe>(); // F3 readout, ?bench tour
             realCity = gameObject.AddComponent<RealCity>();
+            realCity.CodeSkin = codeSkin; // a landmark built to its own shape wears the characters' code
             StartCoroutine(realCity.LoadIndex());
             runs = gameObject.AddComponent<Run.RunDirector>();
             runs.Init(this, hud);
@@ -785,10 +786,17 @@ namespace RepoCity
             rig.SnapBehind();
         }
 
+        /// <summary>For tests: the elevator panel is up; and leave it as if Esc were pressed.</summary>
+        public bool ElevatorOpen { get; private set; }
+        public void TestCancelElevator() => elevatorCancel = true;
+        bool elevatorCancel;
+
         /// <summary>The elevator panel: W/S or number keys to pick a floor, E to ride, Esc to cancel.</summary>
         IEnumerator Elevator(int fromFloor)
         {
             busy = true;
+            ElevatorOpen = true;
+            elevatorCancel = false;
             player.Frozen = true;
             int count = interior.floors.Count;
             int selected = fromFloor;
@@ -810,6 +818,7 @@ namespace RepoCity
 
                 var kb = Keyboard.current;
                 var pad = Gamepad.current;
+                if (elevatorCancel) break;
                 if (kb != null)
                 {
                     if (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame) selected = Mathf.Min(count - 1, selected + 1);
@@ -830,6 +839,7 @@ namespace RepoCity
                 yield return null;
             }
             hud.SetMenu("");
+            ElevatorOpen = false;
 
             if (go && selected != fromFloor)
             {

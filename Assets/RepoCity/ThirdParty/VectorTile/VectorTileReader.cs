@@ -192,8 +192,10 @@ namespace Mapbox.VectorTile
 									layer.Values.Add(u64);
 									break;
 								case ValueType.SInt:
+									// Repo City: zigzag-decoded, as the format says (upstream added the raw varint: every
+									// building height in OpenMapTiles' planetiler tiles came out doubled).
 									long s64 = valReader.Varint();
-									layer.Values.Add(s64);
+									layer.Values.Add((s64 >> 1) ^ -(s64 & 1));
 									break;
 								case ValueType.Bool:
 									long b = valReader.Varint();

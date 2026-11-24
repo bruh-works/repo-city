@@ -65,6 +65,13 @@ namespace RepoCity.Run
         void OnSpoke(string id, string text)
         {
             if (LogNow != null && !string.IsNullOrEmpty(text) && !id.StartsWith("test.")) LogNow.said.Add(text);
+            SavedOnce(id);
+            if (id == "patch.tutorial" && !Store.Data.seen.Contains(id)) { Store.Data.seen.Add(id); Store.Save(); }
+            if ((id == "upgrade.afford" || id == "upgrade.intro") && !Store.Data.seen.Contains("upgrade.afford"))
+            {
+                Store.Data.seen.Add("upgrade.afford");
+                Store.Save();
+            }
         }
 
         void CloseLog(string report, string unlocked)
@@ -107,11 +114,21 @@ namespace RepoCity.Run
         // the contract run's. Anything still waiting from before the run gives way.
         void StartBrief(MissionDef m)
         {
-            game.Comm?.DropWaiting();
-            if (m == null) { Speak(Session.Contracts.Count > 0 ? "run.start.contract" : "run.start.open", 4f); return; }
-            Speak($"{m.id}.start", 4f);
-            if (StoryLines.Has($"{m.id}.start.2")) Speak($"{m.id}.start.2", 3f);
-            else if (!string.IsNullOrEmpty(m.arrive)) Speak(m.arrive, 3f);
+            game.Comm?.Interrupt(); // (the Nov 24 audit: the last mission's end brief made the landing's wait up to 6 s)
+            if (m == null) { Brief(Session.Contracts.Count > 0 ? "run.start.contract" : "run.start.open", 4f); PatchTip(); return; }
+            Brief($"{m.id}.start", 4f);
+            if (StoryLines.Has($"{m.id}.start.2")) Brief($"{m.id}.start.2", 3f);
+            else if (!string.IsNullOrEmpty(m.arrive)) Brief(m.arrive, 3f);
+            PatchTip();
+        }
+
+        // The first run with a Patch Module: how to use it, as the brief's last line (saved as said once it's heard).
+        bool patchTip;
+        void PatchTip()
+        {
+            if (!patchTip) return;
+            patchTip = false;
+            if (!Store.Data.seen.Contains("patch.tutorial")) Brief("patch.tutorial", 6f);
         }
 
         /// <summary>How long a debrief line can be to stand in as a mission's end line (else it has its own, m5.end).</summary>
@@ -129,13 +146,13 @@ namespace RepoCity.Run
             if (cameOut.Length > 0) brief.Append(cameOut);
             if (leadHere && StoryLines.Has(side.id + ".lead")) brief.Append($"\n\nFollowing: {side.title}\nContribution Man: \"{StoryLines.Get(side.id + ".lead")}\"\n{LeadObjective(side)}");
             OpenLog("free", leadHere ? $"Free roam: {side.title}" : "Free roam", cityName, brief.ToString());
-            game.Comm?.DropWaiting();
+            game.Comm?.Interrupt();
             hud.Toast($"{cityName}   Free roam   Brief in Logbook", 5f);
-            if (leadHere && StoryLines.Has(side.id + ".lead")) Speak(side.id + ".lead", 4f);
+            if (leadHere && StoryLines.Has(side.id + ".lead")) Brief(side.id + ".lead", 4f);
             else
             {
-                if (StoryLines.Has($"arrive.{slug}")) Speak($"arrive.{slug}", 4f);
-                Speak("free.enter", 4f);
+                if (StoryLines.Has($"arrive.{slug}")) Brief($"arrive.{slug}", 4f);
+                Brief("free.enter", 4f);
             }
         }
 
@@ -148,7 +165,8 @@ namespace RepoCity.Run
                 CloseLog("Back to Repo City. Free roam commits nothing; fixes heal a tower for a while, and what you found is in the Archive.", "");
                 hud.Toast("Back in Repo City   Logbook updated", 3.5f);
             }
-            Speak("free.leave", 3f);
+            game.Comm?.Interrupt();
+            Brief("free.leave", 3f);
         }
 
         /// <summary>A repair landed on a run: a line off to the side, the whole of it in the Logbook, and his word on what's
@@ -160,7 +178,12 @@ namespace RepoCity.Run
             string got = reward.StartsWith("+") ? $"   +Commit Fragment   Memory {s.Memory.Used}/{s.Memory.Capacity}" : reward.Length > 0 ? "   Memory full" : "";
             hud.Toast($"FIXED {Cut(issue ?? "", 44)}" + (contractDone ? $"   Contract {s.ContractsDone} of {s.Contracts.Count}" : "") + got, 4f);
             if (contractDone && RepairLine().Length > 0) return; // a story mission's own word on it (mission 1's "m1.fixed")
-            if (exitOpened) Speak("run.extract.open", 3f);
+            if (exitOpened && StoryLines.Has("run.extract.open"))
+            {
+                LastLine = "run.extract.open";
+                Said.Add("run.extract.open");
+                game.Comm?.Say("run.extract.open", StoryLines.Get("run.extract.open"), 3f, 0f, CommBox.Kind.Event, () => Session.ClockRunning, follows: true);
+            }
             else if (contractDone && s.Mission == null) Speak(s.ContractsDone < s.Contracts.Count ? "run.contract.done" : "run.contract.last", 3f);
         }
 
@@ -228,7 +251,7 @@ namespace RepoCity.Run
         void FileReport(RunRecord record, bool extracted, string why, out List<string> endLines)
         {
             endLines = new List<string>();
-            game.Comm?.DropWaiting(); // the run's lines still waiting don't play at home; the end brief is next
+            game.Comm?.Interrupt(); // the run's lines (one still on screen too) don't play at home; the end brief is next
             var his = new List<(string, string)>();
             string report = record == null ? LastReport : extracted ? CommitLog(record, his) : LossReport(record, why, his);
             // The screens' last line told the player which key to press; the Logbook doesn't need it.
@@ -264,10 +287,19 @@ namespace RepoCity.Run
                             endLines.Add(id);
                         }
                 }
-                if (!string.IsNullOrEmpty(m.unlockLine) && Built(m.unlockLine)) endLines.Add(m.unlockLine);
+                if (!string.IsNullOrEmpty(m.unlockLine) && Built(m.unlockLine)) endLines.Add(UnlockLine(m));
             }
             else if (extracted) endLines.Add("end.success");
             else endLines.Add(Session.End == RunEnd.OutOfTime ? "end.time" : Session.End == RunEnd.IntegrityLost ? "end.decompiled" : "end.abandoned");
+            // The first time the banked score covers a patch, once the Upgrade terminal is open: he says so (once ever; the
+            // terminal's own "you've banked enough" counts).
+            // (It counts as said once it's heard: OnSpoke.)
+            if (!endLines.Contains("upgrade.intro") && AffordLineDue) endLines.Add("upgrade.afford");
         }
+
+        /// <summary>The end brief would say "you can afford a patch now": the Upgrade terminal is open, the banked score
+        /// first covers its cheapest upgrade, nothing's been bought yet, and he hasn't said it (or "you've banked enough").</summary>
+        public bool AffordLineDue => UpgradeShown && CanAffordUpgrade && Store.Data.spent == 0 && !Store.Data.seen.Contains("upgrade.afford") &&
+                                     StoryLines.Has("upgrade.afford");
     }
 }
