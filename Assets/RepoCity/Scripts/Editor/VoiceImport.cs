@@ -4,7 +4,7 @@ using UnityEngine;
 namespace RepoCity.EditorTools
 {
     /// <summary>
-    /// Contribution Man's recorded lines' import settings (Resources/Voice: 328 clips of 1-15 s): speech needs little,
+    /// Contribution Man's recorded lines' import settings (Resources/Voice: 333 clips of 1-15 s): speech needs little,
     /// so mono at 22 kHz, compressed (Vorbis, AAC on the web) at 25% quality, and loaded in the background, so the web
     /// download grows by a few MB rather than the MP3s' 19 MB.
     /// </summary>

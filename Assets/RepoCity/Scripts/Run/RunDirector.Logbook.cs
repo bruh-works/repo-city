@@ -253,7 +253,10 @@ namespace RepoCity.Run
             endLines = new List<string>();
             game.Comm?.Interrupt(); // the run's lines (one still on screen too) don't play at home; the end brief is next
             var his = new List<(string, string)>();
-            string report = record == null ? LastReport : extracted ? CommitLog(record, his) : LossReport(record, why, his);
+            bool withdrawn = Session.End == RunEnd.Withdrawn;
+            string back = withdrawn ? ReturnLine() : null; // Return to Repo City: one of his five lines
+            string report = record == null ? LastReport : extracted ? CommitLog(record, his) : withdrawn ? ReturnReport(record, back, his)
+                          : LossReport(record, why, his);
             // The screens' last line told the player which key to press; the Logbook doesn't need it.
             var lines = new List<string>(report.Split('\n'));
             while (lines.Count > 0 && (lines[lines.Count - 1].Trim().Length == 0 || lines[lines.Count - 1].StartsWith("E  "))) lines.RemoveAt(lines.Count - 1);
@@ -270,7 +273,8 @@ namespace RepoCity.Run
             CloseLog(ReportText, unlocked);
             Reports++;
             ReportRun = Session.RunId;
-            hud.Toast(!extracted ? "WORKING TREE DISCARDED   Report in Logbook"
+            hud.Toast(withdrawn ? "BACK IN REPO CITY   Nothing from the run kept   Report in Logbook"
+                      : !extracted ? "WORKING TREE DISCARDED   Report in Logbook"
                       : (done ? $"MISSION {m.number} COMPLETE" : "EXTRACTED") + $"   +{record?.score ?? 0} score   Report in Logbook", 5f);
 
             if (done)
@@ -290,6 +294,7 @@ namespace RepoCity.Run
                 if (!string.IsNullOrEmpty(m.unlockLine) && Built(m.unlockLine)) endLines.Add(UnlockLine(m));
             }
             else if (extracted) endLines.Add("end.success");
+            else if (withdrawn) endLines.Add(back);
             else endLines.Add(Session.End == RunEnd.OutOfTime ? "end.time" : Session.End == RunEnd.IntegrityLost ? "end.decompiled" : "end.abandoned");
             // The first time the banked score covers a patch, once the Upgrade terminal is open: he says so (once ever; the
             // terminal's own "you've banked enough" counts).

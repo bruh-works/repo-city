@@ -12,8 +12,8 @@ namespace RepoCity.Run
     /// <summary>What can happen to a run from outside (the shift, the hold, the table, the return).</summary>
     public enum RunTrigger { Deploy, Arrived, Cancel, ExtractStart, ExtractCancel, Abandon, Returned }
 
-    /// <summary>How a run ended.</summary>
-    public enum RunEnd { None, Extracted, OutOfTime, IntegrityLost, Abandoned }
+    /// <summary>How a run ended. Withdrawn: Return to Repo City, from the pause menu (nothing kept, and not a loss).</summary>
+    public enum RunEnd { None, Extracted, OutOfTime, IntegrityLost, Abandoned, Withdrawn }
 
     /// <summary>Events on the run's bus (PeturDarri/GenericEventBus). Each carries the run it belongs to.</summary>
     public interface IRunEvent { }
@@ -31,7 +31,8 @@ namespace RepoCity.Run
     /// <summary>
     /// One Extraction Protocol run, from the team's brief: HUB → DEPLOYING → ACTIVE → EXTRACTING → SUCCESS → HUB,
     /// with ACTIVE/EXTRACTING → FAILED → HUB when the clock or Integrity runs out (or Repo Man shifts back without
-    /// extracting). Plain C#, so the smoke test can drive it; RunDirector ticks it once a frame.
+    /// extracting). Return to Repo City (the pause menu) also goes through FAILED, as Withdrawn: it leaves the save as it
+    /// was before the run (<see cref="Withdraw"/>). Plain C#, so the smoke test can drive it; RunDirector ticks it once a frame.
     ///
     /// The state machine is Inspiaaa/UnityHFSM (MIT). Its trigger transitions only fire from their own "from" state,
     /// so a repeated trigger (a second E press, a second deploy) does nothing. The clock is the sum of scaled
@@ -208,6 +209,7 @@ namespace RepoCity.Run
         {
             if (State != RunState.Hub) return false;
             var d = Store.Data;
+            undo = JsonUtility.ToJson(RunUndo.Of(d)); // the save as it was, for Return to Repo City
             RunId = d.nextRunId++;
             d.activeRunId = RunId; // write-ahead: if the page closes now, the next boot records this run as lost
             Store.Save();
@@ -298,6 +300,59 @@ namespace RepoCity.Run
 
         /// <summary>Shifting back without extracting: the run fails and its uncommitted work is lost.</summary>
         public void Abandon() => fsm.Trigger(RunTrigger.Abandon);
+
+        /// <summary>
+        /// Return to Repo City (the pause menu, mid-run): the run ends now, and nothing from it is kept. What he carries is
+        /// dropped, the loadout goes back to the stash, and whatever the run wrote to the save on the way (a mast silenced,
+        /// an Archive entry, a lead or a side mission, a no-hint solve) is undone. It isn't a loss: it stays out of the run
+        /// history, so Dispatch's last try and the Ledger don't show it, and the mission is as ready as it was. Only while
+        /// the clock runs. Lines he's said stay heard, and the Logbook keeps the run's page.
+        /// </summary>
+        public bool Withdraw()
+        {
+            if (!ClockRunning) return false;
+            End = RunEnd.Withdrawn;
+            fsm.Trigger(RunTrigger.Abandon);
+            return true;
+        }
+
+        // The save as it was before this run took its loadout (JSON, so nothing in it is shared with the save itself).
+        string undo;
+
+        /// <summary>What a run can change in the save on its way, besides its own record: Return to Repo City puts it back.</summary>
+        [Serializable]
+        sealed class RunUndo
+        {
+            public int[] banked;
+            public List<ArchiveEntry> archive;
+            public List<string> silenced, leads, sidesDone;
+            public int noHintSolves;
+            public string tracked;
+
+            public static RunUndo Of(SaveData d) => new RunUndo
+            {
+                banked = d.banked, archive = d.archive, silenced = d.silenced, leads = d.leads, sidesDone = d.sidesDone,
+                noHintSolves = d.noHintSolves, tracked = d.tracked,
+            };
+
+            // In place: the save's lists stay the same lists.
+            public void Restore(SaveData d)
+            {
+                if (banked != null) Array.Copy(banked, d.banked, Mathf.Min(banked.Length, d.banked.Length));
+                Put(d.archive, archive);
+                Put(d.silenced, silenced);
+                Put(d.leads, leads);
+                Put(d.sidesDone, sidesDone);
+                d.noHintSolves = noHintSolves;
+                d.tracked = tracked ?? "";
+            }
+
+            static void Put<T>(List<T> into, List<T> from)
+            {
+                into.Clear();
+                if (from != null) into.AddRange(from);
+            }
+        }
 
         /// <summary>Repo Man is back in Repo City after a success or a failure.</summary>
         public void Returned() => fsm.Trigger(RunTrigger.Returned);
@@ -464,11 +519,27 @@ namespace RepoCity.Run
                 integrity = Integrity, when = Now(), repairs = new List<string>(repairs), bonus = PuzzleBonus,
             };
             foreach (var item in carried)
-                record.items.Add(item.kind == ItemKind.ArchiveData && !string.IsNullOrEmpty(item.issue)
+                if (End != RunEnd.Withdrawn || item.id == null || !item.id.Contains(":loadout:")) // (Return to Repo City: the loadout goes home)
+                    record.items.Add(item.kind == ItemKind.ArchiveData && !string.IsNullOrEmpty(item.issue)
                     ? $"{item.Name} ({item.weight})   {item.repo}, {item.issue}"
                     : $"{item.Name} ({item.weight})   {item.repo}");
             foreach (var contract in Contracts) if (contract.Complete) record.contracts.Add(contract.Def.id);
             record.contractsTaken = Contracts.Count;
+            if (End == RunEnd.Withdrawn)
+            {
+                // Return to Repo City: the save as it was before the run (the loadout back in the stash too); only the
+                // run's id is used up, and the ledger knows it's settled. No history record: it wasn't a try.
+                if (!string.IsNullOrEmpty(undo)) JsonUtility.FromJson<RunUndo>(undo).Restore(d);
+                if (Mission != null) record.mission = Mission.id;
+                d.settledRunIds.Add(RunId);
+                d.activeRunId = 0;
+                undo = null;
+                Store.Save();
+                LastRecord = record;
+                Bus.Raise(new RunEnded { runId = RunId, end = End });
+                return true;
+            }
+            undo = null;
             if (extracted)
             {
                 foreach (var item in carried) { d.banked[(int)item.kind]++; record.score += item.value; }

@@ -1,5 +1,5 @@
 {
- "source": "story/Mission script.md (batch 1), written in the planning session; batch 2 (missions 5-8, side content, the rest of the report) added Nov 22, 2026 from story/Mission script batch 2.md. Its (twist) lines are here but stay off until \"twist\" is true: the user's call. The tut.* lines are the tutorial's, and the m3.help.* and pipes.help.* lines Contribution Man's help at the merge and link consoles, with puzzle.nohint for the no-hint bonus (Nov 23, 2026), written in the build session; the *.start, m5.end, run.*, hub.bugs, ctx.*, hint.* and lm.* lines are his short start and end briefs, his hints when stuck and his word on what's near (Nov 24, 2026), written in the build session; upgrade.intro.short and upgrade.afford (mission 2's word on the Upgrade terminal when the score doesn't cover a patch yet, and when it first does) and m1.debrief's \"Welcome back to Repo City\" are from the Nov 24 playtest fixes",
+ "source": "story/Mission script.md (batch 1), written in the planning session; batch 2 (missions 5-8, side content, the rest of the report) added Nov 22, 2026 from story/Mission script batch 2.md. Its (twist) lines are here but stay off until \"twist\" is true: the user's call. The tut.* lines are the tutorial's, and the m3.help.* and pipes.help.* lines Contribution Man's help at the merge and link consoles, with puzzle.nohint for the no-hint bonus (Nov 23, 2026), written in the build session; the *.start, m5.end, run.*, hub.bugs, ctx.*, hint.* and lm.* lines are his short start and end briefs, his hints when stuck and his word on what's near (Nov 24, 2026), written in the build session; upgrade.intro.short and upgrade.afford (mission 2's word on the Upgrade terminal when the score doesn't cover a patch yet, and when it first does) and m1.debrief's \"Welcome back to Repo City\" are from the Nov 24 playtest fixes; return.1 to return.5 (his five lines for Return to Repo City, one at random, never the same twice in a row) are from the Nov 24 second batch, written in the build session",
  "twist": false,
  "lines": [
   {
@@ -113,6 +113,26 @@
   {
    "id": "end.abandoned",
    "text": "You left without a push. Nothing you carried comes with you."
+  },
+  {
+   "id": "return.1",
+   "text": "Pulled you out. Nothing you carried came with you, but the mission's still open."
+  },
+  {
+   "id": "return.2",
+   "text": "Home in one piece. That run never reached Main. Dispatch will send you back when you're ready."
+  },
+  {
+   "id": "return.3",
+   "text": "Better to come home with nothing than not come home. The job will keep."
+  },
+  {
+   "id": "return.4",
+   "text": "I've got you. The Noise keeps what you picked up, and the mission waits in Dispatch."
+  },
+  {
+   "id": "return.5",
+   "text": "Called you home. As far as Main knows, that run never happened. Try it again when you're ready."
   },
   {
    "id": "m1.brief.1",

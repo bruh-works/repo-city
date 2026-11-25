@@ -888,14 +888,21 @@ namespace RepoCity.Run
             if (state == RunState.Success || state == RunState.Failed) StartCoroutine(ReturnHome());
         }
 
+        /// <summary>Return to Repo City, from the pause menu mid-run: home at once, and nothing from the run is kept (it
+        /// isn't a loss). False when there's no run under way.</summary>
+        public bool Withdraw() => Session.Withdraw();
+
         IEnumerator ReturnHome()
         {
             var s = Session;
             var record = s.LastRecord;
             bool extracted = s.End == RunEnd.Extracted;
-            string why = s.End == RunEnd.OutOfTime ? "out of time" : s.End == RunEnd.IntegrityLost ? "decompiled, Integrity lost" : "you shifted back without extracting";
+            bool withdrawn = s.End == RunEnd.Withdrawn;
+            string why = s.End == RunEnd.OutOfTime ? "out of time" : s.End == RunEnd.IntegrityLost ? "decompiled, Integrity lost"
+                       : withdrawn ? "you came back to Repo City" : "you shifted back without extracting";
             LastReport = extracted
                 ? $"EXTRACTED   {record?.message}\nRun time {Clock(s.Elapsed)} of {Clock(s.Length)}   Integrity {s.Integrity}   +{record?.score} score"
+                : withdrawn ? "BACK IN REPO CITY\nNothing from the run was kept."
                 : $"WORKING TREE DISCARDED: {why}\nBanked progress is safe.";
             RemoveExits();
             ClearPages();
@@ -906,7 +913,7 @@ namespace RepoCity.Run
             ClearDropped();
             Prompt = null;
             if (OfferOpen) { hud.SetScreen(""); OfferOpen = false; }
-            SetGlitch(extracted ? 0f : 0.35f); // a last burst as the world rewrites him
+            SetGlitch(extracted || withdrawn ? 0f : 0.35f); // a last burst as the world rewrites him (not on the way home by choice)
             yield return game.ReturnToHub("", 6f);
             SetGlitch(0f);
             s.Returned();
@@ -992,6 +999,47 @@ namespace RepoCity.Run
             His(his, Session.End == RunEnd.OutOfTime ? "end.time" : Session.End == RunEnd.IntegrityLost ? "end.decompiled" : "end.abandoned");
             sb.Append("E  Continue");
             return sb.ToString();
+        }
+
+        // Return to Repo City's page in the Logbook: what was left behind, and that the save is as it was. Not a loss.
+        string ReturnReport(RunRecord r, string line, List<(string, string)> his)
+        {
+            var d = Store.Data;
+            var sb = new StringBuilder();
+            sb.Append("BACK IN REPO CITY\n\n");
+            sb.Append($"{r.city}, run #{r.runId}   {Clock(r.seconds)} of {Clock(r.length)}   You came back from the pause menu.\n\n");
+            if (r.items.Count == 0 && r.repairs.Count == 0 && r.bonus == 0) sb.Append("Nothing was carried.\n");
+            else
+            {
+                sb.Append("Left behind:\n");
+                foreach (var item in Grouped(r.items)) sb.Append($"      - {Cut(item, 62)}\n");
+                if (r.bonus > 0) sb.Append($"      - Solved without a hint: {r.bonus} score\n");
+                foreach (var repair in Short(r.repairs, 3, "repair  ")) sb.Append($"      {Cut(repair, 64)}\n");
+            }
+            if (Session.Loadout.Count > 0) sb.Append($"The loadout went back to the stash ({Session.Loadout.Count} item{(Session.Loadout.Count == 1 ? "" : "s")}).\n");
+            sb.Append($"\nNothing from the run was kept, and the save is as it was: {Banked(d)}, score {d.score:N0}.\n");
+            var mission = MissionBook.Get(r.mission);
+            if (mission != null) sb.Append($"<color=#ffb36b>Mission {mission.number} ({mission.title}) is still open: try it again from Dispatch.</color>\n");
+            sb.Append('\n');
+            His(his, line);
+            sb.Append("E  Continue");
+            return sb.ToString();
+        }
+
+        /// <summary>His five lines for Return to Repo City (return.1 to return.5).</summary>
+        public static readonly string[] ReturnLines = { "return.1", "return.2", "return.3", "return.4", "return.5" };
+
+        // His line for a Return to Repo City: one of his five at random, never the one he said last time (saved).
+        string ReturnLine()
+        {
+            var d = Store.Data;
+            var pick = new List<string>();
+            foreach (var id in ReturnLines) if (StoryLines.Has(id) && id != d.lastReturn) pick.Add(id);
+            if (pick.Count == 0) return "end.abandoned";
+            string line = pick[UnityEngine.Random.Range(0, pick.Count)];
+            d.lastReturn = line;
+            Store.Save();
+            return line;
         }
 
         static string Banked(SaveData d)

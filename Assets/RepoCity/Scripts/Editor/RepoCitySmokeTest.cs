@@ -543,6 +543,121 @@ namespace RepoCity.EditorTools
         // roam; mission 2's two patrols, a failed try and its retry, and the Upgrade terminal it opens (purchases that
         // persist); mission 3's merge console (a bad merge sends an Overwriter to the door, a clean one fixes the crack);
         // mission 4's report pages, uplinks with conditions and losing signal, stage by stage; and the chain's end.
+        // What a run could leave in the save, for Return to Repo City's check that it leaves none of it.
+        static string SaveState(SaveData d) =>
+            $"score {d.score}, extractions {d.extractions}, banked [{string.Join(",", d.banked)}], " +
+            $"archive [{string.Join(",", d.archive.ConvertAll(e => e.id + (e.read ? "*" : "")))}], masts [{string.Join(",", d.silenced)}], " +
+            $"leads [{string.Join(",", d.leads)}], sides [{string.Join(",", d.sidesDone)}], no-hint {d.noHintSolves}, " +
+            $"last try #{(d.history.Count > 0 ? d.history[d.history.Count - 1].runId : 0)}, missions [{string.Join(",", d.missionsDone)}], " +
+            $"unlocked [{string.Join(",", d.unlocked)}], tracked '{d.tracked}'";
+
+        // Return to Repo City, from the pause menu during mission 2 (Dispatch is open on it). The first time with a
+        // loadout, a repair carried and the kinds of things a run writes to the save on its way; the second at once.
+        static IEnumerator ReturnToCityChecks(RepoCityGame game, PlayerController player, FieldInfo interiorField, MissionDef m)
+        {
+            var runs = game.Runs;
+            var session = runs.Session;
+            var store = runs.Store;
+            var d = store.Data;
+            var menu = UnityEngine.Object.FindAnyObjectByType<MainMenu>();
+            var hud = UnityEngine.Object.FindAnyObjectByType<GameHud>();
+            // A Patch Module in the stash for the loadout (taken out again at the end: later checks count the stash).
+            d.banked[(int)ItemKind.PatchModule]++;
+            store.Save();
+            string before = SaveState(d);
+            runs.DispatchLoadout(1, 0);
+            yield return 0.3f;
+            runs.DispatchStory();
+            yield return WaitActive(session, player);
+            runs.Squad.Clear();
+            runs.Squad.enabled = false;
+            int runId = session.RunId;
+            bool loadout = session.Loadout.Count == 1 && d.banked[(int)ItemKind.PatchModule] == 0;
+            yield return FixFirstContract(game, player, interiorField);
+            yield return 0.5f;
+            // What a run can write to the save on its way: a mast silenced, an Archive entry, a lead, a side mission, a no-hint solve.
+            d.silenced.Add("test:mast");
+            d.archive.Add(new ArchiveEntry { id = "test.entry", when = "now" });
+            d.leads.Add("test.lead");
+            d.sidesDone.Add("test.side");
+            d.noHintSolves++;
+            store.Save();
+            int carried = session.Memory.Count;
+            bool open = session.ExtractionOpen;
+            int toasts = hud != null ? hud.Toasts.Count : 0;
+
+            game.SetPaused(true);
+            yield return 0.3f;
+            Check(menu != null && menu.ReturnShown && loadout && carried >= 2 && open,
+                  $"mid-mission (a Patch Module from the stash and a repair carried, {carried} things, the uplink open), Pause offers Return to Repo City");
+            menu.ReturnPressed();
+            yield return 0.3f;
+            string ask = menu.ReturnConfirmText;
+            Check(menu.ReturnConfirmOpen && ask.Contains("RETURN TO REPO CITY?") && ask.Contains("Nothing from this mission is kept") &&
+                  ask.Contains("mission stays open in Dispatch") && session.ClockRunning,
+                  "it asks first: \"Nothing from this mission is kept\", the loadout goes back to the stash and the mission stays open in Dispatch");
+            GameViewShot("pause-return.png");
+            yield return 0.4f; // (the shot is taken at the frame's end)
+            menu.AnswerReturn(false);
+            yield return 0.3f;
+            Check(menu.IsOpen && !menu.ReturnConfirmOpen && menu.ReturnShown && session.ClockRunning && session.RunId == runId,
+                  "Keep going: back to the pause menu, the run as it was");
+            menu.ReturnPressed();
+            yield return 0.2f;
+            float t0 = Time.realtimeSinceStartup;
+            menu.AnswerReturn(true);
+            for (int i = 0; i < 100 && (session.State != RunState.Hub || game.InRealCity || player.Frozen); i++) yield return 0.05f;
+            float took = Time.realtimeSinceStartup - t0;
+            yield return WaitReport(runs);
+            yield return 0.3f;
+            string after = SaveState(d);
+            string line1 = d.lastReturn;
+            var page = runs.Logbook.Count > 0 ? runs.Logbook[runs.Logbook.Count - 1] : null;
+            bool toast = hud != null && hud.Toasts.Count > toasts && hud.Toasts.FindIndex(toasts, t => t.StartsWith("BACK IN REPO CITY")) >= 0 &&
+                         hud.Toasts.FindIndex(toasts, t => t.Contains("WORKING TREE")) < 0;
+            Check(session.State == RunState.Hub && !game.InRealCity && !menu.IsOpen && !game.Paused && took < 4f && session.End == RunEnd.Withdrawn &&
+                  after == before && store.Settled(runId) && d.activeRunId == 0 && MissionBook.Next(d) == m && toast,
+                  $"Return to Repo City: home in {took:0.0} s, and the save is as it was before the run ({after}): the Patch Module back in the stash, " +
+                  "the repair and the run's writes undone, no try recorded, mission 2 still next");
+            Check(Array.IndexOf(RunDirector.ReturnLines, line1) >= 0 && EndSaid(runs, line1) && !EndSaid(runs, "end.abandoned") &&
+                  runs.ReportText.StartsWith("BACK IN REPO CITY") && !runs.ReportText.Contains("WORKING TREE") && runs.ReportText.Contains("Left behind") &&
+                  runs.ReportText.Contains("loadout went back") && runs.ReportText.Contains("Mission 2 (Root access) is still open") &&
+                  page != null && page.report == runs.ReportText,
+                  $"it isn't a loss: no loss report; he says \"{StoryLines.Get(line1)}\" ({line1}), and the Logbook's page says what was left behind");
+            yield return 1.5f;
+            GameViewShot("return-home.png");
+            yield return 0.4f;
+
+            // Dispatch's last try is still the real one, and a second return gets another of his lines.
+            yield return OpenDispatch(game, player);
+            Check(runs.ScreenText.Contains("MISSION 2: ROOT ACCESS") && runs.ScreenText.Contains("Last try: the window closed"),
+                  "Dispatch still shows mission 2's last real try (the window closed): coming home isn't one");
+            runs.DispatchStory();
+            yield return WaitActive(session, player);
+            runs.Squad.Clear();
+            int run2 = session.RunId;
+            game.SetPaused(true);
+            yield return 0.2f;
+            menu.ReturnPressed();
+            yield return 0.2f;
+            menu.AnswerReturn(true);
+            for (int i = 0; i < 100 && (session.State != RunState.Hub || game.InRealCity || player.Frozen); i++) yield return 0.05f;
+            for (int i = 0; i < 80 && runs.ReportRun != run2; i++) yield return 0.25f;
+            yield return 0.3f;
+            string line2 = d.lastReturn;
+            Check(session.State == RunState.Hub && runs.ReportRun == run2 && Array.IndexOf(RunDirector.ReturnLines, line2) >= 0 && line2 != line1 &&
+                  EndSaid(runs, line2) && SaveState(d) == before,
+                  $"the second time he says another of his five: \"{StoryLines.Get(line2)}\" ({line2}), and the save is still as it was");
+            game.SetPaused(true);
+            yield return 0.3f;
+            Check(menu.IsOpen && !menu.ReturnShown, "in Repo City, Pause has no Return to Repo City");
+            game.SetPaused(false);
+            yield return 0.2f;
+            d.banked[(int)ItemKind.PatchModule]--;
+            store.Save();
+            runs.Squad.enabled = true;
+        }
+
         static IEnumerator MissionChain(RepoCityGame game, PlayerController player, FieldInfo interiorField)
         {
             var runs = game.Runs;
@@ -616,6 +731,10 @@ namespace RepoCity.EditorTools
                   "Dispatch offers it again, with how the last try ended");
             GameViewShot("dispatch-retry.png");
             yield return 0.4f;
+            // Return to Repo City (the pause menu, mid-run): home at once, nothing kept, and not a try; twice, for two of
+            // his five lines.
+            yield return ReturnToCityChecks(game, player, interiorField, m2);
+            yield return OpenDispatch(game, player);
             runs.DispatchStory();
             yield return WaitActive(session, player);
             runs.Squad.Clear();
@@ -2593,6 +2712,26 @@ namespace RepoCity.EditorTools
             }
             else if (part == "four") yield return BlockFour(game, player);
             else if (part == "arcade") yield return Arcade(game, player);
+            else if (part == "return")
+            {
+                // Return to Repo City during mission 2, after a try that ran out of time (as in the full test).
+                var runs = game.Runs;
+                var d = runs.Store.Data;
+                MissionBook.Complete(d, MissionBook.Get("m1"));
+                d.extractions = 1;
+                runs.Store.Save();
+                runs.RefreshTerminals();
+                yield return OpenDispatch(game, player);
+                runs.DispatchStory();
+                yield return WaitActive(runs.Session, player);
+                runs.Squad.Clear();
+                runs.Session.SetRemaining(1f);
+                yield return WaitReport(runs);
+                runs.DismissScreen();
+                for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
+                yield return OpenDispatch(game, player);
+                yield return ReturnToCityChecks(game, player, interiorField, MissionBook.Get("m2"));
+            }
             else if (part == "sim") yield return Simulation(game, player, interiorField);
             else if (part == "shapes")
             {

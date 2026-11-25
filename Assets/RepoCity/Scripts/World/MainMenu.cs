@@ -12,7 +12,8 @@ namespace RepoCity
 {
     /// <summary>
     /// The title screen (New Game, Controls, Credits, Quit) over the live city, and the pause menu (Esc or Start):
-    /// Resume, Logbook, Controls, Music, Back to Title. Built in code, like the HUD. Works with the mouse, the keyboard
+    /// Resume, Return to Repo City (during a run: it asks first), Logbook, Controls, Music, Back to Title. Built in code,
+    /// like the HUD. Works with the mouse, the keyboard
     /// (arrows or WASD, Enter) and a gamepad (d-pad or stick, A to choose, B to go back).
     /// The Logbook (also L during play): one entry per run or visit to a real city, newest first; each with its whole
     /// brief, what was seen on the way, every line Contribution Man said, the report and what it opened.
@@ -24,22 +25,39 @@ namespace RepoCity
         public Action onStartOver;
         /// <summary>Whether there's a save to continue (a run played or a mission done); RepoCityGame sets it.</summary>
         public Func<bool> hasProgress;
+        /// <summary>Return to Repo City, once it's confirmed (the run ends, nothing from it kept); and whether the pause
+        /// menu offers it (a run under way). RepoCityGame sets both.</summary>
+        public Action onReturnToCity;
+        public Func<bool> canReturn;
 
         static readonly Color Ink = new Color(0.79f, 0.97f, 0.83f);
         static readonly Color Dim = new Color(0.55f, 0.65f, 0.7f);
         static readonly Color Green = new Color(0.224f, 0.827f, 0.325f);
 
         Font font;
-        GameObject backdrop, title, controls, credits, pause, confirm;
-        Selectable titleFirst, pauseFirst, controlsBack, creditsBack, confirmCancel;
+        GameObject backdrop, title, controls, credits, pause, confirm, returnConfirm;
+        Selectable titleFirst, pauseFirst, controlsBack, creditsBack, confirmCancel, returnButton, returnCancel;
+        Selectable[] pauseButtons;
         Selectable continueButton, newGameButton, controlsButton, creditsButton, quitButton;
         bool controlsFromPause;
 
         public bool IsOpen => backdrop.activeSelf;
-        public bool InSubPanel => controls.activeSelf || credits.activeSelf || logbook.activeSelf || confirm.activeSelf;
+        public bool InSubPanel => controls.activeSelf || credits.activeSelf || logbook.activeSelf || confirm.activeSelf || returnConfirm.activeSelf;
         /// <summary>For tests: the title offers Continue (there's a save), and New Game's question is up.</summary>
         public bool ContinueShown => title.activeSelf && continueButton.gameObject.activeSelf;
         public bool ConfirmOpen => confirm.activeSelf;
+        /// <summary>For tests: the pause menu offers Return to Repo City; its question is up, and what the question says.</summary>
+        public bool ReturnShown => pause.activeSelf && returnButton.gameObject.activeSelf;
+        public bool ReturnConfirmOpen => returnConfirm.activeSelf;
+        public string ReturnConfirmText
+        {
+            get
+            {
+                var sb = new StringBuilder();
+                foreach (var t in returnConfirm.GetComponentsInChildren<Text>(true)) sb.Append(t.text).Append('\n');
+                return sb.ToString();
+            }
+        }
 
         public static MainMenu Create(string bakedLine)
         {
@@ -153,10 +171,11 @@ namespace RepoCity
                   22, Dim, new Vector2(156, -356));
             creditsBack = Button(credits.transform, "Back", new Vector2(156, -400), ShowTitle);
 
-            // Pause.
+            // Pause. Return to Repo City shows only during a run (LayoutPause).
             pause = Group(backdrop.transform, "Pause");
             Label(pause.transform, "PAUSED", 72, Green, new Vector2(150, 200));
             var resume = Button(pause.transform, "Resume", new Vector2(156, 60), () => onResume?.Invoke());
+            returnButton = Button(pause.transform, "Return to Repo City", new Vector2(156, -30), ReturnPressed);
             var openLog = Button(pause.transform, "Logbook", new Vector2(156, -30), () => ShowLogbook(false));
             var pauseControls = Button(pause.transform, "Controls", new Vector2(156, -120), () => ShowControls(true));
             Selectable musicToggle = null;
@@ -166,8 +185,18 @@ namespace RepoCity
                 musicToggle.GetComponentInChildren<Text>().text = MusicLabel;
             });
             var toTitle = Button(pause.transform, "Back to Title", new Vector2(156, -300), () => onBackToTitle?.Invoke());
-            Chain(resume, openLog, pauseControls, musicToggle, toTitle);
+            pauseButtons = new[] { resume, returnButton, openLog, pauseControls, musicToggle, toTitle };
             pauseFirst = resume;
+
+            // Return to Repo City's question: going home mid-run keeps nothing from it. Keep going is chosen first.
+            returnConfirm = Group(backdrop.transform, "Return to Repo City");
+            Label(returnConfirm.transform, "RETURN TO REPO CITY?", 64, Green, new Vector2(150, 230));
+            Label(returnConfirm.transform, "You'll be back on the plaza at once. Nothing from this mission is kept:", 28, Ink, new Vector2(156, 140));
+            Label(returnConfirm.transform, "what you carry, its score and pages, and anything you did out there.", 28, Ink, new Vector2(156, 100));
+            Label(returnConfirm.transform, "Your loadout goes back to the stash, and the mission stays open in Dispatch.", 28, Dim, new Vector2(156, 46));
+            var goHome = Button(returnConfirm.transform, "Return to Repo City", new Vector2(156, -60), () => onReturnToCity?.Invoke());
+            returnCancel = Button(returnConfirm.transform, "Keep going", new Vector2(156, -150), ShowPause);
+            Chain(goHome, returnCancel);
 
             BuildLogbook(root);
         }
@@ -228,7 +257,32 @@ namespace RepoCity
             if (hasProgress?.Invoke() ?? false) Show(confirm, confirmCancel);
             else onNewGame?.Invoke();
         }
-        public void ShowPause() => Show(pause, pauseFirst);
+        public void ShowPause()
+        {
+            LayoutPause();
+            Show(pause, pauseFirst);
+        }
+
+        // The pause menu's buttons, top down; Return to Repo City only while a run is under way.
+        void LayoutPause()
+        {
+            bool back = canReturn?.Invoke() ?? false;
+            returnButton.gameObject.SetActive(back);
+            var list = new List<Selectable>();
+            foreach (var b in pauseButtons) if (b != returnButton || back) list.Add(b);
+            for (int i = 0; i < list.Count; i++) ((RectTransform)list[i].transform).anchoredPosition = new Vector2(156, 60 - i * 90);
+            Chain(list.ToArray());
+        }
+
+        /// <summary>The pause menu's Return to Repo City: it asks first.</summary>
+        public void ReturnPressed() => Show(returnConfirm, returnCancel);
+
+        /// <summary>For tests: answer Return to Repo City's question (true: home, nothing kept; false: Keep going).</summary>
+        public void AnswerReturn(bool go)
+        {
+            if (go) onReturnToCity?.Invoke();
+            else ShowPause();
+        }
         void ShowCredits() => Show(credits, creditsBack);
 
         void ShowControls(bool fromPause)
@@ -250,13 +304,14 @@ namespace RepoCity
         {
             if (controls.activeSelf) { if (controlsFromPause) ShowPause(); else ShowTitle(); }
             else if (credits.activeSelf || confirm.activeSelf) ShowTitle();
+            else if (returnConfirm.activeSelf) ShowPause();
             else if (logbook.activeSelf) { if (logbookFromKey) onResume?.Invoke(); else ShowPause(); }
         }
 
         void Show(GameObject group, Selectable first)
         {
             backdrop.SetActive(true);
-            foreach (var g in new[] { title, controls, credits, pause, logbook, confirm }) g.SetActive(g == group);
+            foreach (var g in new[] { title, controls, credits, pause, logbook, confirm, returnConfirm }) g.SetActive(g == group);
             EventSystem.current?.SetSelectedGameObject(first != null ? first.gameObject : null);
         }
 

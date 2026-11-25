@@ -60,6 +60,8 @@ namespace RepoCity.Run
         public float playSeconds;
         /// <summary>Merge and link consoles solved without a hint.</summary>
         public int noHintSolves;
+        /// <summary>His last line on a Return to Repo City (return.1 to return.5), so the next one is another.</summary>
+        public string lastReturn = "";
 
         /// <summary>A new save, beginning today.</summary>
         public static SaveData Fresh() =>
@@ -185,6 +187,7 @@ namespace RepoCity.Run
             Data.logbook ??= new List<LogEntry>();
             Data.finishes ??= new List<FinishRecord>();
             Data.startedOn ??= "";
+            Data.lastReturn ??= "";
             foreach (var unlock in Data.unlocked) ArchiveBook.FileUnlock(Data, unlock); // a mission done before the Archive
             // Saves from before the missions: the drill extracted is mission 1 done.
             if (Data.extractions > 0) MissionBook.Complete(Data, MissionBook.Get("m1"));

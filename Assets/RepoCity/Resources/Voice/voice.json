@@ -1640,6 +1640,31 @@
    "id": "upgrade.afford",
    "key": "upgrade_afford",
    "text": null
+  },
+  {
+   "id": "return.1",
+   "key": "return_1",
+   "text": null
+  },
+  {
+   "id": "return.2",
+   "key": "return_2",
+   "text": null
+  },
+  {
+   "id": "return.3",
+   "key": "return_3",
+   "text": null
+  },
+  {
+   "id": "return.4",
+   "key": "return_4",
+   "text": null
+  },
+  {
+   "id": "return.5",
+   "key": "return_5",
+   "text": null
   }
  ]
 }

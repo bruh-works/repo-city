@@ -204,6 +204,8 @@ namespace RepoCity
             menu.hasProgress = () => { var d = runs.Store.Data; return d.nextRunId > 1 || d.missionsDone.Count > 0; };
             menu.onStartOver = () => StartOver();
             menu.onBackToTitle = BackToTitle;
+            menu.canReturn = () => runs.Session.ClockRunning && inRealCity;
+            menu.onReturnToCity = ReturnToCity;
             menu.onQuit = Quit;
             EnterTitle();
         }
@@ -294,6 +296,15 @@ namespace RepoCity
                 hud.ShowInfo(true);
                 menu.Hide();
             }
+        }
+
+        /// <summary>Return to Repo City (the pause menu, mid-run, once it's confirmed): home at once, nothing from the run kept.</summary>
+        void ReturnToCity()
+        {
+            SetPaused(false);
+            if (!runs.Session.ClockRunning) return;
+            CloseMap();
+            runs.Withdraw();
         }
 
         /// <summary>Back to Title: a fresh city (every bug open again), Repo Man back on the plaza.</summary>
