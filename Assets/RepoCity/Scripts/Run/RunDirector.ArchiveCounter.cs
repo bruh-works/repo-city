@@ -154,8 +154,9 @@ namespace RepoCity.Run
             // The sheet or the book, held up over the counter above the thing, square to his eye; Folio's bubble just over it.
             var toward = -item.transform.forward; // out of the kiosk, to him
             var held = item.transform.position + Vector3.up * 0.36f;
-            var from = held + toward * 0.66f + Vector3.up * 0.04f;
             bool book = section == ArchiveBook.Report;
+            // (a sheet is taller than the book: a step further back, aimed at its middle, so the bubble over it shows too)
+            var from = held + toward * (book ? 0.66f : 0.74f) + Vector3.up * 0.04f;
             RectTransform shown;
             float half;
             if (book)
@@ -174,7 +175,7 @@ namespace RepoCity.Run
                 half = archiveSheet.HalfHeight;
             }
             BubbleAt(held + Vector3.up * (half + 0.03f), BubbleScaleClose);
-            yield return CameraTo(from, held - Vector3.up * 0.04f, 0.4f); // (aimed a little low: it sits clear of his comm box)
+            yield return CameraTo(from, held - Vector3.up * (book ? 0.04f : 0f), 0.4f); // (the book aimed a little low: clear of his comm box)
             ArchivePick = 0;
             string reading = null; // a note open from the list (its id)
             string talk = null;     // his comm box's context while one of his memories is open

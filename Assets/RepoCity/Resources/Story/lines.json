@@ -784,7 +784,7 @@
   },
   {
    "id": "tut.deploy",
-   "text": "Mission 1 is on the Story tab. Press E to deploy to Toronto."
+   "text": "Open Mission 1's dossier on the counter with E, then E again to deploy."
   },
   {
    "id": "tut.beacon",
@@ -812,7 +812,7 @@
   },
   {
    "id": "tut.next",
-   "text": "Banked. Dispatch has more now: A and D switch between its tabs."
+   "text": "Banked. Dispatch has more on its counter now: A and D pick."
   },
   {
    "id": "rumor.loose.4.debunked",
@@ -2017,6 +2017,70 @@
   {
    "id": "archive.page.missing",
    "text": "Not recovered yet."
+  },
+  {
+   "id": "vela.greet.early.1",
+   "text": "I'm Vela. I run Dispatch. Pick a window and I'll get you through it."
+  },
+  {
+   "id": "vela.greet.early.2",
+   "text": "First time at the counter? The dossier's your next mission. Start there."
+  },
+  {
+   "id": "vela.greet.mid.1",
+   "text": "Windows are open. Pick one and go."
+  },
+  {
+   "id": "vela.greet.mid.2",
+   "text": "Back in one piece. Let's keep it that way."
+  },
+  {
+   "id": "vela.greet.late.1",
+   "text": "The story's told, but the Echoes still crack. There's always work."
+  },
+  {
+   "id": "vela.greet.late.2",
+   "text": "Quiet board today. It never lasts."
+  },
+  {
+   "id": "vela.story",
+   "text": "Your next mission. Read the brief, then stamp it and you're out the door."
+  },
+  {
+   "id": "vela.contracts",
+   "text": "Contracts. Routine cracks in real cities. They pay, and they keep you sharp."
+  },
+  {
+   "id": "vela.travel",
+   "text": "Travel. No clock, no contract. Walk where you like."
+  },
+  {
+   "id": "vela.leads",
+   "text": "Leads. Things people have seen out there. Follow one and see."
+  },
+  {
+   "id": "vela.loadout",
+   "text": "The stash. Take up to two things with you. Lose the run, lose them too."
+  },
+  {
+   "id": "vela.locked",
+   "text": "Not yet. Finish what's in the dossier first."
+  },
+  {
+   "id": "vela.deploy",
+   "text": "Stamped. Your window's opening. Go."
+  },
+  {
+   "id": "vela.travel.go",
+   "text": "Off you go. Any map table brings you home."
+  },
+  {
+   "id": "vela.over",
+   "text": "Start the story over? That clears the board. Stamp it again if you mean it."
+  },
+  {
+   "id": "vela.bye",
+   "text": "I'll keep the board warm."
   }
  ]
 }

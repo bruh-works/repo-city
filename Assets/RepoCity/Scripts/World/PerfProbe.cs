@@ -392,10 +392,12 @@ namespace RepoCity
             foreach (var id in new[] { "m1", "m2", "m3" }) Run.MissionBook.Complete(d, Run.MissionBook.Get(id));
             runs.Store.Save();
             runs.RefreshTerminals();
-            player.Teleport(runs.DispatchSpot + Vector3.up * 0.1f, Quaternion.identity);
+            player.Teleport(runs.DispatchSpot + Vector3.up * 0.1f, Quaternion.LookRotation(-runs.DispatchKiosk.Facing));
             yield return new WaitForSecondsRealtime(0.5f);
             player.Current?.run?.Invoke();
-            yield return new WaitForSecondsRealtime(0.6f);
+            yield return new WaitForSecondsRealtime(1.2f);
+            runs.CounterPress("open"); // (Dispatch is a counter: its dossier up close)
+            yield return new WaitForSecondsRealtime(1.2f);
             RunLog("M_DISPATCH", $"{{\"open\":{B(runs.DispatchOpen)},\"tab\":\"{runs.Tab}\",\"m4\":{B(runs.ScreenText.Contains("MISSION 4: NETWORK INCIDENT"))},\"upgradeTerminal\":{B(runs.UpgradeShown)}}}");
             yield return new WaitForSecondsRealtime(1.5f);
             CommLog("C_STORY", runs);

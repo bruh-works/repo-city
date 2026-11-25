@@ -533,6 +533,7 @@ namespace RepoCity
         }
 
         public void SetPrompt(string text) => GameFonts.Set(prompt, text);
+        public string PromptText => prompt.text;
         public void SetTitle(string text) => GameFonts.Set(title, text);
         public string TitleText => title.text;
         /// <summary>For tests: the title's text on the screen (pixels from the bottom left).</summary>

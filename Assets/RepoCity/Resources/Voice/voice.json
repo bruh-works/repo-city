@@ -1730,6 +1730,86 @@
    "id": "folio.bye",
    "key": "folio_bye",
    "text": null
+  },
+  {
+   "id": "vela.greet.early.1",
+   "key": "vela_greet_early_1",
+   "text": null
+  },
+  {
+   "id": "vela.greet.early.2",
+   "key": "vela_greet_early_2",
+   "text": null
+  },
+  {
+   "id": "vela.greet.mid.1",
+   "key": "vela_greet_mid_1",
+   "text": null
+  },
+  {
+   "id": "vela.greet.mid.2",
+   "key": "vela_greet_mid_2",
+   "text": null
+  },
+  {
+   "id": "vela.greet.late.1",
+   "key": "vela_greet_late_1",
+   "text": null
+  },
+  {
+   "id": "vela.greet.late.2",
+   "key": "vela_greet_late_2",
+   "text": null
+  },
+  {
+   "id": "vela.story",
+   "key": "vela_story",
+   "text": null
+  },
+  {
+   "id": "vela.contracts",
+   "key": "vela_contracts",
+   "text": null
+  },
+  {
+   "id": "vela.travel",
+   "key": "vela_travel",
+   "text": null
+  },
+  {
+   "id": "vela.leads",
+   "key": "vela_leads",
+   "text": null
+  },
+  {
+   "id": "vela.loadout",
+   "key": "vela_loadout",
+   "text": null
+  },
+  {
+   "id": "vela.locked",
+   "key": "vela_locked",
+   "text": null
+  },
+  {
+   "id": "vela.deploy",
+   "key": "vela_deploy",
+   "text": null
+  },
+  {
+   "id": "vela.travel.go",
+   "key": "vela_travel_go",
+   "text": null
+  },
+  {
+   "id": "vela.over",
+   "key": "vela_over",
+   "text": null
+  },
+  {
+   "id": "vela.bye",
+   "key": "vela_bye",
+   "text": null
   }
  ]
 }

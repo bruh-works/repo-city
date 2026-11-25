@@ -65,11 +65,12 @@ namespace RepoCity.Run
             yield return CameraTo(from, at, 0.45f);
         }
 
-        // Back to his own view: the camera rig behind him again, his body back, the bubble gone.
-        IEnumerator CounterEnd()
+        // Back to his own view: the camera rig behind him again, his body back, the bubble gone. <paramref name="hush"/>
+        // false: the keeper's last words play out (leaving for a city).
+        IEnumerator CounterEnd(bool hush = true)
         {
             Focus(null);
-            CounterKiosk?.Keeper?.Hush();
+            if (hush) CounterKiosk?.Keeper?.Hush();
             if (counterBubble != null) { Destroy(counterBubble.gameObject); counterBubble = null; }
             var player = game.Player;
             if (player.character != null && player.character.Body != null) player.character.Body.enabled = true;
@@ -148,6 +149,8 @@ namespace RepoCity.Run
         {
             ThirdPersonCamera.LendPointer(); // the pointer is the counter's
             var keys = new CounterKeys { hover = -1 };
+            // His comm box up over the counter takes Space, Enter, the pad's A and a click (its skip keys): E still acts here.
+            bool his = game.Comm != null && game.Comm.IsOpen && game.Comm.CurrentMode == CommBox.Mode.Screen;
             var kb = Keyboard.current;
             var pad = Gamepad.current;
             var mouse = Mouse.current;
@@ -157,7 +160,7 @@ namespace RepoCity.Run
                 if (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame) keys.side++;
                 if (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame) keys.step--;
                 if (kb.sKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame) keys.step++;
-                keys.open |= kb.eKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame;
+                keys.open |= kb.eKey.wasPressedThisFrame || (!his && (kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame));
                 keys.back |= kb.escapeKey.wasPressedThisFrame || kb.qKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame;
             }
             if (pad != null)
@@ -166,7 +169,7 @@ namespace RepoCity.Run
                 if (pad.dpad.right.wasPressedThisFrame || pad.rightShoulder.wasPressedThisFrame) keys.side++;
                 if (pad.dpad.up.wasPressedThisFrame) keys.step--;
                 if (pad.dpad.down.wasPressedThisFrame) keys.step++;
-                keys.open |= pad.buttonSouth.wasPressedThisFrame || pad.buttonWest.wasPressedThisFrame;
+                keys.open |= (!his && pad.buttonSouth.wasPressedThisFrame) || pad.buttonWest.wasPressedThisFrame;
                 keys.back |= pad.buttonEast.wasPressedThisFrame || pad.startButton.wasPressedThisFrame;
             }
             if (mouse != null && items != null && Camera.main != null)
@@ -175,7 +178,7 @@ namespace RepoCity.Run
                 if (Physics.Raycast(ray, out var hit, 4f))
                     for (int i = 0; i < items.Count; i++)
                         if (items[i] != null && hit.collider != null && hit.collider.gameObject == items[i].gameObject) { keys.hover = i; break; }
-                keys.click = mouse.leftButton.wasPressedThisFrame;
+                keys.click = !his && mouse.leftButton.wasPressedThisFrame;
                 keys.moved = mouse.delta.ReadValue().sqrMagnitude > 0.5f; // (a pointer at rest doesn't undo A and D)
                 if (mouse.rightButton.wasPressedThisFrame) keys.back = true;
             }

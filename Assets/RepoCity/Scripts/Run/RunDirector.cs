@@ -36,7 +36,7 @@ namespace RepoCity.Run
         public bool ScreenOpen { get; private set; }
         /// <summary>The Replace / Leave choice is up.</summary>
         public bool OfferOpen { get; private set; }
-        public string ScreenText => hud != null ? hud.ScreenText : "";
+        public string ScreenText => CounterOpen ? CounterText : hud != null ? hud.ScreenText : "";
         /// <summary>For tests: act as if E is held down.</summary>
         public bool TestHold { get; set; }
 
@@ -388,7 +388,7 @@ namespace RepoCity.Run
         {
             if (DispatchKiosk == null || game.InRealCity || game.Inside || Session.InRun || MenuOpen) return null;
             if (!DispatchKiosk.AtCounter(position)) return null;
-            return new Interaction { prompt = "E  Dispatch: choose a real city to deploy to", run = () => StartCoroutine(DispatchMenu()) };
+            return new Interaction { prompt = "E  Dispatch: choose a real city to deploy to", run = () => StartCoroutine(DispatchCounter()) };
         }
 
         /// <summary>For tests: pick this city in the open Dispatch menu, as if chosen and confirmed.</summary>
@@ -1217,8 +1217,8 @@ namespace RepoCity.Run
             bool mapShown = game.MiniMap != null && game.MiniMap.Shown;
             if (CounterOpen)
             {
-                // At a kiosk's counter: nothing over his view but the keys.
-                hud.SetRunBox("", "", Calm);
+                // At a kiosk's counter: nothing over his view but the keys, and the tutorial's tip.
+                hud.SetRunBox("", TutorialHint(), Calm);
                 hud.SetClock("", "", Color.white);
                 hud.SetBars(false, 1f, 0, "", null, 1f, RunSession.FullIntegrity, mapShown);
                 return;

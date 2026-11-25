@@ -940,7 +940,7 @@ namespace RepoCity.EditorTools
             // Travel: free roam from Dispatch, and home through a tower's table.
             yield return OpenDispatch(game, player);
             runs.DispatchShow(DispatchTab.Travel);
-            yield return 0.4f;
+            yield return 1.4f;
             Check(runs.Tab == DispatchTab.Travel && runs.ScreenText.Contains("Free roam") && runs.ScreenText.Contains("Sydney") && runs.ScreenText.Contains("Dubai"),
                   "Dispatch's Travel tab lists every city for free roam");
             GameViewShot("dispatch-travel.png");
@@ -1333,7 +1333,7 @@ namespace RepoCity.EditorTools
             yield return OpenDispatch(game, player);
             runs.DispatchShow(DispatchTab.Contracts);
             runs.DispatchLoadout(2, 0);
-            yield return 0.4f;
+            yield return 1.4f;
             Check(stashBefore >= 2 && runs.ScreenText.Contains("Loadout: 2 Patch Modules"), $"Dispatch offers a loadout from the stash ({stashBefore} Patch Modules banked)");
             GameViewShot("dispatch-loadout.png");
             yield return 0.4f;
@@ -1472,7 +1472,7 @@ namespace RepoCity.EditorTools
             // Dispatch's Leads tab: the open side missions, done ones marked; E travels to one and follows it.
             yield return OpenDispatch(game, player);
             runs.DispatchShow(DispatchTab.Leads);
-            yield return 0.4f;
+            yield return 1.4f;
             Check(runs.Tab == DispatchTab.Leads && runs.ScreenText.Contains("The long way") && runs.ScreenText.Contains("Halftime") && runs.ScreenText.Contains("Lightship") &&
                   WorldBook.SideDone(store.Data, "s1") && WorldBook.SideDone(store.Data, "s2"),
                   "Dispatch's Leads tab lists the open side missions, the unfinished first (The long way; Halftime and Lightship, opened by missions 2 and 4); " +
@@ -1958,7 +1958,7 @@ namespace RepoCity.EditorTools
             runs.Squad.enabled = true;
             yield return OpenDispatch(game, player);
             runs.DispatchShow(DispatchTab.Story);
-            yield return 0.3f;
+            yield return 1.4f;
             Check(runs.ScreenText.Contains("The story's done") && MissionBook.Next(store.Data) == null, "after the ending, the Story tab says the story's done and Dispatch is open");
             // The finish goes into the Logbook's Records (kept when New Game erases the save), and the Story tab offers to
             // start the story over: E asks first.
@@ -1967,11 +1967,11 @@ namespace RepoCity.EditorTools
                   finish.missions == MissionBook.All.Count && finish.runs > 0 && finish.playSeconds > 0f && finish.started.Length > 0 && finish.finished.Length > 0,
                   $"the finish goes into the Logbook's Records: story {finish?.number}, published, {finish?.missions} missions in {finish?.runs} runs " +
                   $"({finish?.extractions} extracted), {finish?.playSeconds / 60f:0} min played, score {finish?.score}, {finish?.sides} side missions");
-            Check(runs.ScreenText.Contains("E  Start the story over") && runs.ScreenText.Contains("Logbook's Records"),
+            Check(UnityEngine.Object.FindAnyObjectByType<GameHud>().PromptText.Contains("E start the story over") && runs.ScreenText.Contains("Logbook's Records"),
                   "and the Story tab offers to start the story over (a new game; this finish stays in the Records)");
             runs.DispatchStory(); // E on it: it asks first
             yield return 0.3f;
-            Check(runs.ScreenText.Contains("E again to start over") && MissionBook.Next(store.Data) == null && store.Data.ending == "published" && runs.DispatchOpen,
+            Check(runs.KeeperSaid == StoryLines.Get("vela.over") && MissionBook.Next(store.Data) == null && store.Data.ending == "published" && runs.DispatchOpen,
                   "E asks first (it erases the save; the Records stay); nothing's erased yet");
             GameViewShot("story-start-over.png");
             yield return 0.3f;
@@ -2300,7 +2300,7 @@ namespace RepoCity.EditorTools
             var failed = new List<string>();
             yield return OpenDispatch(game, player);
             runs.DispatchShow(DispatchTab.Story);
-            yield return 0.3f;
+            yield return 1.4f;
             runs.DispatchStory();
             yield return WaitActive(session, player);
             yield return 1.2f;
@@ -2515,10 +2515,14 @@ namespace RepoCity.EditorTools
 
         static IEnumerator OpenDispatch(RepoCityGame game, PlayerController player)
         {
-            player.Teleport(game.Runs.DispatchSpot + Vector3.up * 0.1f, Quaternion.identity);
+            player.Teleport(game.Runs.DispatchSpot + Vector3.up * 0.1f, Quaternion.LookRotation(-game.Runs.DispatchKiosk.Facing));
             yield return 0.5f;
             player.Current?.run?.Invoke();
-            yield return 0.5f;
+            // (Dispatch is a counter now: his view goes to it, then the thing picked out first comes up close)
+            for (int i = 0; i < 20 && !game.Runs.CounterOpen; i++) yield return 0.1f;
+            yield return 0.6f;
+            game.Runs.CounterPress("open");
+            yield return 0.9f;
         }
 
         // His unprompted lines (RunDirector.Guide.cs). In free roam: a landmark the first time he's near it, nothing more
@@ -2996,6 +3000,39 @@ namespace RepoCity.EditorTools
                 game.Runs.Store.Save();
                 game.Runs.RefreshTerminals();
                 yield return KioskChecks(game, player);
+            }
+            else if (part == "dispatch")
+            {
+                // Dispatch's counter after mission 1: the dossier, the clipboard with a loadout, the globe, and leaving.
+                var runs = game.Runs;
+                var d = runs.Store.Data;
+                MissionBook.Complete(d, MissionBook.Get("m1"));
+                d.extractions = 1;
+                d.banked[(int)ItemKind.PatchModule] += 2;
+                runs.Store.Save();
+                runs.RefreshTerminals();
+                yield return OpenDispatch(game, player);
+                var blur = Camera.main.GetComponent<FocusBlur>();
+                Check(runs.CounterOpen && runs.CounterFocus == "story" && runs.ScreenText.Contains("MISSION 2: ROOT ACCESS") &&
+                      runs.KeeperSaid == StoryLines.Get("vela.story") && blur != null && blur.Amount > 0.5f && string.IsNullOrEmpty(Object.FindAnyObjectByType<GameHud>().ScreenText),
+                      "at Dispatch's counter the dossier comes up close first: mission 2, Root access, on its green screen; Vela says what it is");
+                GameViewShot("dispatch-dossier.png");
+                yield return 0.4f;
+                runs.DispatchShow(DispatchTab.Contracts);
+                runs.DispatchLoadout(2, 0);
+                yield return 1.4f;
+                Check(runs.CounterFocus == "contracts" && runs.ScreenText.Contains("Loadout: 2 Patch Modules") && runs.ScreenText.Contains("Toronto"),
+                      "the contracts clipboard lists the cities and their contracts, with the loadout from the stash (2 Patch Modules)");
+                GameViewShot("dispatch-contracts.png");
+                yield return 0.4f;
+                runs.DispatchShow(DispatchTab.Travel);
+                yield return 1.4f;
+                Check(runs.CounterFocus == "travel" && runs.ScreenText.Contains("Free roam") && runs.ScreenText.Contains("Sydney") && runs.ScreenText.Contains("Dubai"),
+                      "the travel globe lists every city for free roam");
+                runs.DispatchClose();
+                for (int i = 0; i < 20 && (runs.DispatchOpen || player.Frozen); i++) yield return 0.25f;
+                yield return 0.5f;
+                Check(!runs.DispatchOpen && !runs.CounterOpen && !player.Frozen && blur.Amount < 0.05f, "Esc leaves Dispatch's counter: his own view again");
             }
             else if (part == "archive")
             {
@@ -4114,18 +4151,35 @@ namespace RepoCity.EditorTools
                           (waiting.Count > 0 ? $"; {waiting.Count} new lines wait for their recordings and type out silently" : "") +
                           $"; a city's line picks its own ({cityKey}), a page's its own ({page}), and a line with the time left the one without it ({time})");
                 }
-                player.Teleport(runs.DispatchSpot + Vector3.up * 0.1f, Quaternion.identity);
+                player.Teleport(runs.DispatchSpot + Vector3.up * 0.1f, Quaternion.LookRotation(-runs.DispatchKiosk.Facing));
                 yield return 0.5f;
-                Check(Prompt(player).StartsWith("E  Dispatch"), $"at the Dispatch terminal on the plaza the prompt reads \"{Prompt(player)}\"");
+                Check(Prompt(player).StartsWith("E  Dispatch"), $"at Dispatch's counter on the plaza the prompt reads \"{Prompt(player)}\"");
                 player.Current?.run?.Invoke();
-                yield return 0.5f;
+                yield return 1.2f;
                 var m1 = MissionBook.Get("m1");
-                Check(m1 != null && runs.DispatchOpen && runs.Tab == DispatchTab.Story && runs.ScreenText.StartsWith("DISPATCH") &&
-                      runs.ScreenText.Contains("MISSION 1: FIRST PATCH") && runs.ScreenText.Contains("Toronto") && runs.DispatchTalk == null &&
-                      !runs.Said.Contains("m1.brief.1") && !runs.ScreenText.Contains("Contribution Man") && runs.ScreenText.Contains("CONTRACTS (locked)") &&
-                      runs.ScreenText.Contains("TRAVEL (locked)"),
-                      "E opens Dispatch on its Story tab: mission 1, First patch, in Toronto (his brief waits for the landing; the Logbook keeps all of it); " +
-                      "Contracts and Travel are locked");
+                var things = runs.DispatchItems;
+                Check(m1 != null && runs.DispatchOpen && runs.CounterOpen && runs.Tab == DispatchTab.Story && things != null && things.Count == 5 &&
+                      things[0].TagText.Contains("MISSION 1") && things[1].TagText.Contains("later") && things[2].TagText.Contains("later") &&
+                      runs.DispatchTalk == null && !runs.Said.Contains("m1.brief.1") && runs.KeeperSaid.Length > 0,
+                      $"E at Dispatch's counter: Vela greets him (\"{runs.KeeperSaid}\"), the mission dossier picked out (\"{things?[0].TagText.Replace("\n", " ")}\"), " +
+                      "Contracts and Travel on the counter for later");
+                GameViewShot("dispatch-counter.png");
+                {
+                    // Her voice (Sloane's, the user's pick): every one of her lines recorded, and her greeting playing now.
+                    var hers = new List<string>();
+                    foreach (var id in StoryLines.Ids) if (StoryLines.IsKeepers(id) == "Vela") hers.Add(id);
+                    var silent = hers.FindAll(id => !VoiceLines.Has(id));
+                    Check(hers.Count >= 16 && silent.Count == 0 && runs.DispatchKiosk.Keeper.Speaking,
+                          $"Vela speaks in her own voice: all {hers.Count} of her lines are recorded{(silent.Count > 0 ? $" (not: {string.Join(", ", silent)})" : "")}, " +
+                          "and her greeting is playing");
+                }
+                yield return 0.4f;
+                runs.CounterPress("open");
+                yield return 1.0f;
+                Check(runs.CounterFocus == "story" && runs.ScreenText.Contains("MISSION 1: FIRST PATCH") && runs.ScreenText.Contains("Toronto") &&
+                      !runs.ScreenText.Contains("Contribution Man") && runs.KeeperSaid == StoryLines.Get("vela.story"),
+                      "E takes the dossier up close: mission 1, First patch, in Toronto, on Dispatch's green screen (his brief waits for the landing; " +
+                      "the Logbook keeps all of it); Vela says what it is");
                 GameViewShot("run-dispatch.png");
 
                 // His comm box over a screen (the test gives him mission 1's whole brief over Dispatch as a screen's lines, the
@@ -4135,6 +4189,7 @@ namespace RepoCity.EditorTools
                 var comm = CommBox.Instance;
                 comm.Silence();
                 for (int i = 0; i < 20 && comm.IsOpen; i++) yield return 0.1f;
+                for (int i = 0; i < 40 && runs.DispatchKiosk.Keeper.Speaking; i++) yield return 0.25f;
                 comm.SayOver("test.box", ("m1.brief.1", StoryLines.Get("m1.brief.1")), ("m1.brief.2", StoryLines.Get("m1.brief.2")),
                              ("m1.brief.3", StoryLines.Get("m1.brief.3")));
                 yield return null;
@@ -4177,10 +4232,11 @@ namespace RepoCity.EditorTools
                 Check(runs.TutorialStep == "tut.deploy", $"with Dispatch open, the hint says how to deploy: \"{StoryLines.Get("tut.deploy")}\"");
                 yield return 0.3f;
                 runs.DispatchShow(DispatchTab.Contracts);
-                yield return 0.3f;
-                Check(runs.Tab == DispatchTab.Contracts && runs.ScreenText.Contains("Contracts open after mission 1"), "the locked Contracts tab says what opens it");
+                yield return 1.4f;
+                Check(runs.Tab == DispatchTab.Contracts && runs.ScreenText.Contains("Opens after mission 1") && runs.KeeperSaid == StoryLines.Get("vela.locked"),
+                      "the contracts clipboard, not open yet, says what opens it, and Vela says not yet");
                 runs.DispatchShow(DispatchTab.Story);
-                yield return 0.3f;
+                yield return 1.4f;
                 runs.DispatchStory();
                 for (int i = 0; i < 200 && (session.State != RunState.Active || player.Frozen); i++) yield return 0.25f;
                 yield return null; // the run panel shows the run from the next frame
