@@ -87,14 +87,25 @@ namespace RepoCity
                 voice.volume = CommBox.VoiceVolume;
             }
             voice.Stop();
-            var clip = VoiceLines.Load(VoiceLines.KeyFor(id, text));
+            speakEnds = 0f;
+            var key = VoiceLines.KeyFor(id, text);
+            LastId = id;
+            LastBy = Name;
+            LastKey = key ?? "";
+            LastFrame = Time.frameCount;
+            var clip = VoiceLines.Load(key);
             if (clip == null) return;
             voice.clip = clip;
             voice.Play();
+            speakEnds = Time.time + clip.length;
         }
 
         /// <summary>Talking now (a recording playing); and whether any keeper is (his comm box ducks the music under them too).</summary>
-        public bool Speaking => voice != null && voice.isPlaying;
+        public bool Speaking => voice != null && (CommBox.GameTimeVoices ? speakEnds > Time.time : voice.isPlaying);
+        float speakEnds;
+        /// <summary>For the trailer's shot log: the last line a keeper began, whose, its recording, and its frame.</summary>
+        public static string LastId = "", LastBy = "", LastKey = "";
+        public static int LastFrame = -1;
         /// <summary>For tests: standing at the counter (arrived at its station).</summary>
         public bool AtCounter => station == 0 && arrived;
         public static bool AnySpeaking
@@ -108,7 +119,7 @@ namespace RepoCity
         static readonly System.Collections.Generic.List<KioskKeeper> all = new System.Collections.Generic.List<KioskKeeper>();
         void Awake() => all.Add(this);
         void OnDestroy() => all.Remove(this);
-        public void Hush() { if (voice != null) voice.Stop(); }
+        public void Hush() { if (voice != null) voice.Stop(); speakEnds = 0f; }
 
         void OnEnable()
         {

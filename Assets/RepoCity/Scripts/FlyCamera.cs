@@ -38,7 +38,7 @@ namespace RepoCity
                 (kb.eKey.isPressed ? 1f : 0f) - (kb.qKey.isPressed ? 1f : 0f),
                 (kb.wKey.isPressed ? 1f : 0f) - (kb.sKey.isPressed ? 1f : 0f));
             float s = kb.leftShiftKey.isPressed ? fastSpeed : speed;
-            transform.position += transform.TransformDirection(move) * s * Time.unscaledDeltaTime;
+            transform.position += transform.TransformDirection(move) * s * GameClock.UnscaledDelta;
         }
     }
 }

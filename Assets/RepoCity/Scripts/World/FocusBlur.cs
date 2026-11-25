@@ -55,7 +55,7 @@ namespace RepoCity
 
         void Update()
         {
-            Amount = Mathf.MoveTowards(Amount, Mathf.Clamp01(Target), Time.unscaledDeltaTime / EaseSeconds);
+            Amount = Mathf.MoveTowards(Amount, Mathf.Clamp01(Target), GameClock.UnscaledDelta / EaseSeconds);
         }
 
         /// <summary>The material set for this frame (for the pass).</summary>

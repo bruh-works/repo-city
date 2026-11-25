@@ -85,8 +85,8 @@ namespace RepoCity
             player.loopPointReached += _ => ended = true;
             player.errorReceived += (_, message) => { Debug.LogWarning($"Repo City: the opening film didn't play ({message})"); ended = true; Outcome = "failed"; };
             player.Prepare();
-            float t0 = UnityEngine.Time.unscaledTime;
-            while (!player.isPrepared && !ended && UnityEngine.Time.unscaledTime - t0 < PrepareSeconds) yield return null;
+            float t0 = GameClock.UnscaledTime;
+            while (!player.isPrepared && !ended && GameClock.UnscaledTime - t0 < PrepareSeconds) yield return null;
             if (!player.isPrepared)
             {
                 if (Outcome == "") Outcome = "failed";
@@ -97,10 +97,10 @@ namespace RepoCity
             if (player.width > 0 && player.height > 0) fit.aspectRatio = player.width / (float)player.height;
             player.Play();
             Started = true;
-            t0 = UnityEngine.Time.unscaledTime;
+            t0 = GameClock.UnscaledTime;
             while (!ended)
             {
-                float since = UnityEngine.Time.unscaledTime - t0;
+                float since = GameClock.UnscaledTime - t0;
                 if (since > 1f && !hint.enabled) hint.enabled = true;
                 if (since > 0.5f && (skipRequested || SkipPressed())) { Outcome = "skipped"; break; }
                 if (player.length > 0 && player.time >= player.length - 0.05) break;
@@ -113,7 +113,7 @@ namespace RepoCity
 
         IEnumerator Close()
         {
-            for (float t = 0f; t < FadeSeconds; t += UnityEngine.Time.unscaledDeltaTime)
+            for (float t = 0f; t < FadeSeconds; t += GameClock.UnscaledDelta)
             {
                 group.alpha = 1f - t / FadeSeconds;
                 if (player != null) player.SetDirectAudioVolume(0, 1f - t / FadeSeconds);

@@ -186,7 +186,7 @@ namespace RepoCity.Arcade
         void Update()
         {
             if (!IsOpen || play == null) return;
-            float dt = Time.unscaledDeltaTime;
+            float dt = GameClock.UnscaledDelta;
             var kb = Keyboard.current;
             var pad = Gamepad.current;
             bool leave = closeRequested || (kb != null && kb.escapeKey.wasPressedThisFrame) ||
@@ -208,8 +208,8 @@ namespace RepoCity.Arcade
             if (kb != null) dir += (kb.dKey.isPressed || kb.rightArrowKey.isPressed ? 1 : 0) - (kb.aKey.isPressed || kb.leftArrowKey.isPressed ? 1 : 0);
             if (pad != null) dir += (pad.dpad.right.isPressed || pad.leftStick.x.ReadValue() > 0.5f ? 1 : 0) - (pad.dpad.left.isPressed || pad.leftStick.x.ReadValue() < -0.5f ? 1 : 0);
             dir = Mathf.Clamp(dir, -1, 1);
-            if (dir != 0 && dir != heldDir) { play.Move(dir); repeatAt = Time.unscaledTime + 0.17f; }
-            else if (dir != 0 && Time.unscaledTime >= repeatAt) { play.Move(dir); repeatAt = Time.unscaledTime + 0.05f; }
+            if (dir != 0 && dir != heldDir) { play.Move(dir); repeatAt = GameClock.UnscaledTime + 0.17f; }
+            else if (dir != 0 && GameClock.UnscaledTime >= repeatAt) { play.Move(dir); repeatAt = GameClock.UnscaledTime + 0.05f; }
             heldDir = dir;
             if ((kb != null && (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame)) || (pad != null && pad.buttonSouth.wasPressedThisFrame)) play.Rotate();
             if ((kb != null && (kb.leftShiftKey.wasPressedThisFrame || kb.rightShiftKey.wasPressedThisFrame)) ||
@@ -237,7 +237,7 @@ namespace RepoCity.Arcade
                 {
                     byte g = play.Grid[x, y];
                     var c = Greens[g];
-                    if (play.Clearing.Contains(y)) c = Mathf.Repeat(Time.unscaledTime * 8f, 1f) < 0.5f ? Color.white : Greens[4];
+                    if (play.Clearing.Contains(y)) c = Mathf.Repeat(GameClock.UnscaledTime * 8f, 1f) < 0.5f ? Color.white : Greens[4];
                     well[x, y].color = c;
                 }
             var cur = play.Current;
@@ -272,8 +272,8 @@ namespace RepoCity.Arcade
             nextText.text = play.Next != null ? Wrap(play.Next.message, 30) : "";
             ShowPiece(stashCells, play.Stashed);
             stashText.text = play.Stashed != null ? Wrap(play.Stashed.message, 30) : "(empty)";
-            if (play.News.Length > 0) { news.text = play.News; play.News = ""; newsUntil = Time.unscaledTime + 2f; }
-            else if (Time.unscaledTime > newsUntil) news.text = "";
+            if (play.News.Length > 0) { news.text = play.News; play.News = ""; newsUntil = GameClock.UnscaledTime + 2f; }
+            else if (GameClock.UnscaledTime > newsUntil) news.text = "";
             overText.text = play.Over ? $"QUARTER FULL\n{play.Contributions:N0} contributions, {play.WeeksShipped} weeks shipped\n\nE  Play again      Esc  Leave" : "";
         }
 

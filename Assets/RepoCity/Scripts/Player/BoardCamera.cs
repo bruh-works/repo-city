@@ -314,7 +314,7 @@ namespace RepoCity
             if (!riding && !leaving) { leaving = true; walk.Priority = 30; mix.Priority = 10; }
             else if (riding && leaving) { leaving = false; walk.Priority = 10; mix.Priority = 30; }
 
-            BoardWeight = Mathf.MoveTowards(BoardWeight, riding ? 1f : 0f, Time.unscaledDeltaTime / Mathf.Max(0.01f, blendSeconds));
+            BoardWeight = Mathf.MoveTowards(BoardWeight, riding ? 1f : 0f, GameClock.UnscaledDelta / Mathf.Max(0.01f, blendSeconds));
             lens.weight = BoardWeight * BoardWeight * (3f - 2f * BoardWeight);
 
             brain.ManualUpdate();
@@ -365,7 +365,7 @@ namespace RepoCity
         // shoulders to where Cinemachine put it.
         void GuardWalls()
         {
-            float dt = Mathf.Max(Time.unscaledDeltaTime, 0.0001f);
+            float dt = Mathf.Max(GameClock.UnscaledDelta, 0.0001f);
             var focus = Focus;
             var at = cam.transform.position;
             var rot = cam.transform.rotation;
@@ -457,7 +457,7 @@ namespace RepoCity
 
             ref var f = ref trace[traceAt];
             traceAt = (traceAt + 1) % trace.Length;
-            f.dt = Time.unscaledDeltaTime;
+            f.dt = GameClock.UnscaledDelta;
             f.want = want; f.hard = hard; f.goal = goal; f.held = held; f.placed = placed; f.why = why;
             f.yawRate = yawRate; f.speed = focusVel.magnitude;
             f.yaw = rot.eulerAngles.y;

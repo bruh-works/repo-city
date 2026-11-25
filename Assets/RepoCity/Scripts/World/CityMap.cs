@@ -391,7 +391,7 @@ namespace RepoCity
             var mouse = Mouse.current;
             var kb = Keyboard.current;
             var pad = Gamepad.current;
-            float dt = Time.unscaledDeltaTime;
+            float dt = GameClock.UnscaledDelta;
             var middle = new Vector2(Screen.width, Screen.height) * 0.5f;
             var cursor = CursorPosition();
             // The filter panel takes the clicks and the wheel over it, and the keys while its search box is in use.

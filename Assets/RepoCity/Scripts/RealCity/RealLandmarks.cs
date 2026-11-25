@@ -277,8 +277,8 @@ namespace RepoCity
 
         void Update()
         {
-            if (Time.unscaledTime < nextSigns || Landmarks.Count == 0) return;
-            nextSigns = Time.unscaledTime + 0.25f;
+            if (GameClock.UnscaledTime < nextSigns || Landmarks.Count == 0) return;
+            nextSigns = GameClock.UnscaledTime + 0.25f;
             var cam = Camera.main;
             if (cam == null) return;
             var focus = cam.transform.position;

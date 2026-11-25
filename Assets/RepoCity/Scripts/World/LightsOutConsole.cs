@@ -325,7 +325,7 @@ namespace RepoCity
                 showPreview = false;
                 Draw($"CLEAN MERGE in {board.Moves} move{(board.Moves == 1 ? "" : "s")}");
                 GameSounds.Play("merge");
-                for (float t = 0f; t < 0.9f; t += Time.unscaledDeltaTime) // the board, solved, for a moment
+                for (float t = 0f; t < 0.9f; t += GameClock.UnscaledDelta) // the board, solved, for a moment
                 {
                     ThirdPersonCamera.LendPointer();
                     Draw(null);

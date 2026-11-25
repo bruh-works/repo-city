@@ -623,7 +623,7 @@ namespace RepoCity
                 if (kb.endKey.wasPressedThisFrame) pages += 1000f;
             }
             float stick = pad != null ? -pad.rightStick.ReadValue().y : 0f;
-            if (Mathf.Abs(stick) > 0.2f) pages += stick * Time.unscaledDeltaTime * 1.6f;
+            if (Mathf.Abs(stick) > 0.2f) pages += stick * GameClock.UnscaledDelta * 1.6f;
             if (pages != 0f) ScrollEntry(pages);
         }
 

@@ -244,7 +244,7 @@ namespace RepoCity.Run
             var k = DispatchKiosk;
             var toward = -thing.transform.forward;
             var held = thing.transform.position + Vector3.up * 0.36f;
-            var from = held + toward * 0.74f + Vector3.up * 0.04f;
+            var from = held + toward * (0.74f * CloseUpFit) + Vector3.up * 0.04f;
             dispatchSheet.Place(held, from);
             BubbleBesideThing(dispatchSheet.Rect);
             yield return CameraTo(from, held, 0.4f);

@@ -795,14 +795,14 @@ namespace RepoCity.Run
             var s = Session;
             bool showing = s.ClockRunning || (s.State == RunState.Failed && game.InRealCity);
             float integrity = showing ? s.IntegrityExact / s.MaxIntegrity : 1f;
-            skinShown = integrity < skinShown ? integrity : Mathf.MoveTowards(skinShown, integrity, Time.unscaledDeltaTime * 0.8f);
+            skinShown = integrity < skinShown ? integrity : Mathf.MoveTowards(skinShown, integrity, GameClock.UnscaledDelta * 0.8f);
             var skin = game.Player != null && game.Player.character != null && game.Player.character.Body != null ? game.Player.character.Body.sharedMaterial : null;
             if (skin != null && skin.HasProperty(IntegrityId) && !Mathf.Approximately(skin.GetFloat(IntegrityId), skinShown)) skin.SetFloat(IntegrityId, skinShown);
             if (integrityVolume != null)
             {
                 float target = s.ClockRunning ? (1f - integrity) * 0.85f : 0f;
                 if (Field.Hurting) target = Mathf.Max(target, 0.6f);
-                integrityVolume.weight = Mathf.MoveTowards(integrityVolume.weight, target, Time.unscaledDeltaTime * 2.5f);
+                integrityVolume.weight = Mathf.MoveTowards(integrityVolume.weight, target, GameClock.UnscaledDelta * 2.5f);
             }
             if (Field.Hurting && !wasHurting && Time.time - hurtToastAt > 6f)
             {

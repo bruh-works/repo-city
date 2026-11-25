@@ -123,12 +123,12 @@ namespace RepoCity
             // Stepping on, at a standstill: the blend onto the board camera, watched frame by frame.
             yield return endOfFrame;
             var before = cam.transform.position;
-            for (float t = 0f; t < 0.8f; t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < 0.8f; t += GameClock.UnscaledDelta)
             {
                 yield return endOfFrame;
                 float jump = (cam.transform.position - before).magnitude;
-                bool stall = Time.unscaledDeltaTime > 0.1f; // the machine stalled: the blend jumps with it
-                r.stepWorstMs = Mathf.Max(r.stepWorstMs, Time.unscaledDeltaTime * 1000f);
+                bool stall = GameClock.UnscaledDelta > 0.1f; // the machine stalled: the blend jumps with it
+                r.stepWorstMs = Mathf.Max(r.stepWorstMs, GameClock.UnscaledDelta * 1000f);
                 if (!stall) r.onJump = Mathf.Max(r.onJump, jump);
                 if (jump > SnapMeters) { if (stall) r.stallSnaps++; else r.snaps++; }
                 before = cam.transform.position;
@@ -147,7 +147,7 @@ namespace RepoCity
                 if (next == route.Count - 1 && Flat(route[next] - p).magnitude < 6f) break;
                 var aim = Carrot(route, next, p, 12f);
                 var to = Flat(aim - p);
-                float dt = Mathf.Max(Time.unscaledDeltaTime, 0.001f);
+                float dt = Mathf.Max(GameClock.UnscaledDelta, 0.001f);
                 float wantYaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
                 rig.SetYaw(Mathf.MoveTowardsAngle(rig.Yaw, wantYaw, 220f * dt));
                 // Slow down for a sharp turn ahead, as a player would: soon enough to brake to a speed it can turn at.
@@ -187,9 +187,9 @@ namespace RepoCity
                 if (body != null && (body.collisionFlags & CollisionFlags.Sides) != 0) scrapedAt = Time.realtimeSinceStartup;
                 bool crashing = Time.realtimeSinceStartup - scrapedAt < 0.5f;
                 // A stalled frame (the machine busy): everything moves a lot in it, the camera too.
-                bool stalled = Time.unscaledDeltaTime > 0.1f;
+                bool stalled = GameClock.UnscaledDelta > 0.1f;
                 r.frames++;
-                r.times.Add(Time.unscaledDeltaTime);
+                r.times.Add(GameClock.UnscaledDelta);
                 // camtest: one shot of the ride under way, to look at the framing.
                 if (shotOnPop != null && !shotTaken && Time.realtimeSinceStartup - t0 > 4f && speed > 15f && !crashing)
                 {
@@ -212,7 +212,7 @@ namespace RepoCity
                         {
                             var pp = player.transform.position - RealCity.Origin;
                             r.maxJumpTrace = $"{Time.realtimeSinceStartup - t0:0.0} s at {speed:0} m/s, {lastDistance:0.0} to {distance:0.0} m, " +
-                                             $"{Time.unscaledDeltaTime * 1000f:0} ms frame, at {pp.x:0},{pp.z:0}: {board.GuardTrace()}";
+                                             $"{GameClock.UnscaledDelta * 1000f:0} ms frame, at {pp.x:0},{pp.z:0}: {board.GuardTrace()}";
                         }
                     }
                     if (jump > PopMeters && crashing) r.crashPops++;
@@ -227,7 +227,7 @@ namespace RepoCity
                                 ? $"board camera, speed {board.Speed01:0.00}" + (r.popLog.Count < 2 ? $"; guard: {board.GuardTrace()}" : "")
                                 : rig.Constraint + (rig.Constraint == "wall" && rig.WallHit != null ? $", hit {rig.WallHit.name} {rig.WallPoint.y - player.transform.position.y:0.0} m up" : "");
                             r.popLog.Add($"{Time.realtimeSinceStartup - t0:0.0} s at {speed:0} m/s, {lastDistance:0.0} to {distance:0.0} m " +
-                                         $"({why}, turning {rig.YawRate:0}/s, {Time.unscaledDeltaTime * 1000f:0} ms frame, at {pp.x:0},{pp.z:0})");
+                                         $"({why}, turning {rig.YawRate:0}/s, {GameClock.UnscaledDelta * 1000f:0} ms frame, at {pp.x:0},{pp.z:0})");
                             if (shotOnPop != null && r.popLog.Count <= 2) ScreenCapture.CaptureScreenshot($"{shotOnPop}-{r.popLog.Count}.png");
                         }
                     }
@@ -259,7 +259,7 @@ namespace RepoCity
             // Stepping off: brake to a stop, step off, watch the blend back to the walking camera.
             player.TestMove = Vector2.zero;
             player.TestBoost = false;
-            for (float t = 0f; t < 3f; t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < 3f; t += GameClock.UnscaledDelta)
             {
                 yield return endOfFrame;
                 var m = player.transform.position - last;
@@ -270,12 +270,12 @@ namespace RepoCity
             player.SetRiding(false);
             yield return endOfFrame;
             var prev = cam.transform.position;
-            for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < 1f; t += GameClock.UnscaledDelta)
             {
                 yield return endOfFrame;
                 float jump = (cam.transform.position - prev).magnitude;
-                bool stall = Time.unscaledDeltaTime > 0.1f;
-                r.stepWorstMs = Mathf.Max(r.stepWorstMs, Time.unscaledDeltaTime * 1000f);
+                bool stall = GameClock.UnscaledDelta > 0.1f;
+                r.stepWorstMs = Mathf.Max(r.stepWorstMs, GameClock.UnscaledDelta * 1000f);
                 if (!stall) r.offJump = Mathf.Max(r.offJump, jump);
                 if (jump > SnapMeters) { if (stall) r.stallSnaps++; else r.snaps++; }
                 prev = cam.transform.position;

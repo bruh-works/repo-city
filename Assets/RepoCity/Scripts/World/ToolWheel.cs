@@ -133,8 +133,8 @@ namespace RepoCity
             patch.exists = patchOn;
             patch.useful = patchOn && patchUseful && patches > 0;
             patch.ready = patches > 0;
-            if (allowed && (revert.useful || patch.useful)) lingerUntil = Time.unscaledTime + Linger;
-            wanted = allowed && Time.unscaledTime < lingerUntil && (revert.exists || patch.exists);
+            if (allowed && (revert.useful || patch.useful)) lingerUntil = GameClock.UnscaledTime + Linger;
+            wanted = allowed && GameClock.UnscaledTime < lingerUntil && (revert.exists || patch.exists);
 
             revert.state.text = !revertOn ? "" : revert.ready ? "ready" : $"{Mathf.CeilToInt(revertWait)} s";
             revert.ring.fillAmount = !revertOn ? 0f : revert.ready ? 1f : 1f - Mathf.Clamp01(revertWait / Mathf.Max(revertCooldown, 0.01f));
@@ -177,8 +177,8 @@ namespace RepoCity
             }
             else if (click && over != null) Pick(over);
 
-            open01 = Mathf.MoveTowards(open01, Open ? 1f : 0f, Time.unscaledDeltaTime / 0.14f);
-            pulse += Time.unscaledDeltaTime;
+            open01 = Mathf.MoveTowards(open01, Open ? 1f : 0f, GameClock.UnscaledDelta / 0.14f);
+            pulse += GameClock.UnscaledDelta;
             Place(patch, -1f, over == patch);
             Place(revert, 1f, over == revert);
             // The middle breathes while a tool is any use and it's closed.

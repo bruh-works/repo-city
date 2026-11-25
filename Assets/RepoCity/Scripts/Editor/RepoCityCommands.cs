@@ -95,6 +95,8 @@ namespace RepoCity.EditorTools
                         default:
                             // parttest <part>: one part of the smoke test on a fresh save (m8, four); results in parttest.txt
                             if (cmd.StartsWith("parttest ")) { RepoCitySmokeTest.RunPart(cmd.Substring(9).Trim()); break; }
+                            // trailer [v] [shots]: the trailer's footage to the planning folder (RepoCityTrailer.cs); trailer.txt
+                            if (cmd == "trailer" || cmd.StartsWith("trailer ")) { RepoCitySmokeTest.RunTrailer(cmd.Substring(7).Trim()); break; }
                             log.AppendLine($"unknown: {cmd}");
                             continue;
                     }

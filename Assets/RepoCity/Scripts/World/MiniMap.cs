@@ -257,9 +257,9 @@ namespace RepoCity
             if (!show) { Marks = 0; ArrowShown = false; WaypointAt = null; return; }
             var me = game.Player.transform.position;
             // The streets again, a few times a second: the texture centered where he is now.
-            if (Time.unscaledTime >= nextDraw || Draws == 0)
+            if (GameClock.UnscaledTime >= nextDraw || Draws == 0)
             {
-                nextDraw = Time.unscaledTime + 1f / Mathf.Max(1f, DrawsPerSecond);
+                nextDraw = GameClock.UnscaledTime + 1f / Mathf.Max(1f, DrawsPerSecond);
                 drawnAt = new Vector3(me.x, 0f, me.z);
                 cam.orthographicSize = Reach * Cover;
                 cam.transform.position = new Vector3(me.x, CameraHeight, me.z);

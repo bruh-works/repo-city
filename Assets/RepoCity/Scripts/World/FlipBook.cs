@@ -179,7 +179,7 @@ namespace RepoCity
                 left.Show(pages[next]);
             }
             turner.gameObject.SetActive(true);
-            for (float t = 0f; t < TurnSeconds; t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < TurnSeconds; t += GameClock.UnscaledDelta)
             {
                 float k = Mathf.SmoothStep(0f, 1f, t / TurnSeconds);
                 float angle = forward ? Mathf.Lerp(0f, -180f, k) : Mathf.Lerp(-180f, 0f, k);

@@ -329,7 +329,7 @@ namespace RepoCity
                 ghostFrame.gameObject.SetActive(false);
                 Draw($"LINKED in {board.Moves} turn{(board.Moves == 1 ? "" : "s")}");
                 GameSounds.Play("merge");
-                for (float t = 0f; t < 0.9f; t += Time.unscaledDeltaTime)
+                for (float t = 0f; t < 0.9f; t += GameClock.UnscaledDelta)
                 {
                     ThirdPersonCamera.LendPointer();
                     yield return null;

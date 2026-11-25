@@ -560,7 +560,7 @@ namespace RepoCity
         {
             text = OneLine(text);
             GameFonts.Set(toast, text);
-            toastUntil = Time.unscaledTime + seconds;
+            toastUntil = GameClock.UnscaledTime + seconds;
             if (!string.IsNullOrEmpty(text)) Log(Toasts, text);
         }
 
@@ -663,16 +663,16 @@ namespace RepoCity
 
         void Update()
         {
-            if (toast.text.Length > 0 && Time.unscaledTime > toastUntil) toast.text = "";
+            if (toast.text.Length > 0 && GameClock.UnscaledTime > toastUntil) toast.text = "";
             // The bars slide beside the minimap or into its corner; Integrity's trail catches up with it.
             if (!Mathf.Approximately(barsX, barsTarget))
             {
-                barsX = Mathf.MoveTowards(barsX, barsTarget, Time.unscaledDeltaTime * 1800f);
+                barsX = Mathf.MoveTowards(barsX, barsTarget, GameClock.UnscaledDelta * 1800f);
                 bars.anchoredPosition = new Vector2(barsX, BarsBottom);
             }
             if (lag > integrityShown)
             {
-                lag = Mathf.MoveTowards(lag, integrityShown, Time.unscaledDeltaTime * 0.35f);
+                lag = Mathf.MoveTowards(lag, integrityShown, GameClock.UnscaledDelta * 0.35f);
                 var trt = integrityLag.rectTransform;
                 trt.sizeDelta = new Vector2(Mathf.Round(BarLength * lag), BarThickness);
             }

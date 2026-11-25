@@ -21,12 +21,13 @@ namespace RepoCity.EditorTools
     /// It drives the game through the same calls the keys make (SetRiding for H, the prompt's action for E).
     /// </summary>
     [InitializeOnLoad]
-    static class RepoCitySmokeTest
+    static partial class RepoCitySmokeTest
     {
         const string Flag = "RepoCity.SmokeTest";
         const string SmokeSave = "repo-city-smoketest";
         static IEnumerator steps;
         static double wakeAt;
+        static float wakeGame; // the trailer's waits: on the game's clock
         static StringBuilder report;
         static int passed, failed;
         static readonly List<string> errors = new List<string>();
@@ -44,7 +45,7 @@ namespace RepoCity.EditorTools
         static string Part => SessionState.GetString(PartKey, "");
 
         static string ResultPath => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Library", "RepoCityCommands",
-                                                 Part.Length > 0 ? "parttest.txt" : CameraOnly ? "camtest.txt" : "smoketest.txt");
+                                                 Trailer.Length > 0 ? "trailer.txt" : Part.Length > 0 ? "parttest.txt" : CameraOnly ? "camtest.txt" : "smoketest.txt");
 
         static RepoCitySmokeTest()
         {
@@ -58,6 +59,7 @@ namespace RepoCity.EditorTools
             SessionState.SetBool(CameraFlag, false);
             SessionState.SetInt(SlowKey, 0);
             SessionState.SetString(PartKey, "");
+            SessionState.SetString(TrailerKey, "");
             Start();
         }
 
@@ -68,6 +70,7 @@ namespace RepoCity.EditorTools
             SessionState.SetBool(CameraFlag, false);
             SessionState.SetInt(SlowKey, 0);
             SessionState.SetString(PartKey, part);
+            SessionState.SetString(TrailerKey, "");
             Start();
         }
 
@@ -79,6 +82,7 @@ namespace RepoCity.EditorTools
             SessionState.SetBool(CameraFlag, true);
             SessionState.SetInt(SlowKey, slowMs);
             SessionState.SetString(PartKey, "");
+            SessionState.SetString(TrailerKey, "");
             Start();
         }
 
@@ -103,14 +107,15 @@ namespace RepoCity.EditorTools
             if (steps == null)
             {
                 inner.Clear();
-                steps = Part.Length > 0 ? PartSteps(Part) : CameraOnly ? CameraSteps() : Steps();
+                steps = Trailer.Length > 0 ? TrailerSteps(Trailer) : Part.Length > 0 ? PartSteps(Part) : CameraOnly ? CameraSteps() : Steps();
                 wakeAt = 0;
+                wakeGame = 0f;
                 passed = failed = 0;
                 errors.Clear();
                 report = new StringBuilder($"Repo City smoke test, {DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
                 Application.logMessageReceived += OnLog;
             }
-            if (EditorApplication.timeSinceStartup < wakeAt) return;
+            if (Trailer.Length > 0 ? Now < wakeGame : EditorApplication.timeSinceStartup < wakeAt) return;
 
             bool more;
             try { more = Step(); }
@@ -118,6 +123,7 @@ namespace RepoCity.EditorTools
             if (!more) { Finish(); return; }
             var current = inner.Count > 0 ? inner.Peek().Current : steps.Current;
             wakeAt = EditorApplication.timeSinceStartup + (current is float seconds ? seconds : 0f);
+            wakeGame = Now + (current is float wait ? wait : 0f);
         }
 
         // One step. A step that yields another list of steps (an IEnumerator) runs that one to its end first.
@@ -187,7 +193,7 @@ namespace RepoCity.EditorTools
         static void Finish()
         {
             Application.logMessageReceived -= OnLog;
-            var late = TimingReport(Part.Length > 0 ? $"linetiming-{Part.Replace(':', '-')}.txt" : CameraOnly ? "linetiming-cam.txt" : "linetiming.txt");
+            var late = TimingReport(Trailer.Length > 0 ? "linetiming-trailer.txt" : Part.Length > 0 ? $"linetiming-{Part.Replace(':', '-')}.txt" : CameraOnly ? "linetiming-cam.txt" : "linetiming.txt");
             report.AppendLine($"INFO  his lines' timing: {late.Count} came up more than a second late or no longer true" +
                               (late.Count > 0 ? $": {string.Join("; ", late.GetRange(0, Mathf.Min(12, late.Count)))}" : ""));
             Check(errors.Count == 0, errors.Count == 0 ? "no errors or exceptions in the console"
@@ -199,6 +205,7 @@ namespace RepoCity.EditorTools
             steps = null;
             inner.Clear();
             CameraRide.PadFrameMs = 0;
+            if (Trailer.Length > 0) TrailerCleanup();
             SessionState.SetBool(CameraFlag, false);
             SessionState.SetInt(SlowKey, 0);
             SessionState.SetString(PartKey, "");

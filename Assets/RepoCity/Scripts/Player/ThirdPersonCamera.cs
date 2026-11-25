@@ -187,7 +187,7 @@ namespace RepoCity
             Vector2 look = Vector2.zero;
             if (!lent && mouse != null && (Cursor.lockState == CursorLockMode.Locked || mouse.rightButton.isPressed))
                 look += mouse.delta.ReadValue() * mouseSensitivity;
-            if (pad != null) look += pad.rightStick.ReadValue() * stickSensitivity * Time.unscaledDeltaTime;
+            if (pad != null) look += pad.rightStick.ReadValue() * stickSensitivity * GameClock.UnscaledDelta;
             Yaw += look.x;
             pitch = Mathf.Clamp(pitch - look.y, -25f, 70f);
 
@@ -201,7 +201,7 @@ namespace RepoCity
                 }
             }
 
-            float dt = Mathf.Max(Time.unscaledDeltaTime, 0.0001f);
+            float dt = Mathf.Max(GameClock.UnscaledDelta, 0.0001f);
             // Stepping on or off the board: distance and height blend over boardBlendSeconds (smoothstep, no snap).
             ride = Mathf.MoveTowards(ride, Riding && BoardMode ? 1f : 0f, dt / Mathf.Max(0.01f, boardBlendSeconds));
             float s = ride * ride * (3f - 2f * ride);

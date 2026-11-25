@@ -45,6 +45,9 @@ namespace RepoCity.Run
         static Vector3 BubbleSpot(Kiosk k) => k.transform.TransformPoint(new Vector3(-0.62f, 1.98f, 0.55f));
         public const float BubbleScaleCounter = 0.0011f, BubbleScaleClose = 0.00045f;
 
+        /// <summary>How much farther a close-up's camera stands on a screen narrower than 16:9 (1 at 16:9 or wider).</summary>
+        static float CloseUpFit => Camera.main != null ? Mathf.Max(1f, (16f / 9f) / Mathf.Max(0.3f, Camera.main.aspect)) : 1f;
+
         // The keeper's bubble here, this size (canvas pixels to metres), its tail down to them: at the counter.
         void BubbleAt(Vector3 bottomMiddle, float scale)
         {
@@ -204,7 +207,7 @@ namespace RepoCity.Run
             var r1 = Quaternion.LookRotation(at - from, Vector3.up);
             camFrom = from;
             camAt = at;
-            for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < seconds; t += GameClock.UnscaledDelta)
             {
                 float k = Mathf.SmoothStep(0f, 1f, t / seconds);
                 cam.transform.SetPositionAndRotation(Vector3.Lerp(p0, from, k), Quaternion.Slerp(r0, r1, k));

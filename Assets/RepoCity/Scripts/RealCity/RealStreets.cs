@@ -216,8 +216,8 @@ namespace RepoCity
 
         void Update()
         {
-            if (Time.unscaledTime < nextSigns || Corners.Count == 0) return;
-            nextSigns = Time.unscaledTime + 0.25f;
+            if (GameClock.UnscaledTime < nextSigns || Corners.Count == 0) return;
+            nextSigns = GameClock.UnscaledTime + 0.25f;
             var cam = Camera.main;
             if (cam == null) return;
             var focus = new Vector2(cam.transform.position.x - origin.x, cam.transform.position.z - origin.z);

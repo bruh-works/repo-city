@@ -82,7 +82,7 @@ namespace RepoCity
 
         void Update()
         {
-            lift = Mathf.MoveTowards(lift, Selected ? Lift : 0f, Time.unscaledDeltaTime * LiftSpeed);
+            lift = Mathf.MoveTowards(lift, Selected ? Lift : 0f, GameClock.UnscaledDelta * LiftSpeed);
             if (body != null) body.localPosition = new Vector3(0f, lift, 0f);
         }
     }

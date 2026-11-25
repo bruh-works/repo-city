@@ -157,7 +157,7 @@ namespace RepoCity
         {
             if (!Shown) return;
             cam.enabled = (Time.frameCount & 1) == 0; // 30 pictures a second is plenty for a face at rest
-            float dt = Time.unscaledDeltaTime;
+            float dt = GameClock.UnscaledDelta;
             talk = Mathf.MoveTowards(talk, 0f, dt * 5f);
             nod = Mathf.Lerp(nod, talk, 1f - Mathf.Exp(-dt * 18f));
             if (Head != null)
@@ -166,7 +166,7 @@ namespace RepoCity
                 // move the head this frame, it still has last frame's nod in it, so that comes off first.
                 if (Head.localRotation == lastSet) Head.localRotation = lastBase;
                 lastBase = Head.localRotation;
-                float sway = Mathf.Sin(Time.unscaledTime * 1.3f) * 2.5f;
+                float sway = Mathf.Sin(GameClock.UnscaledTime * 1.3f) * 2.5f;
                 Head.localRotation = lastBase * Quaternion.Euler(nod * 7f, sway, nod * 2f);
                 lastSet = Head.localRotation;
             }

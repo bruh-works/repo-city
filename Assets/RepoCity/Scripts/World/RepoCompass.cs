@@ -109,9 +109,9 @@ namespace RepoCity
             Sync();
             Declutter();
             // Losing signal: the strip jumps a little left and right, and the heading reads wrong by as much.
-            if (Jitter > 0f && Time.unscaledTime >= jitterAt)
+            if (Jitter > 0f && GameClock.UnscaledTime >= jitterAt)
             {
-                jitterAt = Time.unscaledTime + Random.Range(0.06f, 0.2f);
+                jitterAt = GameClock.UnscaledTime + Random.Range(0.06f, 0.2f);
                 jitterX = Random.value < 0.3f ? Random.Range(-60f, 60f) * Jitter : Random.Range(-10f, 10f) * Jitter;
             }
             else if (Jitter <= 0f) jitterX = 0f;
@@ -165,9 +165,9 @@ namespace RepoCity
             if (city == null || city.Bugs == null || city.Doors == null || real == null || game.Player == null) return;
             string world = $"{city.Doors.GetHashCode()}|{game.InRealCity}|{(real.Built ? real.Manifest.slug : "")}|{real.Doors.Count}|{real.Index != null}";
             if (world != portalWorld) { portalWorld = world; FindPortals(city, real); nextNearest = 0f; }
-            if (Time.unscaledTime >= nextNearest)
+            if (GameClock.UnscaledTime >= nextNearest)
             {
-                nextNearest = Time.unscaledTime + 0.5f;
+                nextNearest = GameClock.UnscaledTime + 0.5f;
                 var me = game.Player.transform.position;
                 nearest.Clear();
                 var order = new List<(float d, int i)>();

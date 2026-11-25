@@ -67,7 +67,7 @@ namespace RepoCity
         /// <summary>The hint's frame, pulsing: it brightens and grows a little, then fades back. Returns how far up the pulse is (0 to 1).</summary>
         public static float Pulse(RectTransform frame, Image[] bars, Color color)
         {
-            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f);
+            float pulse = 0.5f + 0.5f * Mathf.Sin(GameClock.UnscaledTime * 6f);
             color.a = Mathf.Lerp(0.35f, 1f, pulse);
             foreach (var bar in bars) bar.color = color;
             frame.localScale = Vector3.one * Mathf.Lerp(1f, 1.06f, pulse);

@@ -212,7 +212,7 @@ namespace RepoCity
             if (!Showing) return;
             if (shown < full.Length)
             {
-                shown = Mathf.Min(full.Length, shown + Time.unscaledDeltaTime * CharsPerSecond);
+                shown = Mathf.Min(full.Length, shown + GameClock.UnscaledDelta * CharsPerSecond);
                 words.text = full.Substring(0, Mathf.FloorToInt(shown));
             }
             // Square to the camera, so it reads without leaning.

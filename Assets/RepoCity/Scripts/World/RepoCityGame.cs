@@ -353,7 +353,7 @@ namespace RepoCity
             if (gameStarted || player == null) return;
             var cam = Camera.main;
             if (cam == null) return;
-            float a = Time.unscaledTime * 0.03f, r = city.settings.plazaRadius * 0.8f;
+            float a = GameClock.UnscaledTime * 0.03f, r = city.settings.plazaRadius * 0.8f;
             var at = new Vector3(Mathf.Cos(a) * r, 18f, Mathf.Sin(a) * r);
             var across = new Vector3(-Mathf.Cos(a + 0.35f), 0f, -Mathf.Sin(a + 0.35f));
             cam.transform.position = at;
@@ -923,7 +923,7 @@ namespace RepoCity
         IEnumerator FadeTo(float target, float seconds)
         {
             float start = hud.Fade;
-            for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < seconds; t += GameClock.UnscaledDelta)
             {
                 hud.Fade = Mathf.Lerp(start, target, t / seconds);
                 yield return null;
@@ -936,7 +936,7 @@ namespace RepoCity
             city.Bugs?.Flush();
             if (hud == null || player == null) return;
             // Time played, for the Records: in the city, not paused.
-            if (gameStarted && !paused && runs != null && runs.Store != null) runs.Store.Data.playSeconds += Time.unscaledDeltaTime;
+            if (gameStarted && !paused && runs != null && runs.Store != null) runs.Store.Data.playSeconds += GameClock.UnscaledDelta;
 
             // Esc / Start pauses during play (not mid-action: Esc also closes the elevator panel).
             // Esc / B inside Controls or Credits goes back.
@@ -972,9 +972,9 @@ namespace RepoCity
             hud.SetPrompt(prompt);
 
             // Where Repo Man is: in a real city, the street he's on (its real OpenStreetMap name) and the city.
-            if (Time.unscaledTime >= nextLocation)
+            if (GameClock.UnscaledTime >= nextLocation)
             {
-                nextLocation = Time.unscaledTime + 0.25f;
+                nextLocation = GameClock.UnscaledTime + 0.25f;
                 string where = "";
                 if (inRealCity && interior == null && realCity.Built && realCity.Names != null)
                 {

@@ -171,7 +171,14 @@ namespace RepoCity
         /// <summary>The recording for the line on screen (its key in Resources/Voice; null: none), and whether he's saying
         /// it now.</summary>
         public string VoiceKey => current != null ? voiceKey : null;
-        public bool VoicePlaying => voice != null && (voice.isPlaying || voicePaused);
+        public bool VoicePlaying => voice != null && (GameTimeVoices ? voiceEnds > Time.time : voice.isPlaying || voicePaused);
+        /// <summary>Editor capture (the trailer's footage): a recording counts as playing for its length on the game's clock,
+        /// not the audio's, since frames are written slower than real time; a line stays up as long as its voice would.</summary>
+        public static bool GameTimeVoices;
+        float voiceEnds;
+        /// <summary>For the trailer's shot log: the last recording of his that began, and the frame it began on.</summary>
+        public static string LastVoiceKey = "", LastVoiceLine = "";
+        public static int LastVoiceFrame = -1;
         /// <summary>He's talking, for a kiosk keeper (who waits for him): a line of his playing or about to, or more of
         /// his coming in play right after this one.</summary>
         public bool Talking => VoicePlaying || (current != null && voiceKey != null && !voiceStarted) ||
@@ -407,14 +414,14 @@ namespace RepoCity
             }
             if ((current != null && current.id == id && current.mode == Mode.Play) || queue.Exists(e => e.id == id)) return null;
             if (kind == Kind.Ambient && (stale <= 0f || stale > AmbientWait)) stale = AmbientWait;
-            var entry = Make(id, text, Mode.Play, null, seconds, stale > 0f ? Time.unscaledTime + stale : 0f);
+            var entry = Make(id, text, Mode.Play, null, seconds, stale > 0f ? GameClock.UnscaledTime + stale : 0f);
             entry.kind = entry.timing.kind = kind;
             entry.still = still;
             entry.timing.conditioned = still != null;
             // (or, with follows, a line that goes on from what he's still saying of the last few seconds: a console's lines,
             // then the uplink it opened)
             entry.chained = entry.timing.chained = (sayFrame == Time.frameCount || (follows && lastGiven?.timing != null &&
-                                                    Time.unscaledTime - lastGiven.timing.said < 6f)) &&
+                                                    GameClock.UnscaledTime - lastGiven.timing.said < 6f)) &&
                                                    lastGiven != null && lastGiven.mode == Mode.Play && (lastGiven == current || queue.Contains(lastGiven));
             if (entry.chained) entry.head = lastGiven.head ?? lastGiven;
             sayFrame = Time.frameCount;
@@ -524,7 +531,7 @@ namespace RepoCity
         static void Finish(Entry e, string why = "")
         {
             if (e?.timing == null) return;
-            if (e.timing.ended < 0f) e.timing.ended = Time.unscaledTime;
+            if (e.timing.ended < 0f) e.timing.ended = GameClock.UnscaledTime;
             if (why.Length > 0) Dropped(e, why);
         }
 
@@ -562,6 +569,7 @@ namespace RepoCity
         {
             if (voice != null && (voice.isPlaying || voicePaused)) voice.Stop();
             voicePaused = false;
+            voiceEnds = 0f;
         }
 
         static Entry Make(string id, string text, Mode mode, string context, float seconds, float staleAt)
@@ -569,7 +577,7 @@ namespace RepoCity
             var e = new Entry { id = id ?? text, text = text, mode = mode, context = context, seconds = seconds, staleAt = staleAt };
             string where = "";
             try { where = Where?.Invoke() ?? ""; } catch (System.Exception) { }
-            e.timing = new Timing { id = e.id, mode = mode, said = Time.unscaledTime, where = where };
+            e.timing = new Timing { id = e.id, mode = mode, said = GameClock.UnscaledTime, where = where };
             if (Timings.Count >= 4000) Timings.RemoveAt(0);
             Timings.Add(e.timing);
             return e;
@@ -648,8 +656,8 @@ namespace RepoCity
                 var e = queue[0];
                 queue.RemoveAt(0);
                 // A line said together with the one before it waited for that one, not for its moment.
-                if (e.chained && e.timing != null) e.timing.said = Mathf.Max(e.timing.said, Time.unscaledTime);
-                if (e.mode == Mode.Play && !e.chained && e.staleAt > 0f && Time.unscaledTime > e.staleAt) { Dropped(e, "out of date"); continue; }
+                if (e.chained && e.timing != null) e.timing.said = Mathf.Max(e.timing.said, GameClock.UnscaledTime);
+                if (e.mode == Mode.Play && !e.chained && e.staleAt > 0f && GameClock.UnscaledTime > e.staleAt) { Dropped(e, "out of date"); continue; }
                 if (!Holds(e)) { Dropped(e, "no longer true"); continue; }
                 Begin(e);
                 return;
@@ -666,7 +674,7 @@ namespace RepoCity
             if (t == null) return;
             if (shown > 0 && t.shown < 0f)
             {
-                t.shown = Time.unscaledTime;
+                t.shown = GameClock.UnscaledTime;
                 t.held = Holds(e);
             }
             if (!e.typed && shown >= e.text.Length)
@@ -701,7 +709,7 @@ namespace RepoCity
         void Update()
         {
             bool paused = (game != null && game.Paused) || Time.timeScale == 0f;
-            float dt = paused ? 0f : Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            float dt = paused ? 0f : Mathf.Min(GameClock.UnscaledDelta, 0.1f);
             if (waitingOnKeeper && current == null && !KioskKeeper.AnySpeaking) Next();
             if (current != null && !paused && Pressed())
             {
@@ -714,7 +722,15 @@ namespace RepoCity
             {
                 voiceStarted = true;
                 var clip = VoiceLines.Load(voiceKey);
-                if (clip != null) { voice.clip = clip; voice.Play(); }
+                if (clip != null)
+                {
+                    voice.clip = clip;
+                    voice.Play();
+                    voiceEnds = Time.time + clip.length;
+                    LastVoiceKey = voiceKey;
+                    LastVoiceLine = current.id;
+                    LastVoiceFrame = Time.frameCount;
+                }
             }
             if (paused && voice.isPlaying) { voice.Pause(); voicePaused = true; }
             else if (!paused && voicePaused) { voice.UnPause(); voicePaused = false; }
@@ -748,7 +764,7 @@ namespace RepoCity
             if (want && !up) { up = true; Opens++; GameSounds.Play("comm-open", 0.7f); }
             else if (!want && up) { up = false; Closes++; GameSounds.Play("comm-close", 0.7f); }
             float before = open;
-            open = Mathf.MoveTowards(open, up ? 1f : 0f, Time.unscaledDeltaTime / (up ? OpenSeconds : CloseSeconds));
+            open = Mathf.MoveTowards(open, up ? 1f : 0f, GameClock.UnscaledDelta / (up ? OpenSeconds : CloseSeconds));
             bool visible = open > 0f;
             if (box.gameObject.activeSelf != visible) { box.gameObject.SetActive(visible); avatar.gameObject.SetActive(visible); }
             portrait.Shown = visible;
@@ -816,7 +832,7 @@ namespace RepoCity
             }
 
             // A new line flashes the box's top edge.
-            flash = Mathf.MoveTowards(flash, 0f, Time.unscaledDeltaTime * 1.6f);
+            flash = Mathf.MoveTowards(flash, 0f, GameClock.UnscaledDelta * 1.6f);
             edge.color = Color.Lerp(Edge, Ink, flash);
             var e = current ?? last;
             if (e == null) return;
@@ -837,7 +853,7 @@ namespace RepoCity
         // from laying the whole line out the way the box does (the rest of the line is already there, clear).
         void PlaceCursor(Entry e, int count)
         {
-            bool on = current != null && Mathf.Repeat(Time.unscaledTime, 1.06f) < 0.62f;
+            bool on = current != null && Mathf.Repeat(GameClock.UnscaledTime, 1.06f) < 0.62f;
             if (cursor.enabled != on) cursor.enabled = on;
             var size = words.rectTransform.rect.size;
             if (laidOut != e || laidOutSize != size || words.font != layoutFont)

@@ -156,7 +156,7 @@ namespace RepoCity.Run
             var held = item.transform.position + Vector3.up * 0.36f;
             bool book = section == ArchiveBook.Report;
             // (a sheet is taller than the book: a step further back, aimed at its middle, so the bubble over it shows too)
-            var from = held + toward * (book ? 0.66f : 0.74f) + Vector3.up * 0.04f;
+            var from = held + toward * ((book ? 0.66f : 0.74f) * CloseUpFit) + Vector3.up * 0.04f;
             RectTransform shown;
             float half;
             if (book)

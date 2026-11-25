@@ -80,7 +80,7 @@ namespace RepoCity
                 }
             }
             float level = playing.Length == 0 ? 0f : Volume * (game != null && !game.Started ? TitleLevel : 1f) * Duck;
-            float step = Time.unscaledDeltaTime / FadeSeconds * Volume;
+            float step = GameClock.UnscaledDelta / FadeSeconds * Volume;
             for (int i = 0; i < sources.Length; i++)
             {
                 var s = sources[i];

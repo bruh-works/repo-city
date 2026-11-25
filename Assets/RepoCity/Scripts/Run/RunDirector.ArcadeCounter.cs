@@ -159,7 +159,7 @@ namespace RepoCity.Run
             var k = ArcadeKiosk;
             var toward = -thing.transform.forward;
             var held = thing.transform.position + Vector3.up * 0.36f;
-            var from = held + toward * 0.74f + Vector3.up * 0.04f;
+            var from = held + toward * (0.74f * CloseUpFit) + Vector3.up * 0.04f;
             var sheet = index == 1 ? arcadeBoard : arcadeCard;
             sheet.Place(held, from);
             BubbleBesideThing(sheet.Rect);
