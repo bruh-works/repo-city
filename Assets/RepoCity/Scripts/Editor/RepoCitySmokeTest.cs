@@ -357,17 +357,18 @@ namespace RepoCity.EditorTools
             for (int i = 0; i < 200 && (session.State != RunState.Active || player.Frozen); i++) yield return 0.25f;
             yield return 0.8f;
             var arrival = player.transform.position;
+            var hudOw = UnityEngine.Object.FindAnyObjectByType<GameHud>();
             var graph = squad.Graph;
             int reach = graph != null ? graph.Reachable(arrival) : 0;
             var patroller = squad.Agents.Count > 0 ? squad.Agents[0] : null;
             float patrolAway = patroller != null ? Flat(patroller.transform.position - arrival) : 0f;
             Check(session.State == RunState.Active && session.RunId == runBefore + 1 && !session.Drill && graph != null && graph.NodeCount > 1000 && reach == graph.NodeCount &&
                   squad.Agents.Count == OverwriterSquad.PerStage[session.Stage] && patroller != null && patroller.Current == Overwriter.State.Patrol && patrolAway > 55f &&
-                  game.RunHudText.Contains("Revert (F) ready   Patch (R) x1"),
+                  hudOw != null && hudOw.Wheel != null && !hudOw.Wheel.Shown,
                   $"run #{session.RunId}, a mission: Overwriters patrol the real streets, a graph of {graph?.NodeCount} street nodes within {OverwriterSquad.GraphRadius:0} m, " +
                   $"all reachable from where he came out ({graph?.DeadEndsJoined} dead ends and {graph?.CrossingsJoined} crossings joined; {graph?.Pieces} pieces, " +
                   $"{graph?.Dropped} stray points dropped); {squad.Agents.Count} in the stable window, walking its beat {patrolAway:0} m away; " +
-                  $"the panel adds \"{LineWith(game.RunHudText, "Revert")}\"");
+                  "the tool circle stays down (no Overwriter near, Integrity full)");
             if (patroller != null)
             {
                 var cam = Camera.main;
@@ -423,9 +424,28 @@ namespace RepoCity.EditorTools
             bool again = runs.Revert();
             yield return 0.1f;
             Check(reverted && afterRevert == Overwriter.State.Stunned && !again && runs.RevertWait > RunDirector.RevertCooldown - 2f && GameSounds.Last == "revert" &&
-                  runs.LastLine == "revert.cooldown" && game.RunHudText.Contains($"Revert (F) {Mathf.CeilToInt(runs.RevertWait)} s"),
+                  runs.LastLine == "revert.cooldown" && hudOw.Wheel.Shown && hudOw.Wheel.RevertText.StartsWith("REVERT F") && hudOw.Wheel.RevertText.EndsWith(" s"),
                   $"F sends out the Revert pulse: the Overwriter on him is {afterRevert} for {Overwriter.StunSeconds:0} s; pressed again it's recharging " +
-                  $"(\"{LineWith(game.RunHudText, "Revert")}\")");
+                  $"(the tool circle's Revert: \"{hudOw.Wheel.RevertText}\")");
+            {
+                // The tool circle (Nov 24 second batch): up while an Overwriter's on him. Q opens it: Patch and Revert fan out
+                // around its middle, and Revert picked there while it recharges is as F pressed.
+                var wheel = hudOw.Wheel;
+                wheel.TestToggle();
+                yield return 0.3f;
+                int picked = wheel.Picked;
+                float waitBefore = runs.RevertWait;
+                wheel.TestPick(1);
+                yield return 0.1f;
+                Check(wheel.Shown && wheel.Open && wheel.Picked == picked + 1 && wheel.PatchText.StartsWith("PATCH R") && wheel.RevertText.StartsWith("REVERT F") &&
+                      runs.RevertWait > 0f && runs.RevertWait <= waitBefore && hudOw.PromptY >= wheel.Top - 1f,
+                      $"with an Overwriter on him the tool circle is up at the bottom middle; Q fans out \"{wheel.PatchText}\" and \"{wheel.RevertText}\" " +
+                      "around it, and Revert picked there while it recharges does what F does");
+                GameViewShot("tool-circle.png");
+                yield return 0.4f;
+                wheel.TestToggle();
+                yield return 0.2f;
+            }
 
             // By the dropped Patch Module, E picks it back up.
             runs.DroppedSpot(0, out var dropAt);
@@ -440,11 +460,20 @@ namespace RepoCity.EditorTools
 
             // R: the Patch Module puts 40 Integrity back; with none left, R does nothing.
             int hurt = session.Integrity;
-            bool patched = runs.UsePatch();
+            // (on the tool circle: Integrity down with a Patch Module carried brings it up, Patch on its left)
+            var tools = hudOw.Wheel;
+            yield return 0.2f;
+            bool patchUp = tools.Shown && tools.PatchText == "PATCH R x1";
+            if (!tools.Open) tools.TestToggle();
+            yield return 0.2f;
+            tools.TestPick(0);
+            bool patched = session.Integrity > hurt;
             bool none = !runs.UsePatch();
-            Check(patched && none && session.Integrity == Mathf.Min(RunSession.FullIntegrity, hurt + (int)RunDirector.PatchHeal) &&
+            tools.TestToggle();
+            Check(patched && none && patchUp && session.Integrity == Mathf.Min(RunSession.FullIntegrity, hurt + (int)RunDirector.PatchHeal) &&
                   session.Memory.CountOf(ItemKind.PatchModule) == 0 && GameSounds.Last == "patch" && runs.LastLine == "patch.used",
-                  $"R uses the Patch Module: Integrity {hurt} to {session.Integrity}; with none left, R does nothing");
+                  $"hurt, with the module carried, the tool circle has Patch; picked there it uses the module: Integrity {hurt} to {session.Integrity}; " +
+                  "with none left, R does nothing");
 
             // The escape: chased, he ducks into a tower. It can't follow: it waits at the door, then gives up.
             var doors = game.Real.Doors;
@@ -543,6 +572,68 @@ namespace RepoCity.EditorTools
         // roam; mission 2's two patrols, a failed try and its retry, and the Upgrade terminal it opens (purchases that
         // persist); mission 3's merge console (a bad merge sends an Overwriter to the door, a clean one fixes the crack);
         // mission 4's report pages, uplinks with conditions and losing signal, stage by stage; and the chain's end.
+        // The HUD in a run (Nov 24 second batch): the run box at the top left (its own blue; the mission and the city with
+        // its country on top, then the objective and the memory), the time left in big bold figures at the top middle
+        // where "<city>: real streets" was, the Window and Integrity bars beside the minimap (in its corner inside a tower,
+        // where the minimap's hidden), and no controls line.
+        static IEnumerator HudChecks(RepoCityGame game, PlayerController player, FieldInfo interiorField, string objective)
+        {
+            var runs = game.Runs;
+            var s = runs.Session;
+            var hud = UnityEngine.Object.FindAnyObjectByType<GameHud>();
+            var mini = game.MiniMap;
+            bool squadWas = runs.Squad.enabled;
+            runs.Squad.enabled = false; // the Overwriters hold still meanwhile (cleared, their streets would go too)
+            yield return 0.5f;
+            string place = RunDirector.PlaceName(game.Real.Manifest);
+            var box = hud.RunBoxRect;
+            var lines = hud.RunText.Split('\n');
+            var color = hud.RunBoxColor;
+            Check(box.width > 0f && box.xMin < Screen.width * 0.05f && box.yMax > Screen.height * 0.9f && color.b > color.r + 0.05f && color.b > color.g &&
+                  lines.Length >= 3 && lines[0].StartsWith($"MISSION {s.Mission?.number}") && lines[0].Contains(place) && place.Contains(",") &&
+                  lines[1].Contains(objective) && lines[2].StartsWith($"Memory {s.Memory.Used}/{s.Memory.Capacity}"),
+                  $"the run box at the top left, in its own blue: \"{lines[0]}\" over \"{(lines.Length > 1 ? lines[1] : "")}\" and \"{(lines.Length > 2 ? lines[2] : "")}\"");
+            float shown = ParseClock(hud.ClockText);
+            var clock = hud.ClockRect;
+            Check(hud.ClockShown && hud.ClockBold && hud.ClockFontSize >= 60 && Mathf.Abs(shown - s.Remaining) <= 1.5f &&
+                  Mathf.Abs(clock.center.x - Screen.width * 0.5f) < Screen.width * 0.03f && clock.yMin > Screen.height * 0.72f &&
+                  hud.TitleText.Length == 0 && !hud.AllText.Contains("real streets"),
+                  $"the time left to extract, {hud.ClockText}, in big bold figures at the top middle, where \"{game.Real.Manifest?.name}: real streets\" was (gone)");
+            var bars = hud.BarsRect;
+            var map = mini.ScreenRect;
+            Check(hud.BarsShown && mini.Shown && bars.xMin >= map.xMax && bars.xMin - map.xMax < Screen.width * 0.03f && !bars.Overlaps(map) &&
+                  bars.yMin < Screen.height * 0.3f && Mathf.Abs(hud.WindowFill - s.Remaining / s.Length) < 0.02f &&
+                  Mathf.Abs(hud.IntegrityFill - s.IntegrityExact / s.MaxIntegrity) < 0.02f &&
+                  hud.BarsText.Contains(RunSession.StageNames[s.Stage]) && hud.BarsText.Contains($"INTEGRITY   {s.Integrity}"),
+                  $"the Window and Integrity bars at the bottom left, beside the minimap: \"{hud.BarsText.Replace("\n", "\", \"")}\" " +
+                  $"({hud.WindowFill:P0} of the window left, {hud.IntegrityFill:P0} Integrity)");
+            Check(!hud.AllText.Contains("WASD") && !hud.AllText.Contains("Shift sprint"),
+                  "no controls line along the bottom (the pause menu's Controls page has them)");
+            GameViewShot("hud-run.png");
+            yield return 0.4f;
+            // Inside a tower the minimap's hidden: the bars slide into its corner; the clock stays, the tower's name under it.
+            string repo = s.Contracts.Count > 0 ? s.Contracts[0].Def.repo : "";
+            yield return EnterTower(game, player, interiorField, Array.FindIndex(game.city.City.repos, r => r.id == repo));
+            yield return 0.8f;
+            var inside = hud.BarsRect;
+            Check(interiorField.GetValue(game) != null && !mini.Shown && hud.BarsShown && Mathf.Abs(hud.BarsX - GameHud.BarsInCorner) < 1f &&
+                  inside.xMin < Screen.width * 0.03f && hud.ClockShown && hud.TitleText.Length > 0 && hud.TitleRect.yMin >= hud.ClockPlateRect.yMax - 2f,
+                  $"inside {repo}'s tower the minimap's hidden and the bars slide into its corner; the clock stays, under \"{hud.TitleText}\" at the top");
+            GameViewShot("hud-inside.png");
+            yield return 0.4f;
+            yield return LeaveTower(game, player, interiorField);
+            yield return 0.8f;
+            Check(interiorField.GetValue(game) == null && mini.Shown && Mathf.Abs(hud.BarsX - GameHud.BarsBesideMap) < 1f,
+                  "back out on the street, they slide back beside the minimap");
+            runs.Squad.enabled = squadWas;
+        }
+
+        static float ParseClock(string text)
+        {
+            var parts = (text ?? "").Split(':');
+            return parts.Length == 2 && int.TryParse(parts[0], out int m) && int.TryParse(parts[1], out int sec) ? m * 60 + sec : -1f;
+        }
+
         // What a run could leave in the save, for Return to Repo City's check that it leaves none of it.
         static string SaveState(SaveData d) =>
             $"score {d.score}, extractions {d.extractions}, banked [{string.Join(",", d.banked)}], " +
@@ -679,7 +770,8 @@ namespace RepoCity.EditorTools
             runs.DispatchTravel("sydney");
             for (int i = 0; i < 200 && (!game.InRealCity || player.Frozen); i++) yield return 0.25f;
             Check(game.InRealCity && game.Real.Manifest?.slug == "sydney" && !session.InRun && session.RunId == runBefore &&
-                  game.RunHudText.StartsWith(StoryLines.Get("free.hud", ("city", game.Real.Manifest?.name))) && game.RunHudText.Contains("Noise 3"),
+                  game.RunHudText.StartsWith($"FREE ROAM   {RunDirector.PlaceName(game.Real.Manifest)}") && game.RunHudText.Contains(StoryLines.Get("free.hud")) &&
+                  game.RunHudText.Contains("Noise 3"),
                   $"Travel shifts him to {game.Real.Manifest?.name} in free roam: no run, no clock; the panel reads \"{game.RunHudText}\"");
             yield return 0.3f;
             Check(game.MiniMap.Shown && game.MiniMap.ArrowShown && game.MiniMap.Draws > 0,
@@ -717,6 +809,7 @@ namespace RepoCity.EditorTools
                   $"mission 2 deploys to {session.City}: 12:00, 1 contract, and 2 Overwriters on patrol, still 2 in Critical overwrite; the panel reads \"{LineWith(game.RunHudText, "Fix")}\"");
             GameViewShot("m2-run.png");
             yield return 0.4f;
+            yield return HudChecks(game, player, interiorField, fix2);
             // A failed try (out of time): the mission stays open, and the Story tab says how it went.
             runs.Squad.Clear();
             session.SetRemaining(1f);
@@ -2712,6 +2805,33 @@ namespace RepoCity.EditorTools
             }
             else if (part == "four") yield return BlockFour(game, player);
             else if (part == "arcade") yield return Arcade(game, player);
+            else if (part == "hud")
+            {
+                // The HUD in mission 2, and the tool circle with an Overwriter put near him.
+                var runs = game.Runs;
+                var d = runs.Store.Data;
+                MissionBook.Complete(d, MissionBook.Get("m1"));
+                d.extractions = 1;
+                runs.Store.Save();
+                runs.RefreshTerminals();
+                yield return OpenDispatch(game, player);
+                runs.DispatchStory();
+                yield return WaitActive(runs.Session, player);
+                yield return 1.0f;
+                string fix = runs.Session.Contracts.Count > 0 ? StoryLines.Get("m2.obj.1", ("repo", runs.Session.Contracts[0].Def.repo)) : "";
+                yield return HudChecks(game, player, interiorField, fix);
+                var hud = Object.FindAnyObjectByType<GameHud>();
+                var at = player.transform.position;
+                var near = at + player.transform.forward * 12f;
+                runs.Squad.Spawn(near, new List<Vector3> { near, at });
+                for (int i = 0; i < 20 && !hud.Wheel.Shown; i++) yield return 0.1f;
+                hud.Wheel.TestToggle();
+                yield return 0.5f;
+                Check(hud.Wheel.Shown && hud.Wheel.Open && hud.Wheel.RevertText.StartsWith("REVERT F") && hud.PromptY >= hud.Wheel.Top - 1f,
+                      $"an Overwriter 12 m off brings the tool circle up; open, it shows \"{hud.Wheel.PatchText}\" and \"{hud.Wheel.RevertText}\"");
+                GameViewShot("tool-circle.png");
+                yield return 0.5f;
+            }
             else if (part == "return")
             {
                 // Return to Repo City during mission 2, after a try that ran out of time (as in the full test).
@@ -3523,7 +3643,8 @@ namespace RepoCity.EditorTools
             yield return 1.2f;
             // A table's shift is free roam: no run, no clock, no Overwriters; only the Dispatch terminal starts a mission.
             Check(!game.Runs.Session.InRun && !game.Runs.Session.ClockRunning && game.Runs.Session.RunId == runsBefore &&
-                  game.Runs.Squad.Agents.Count == 0 && game.RunHudText.StartsWith(StoryLines.Get("free.hud", ("city", entry.name))),
+                  game.Runs.Squad.Agents.Count == 0 && game.RunHudText.StartsWith($"FREE ROAM   {RunDirector.PlaceName(game.Real.Manifest)}") &&
+                  game.RunHudText.Contains(StoryLines.Get("free.hud")),
                   $"a table's shift is free roam: no run, no clock, no Overwriters; the panel reads \"{game.RunHudText}\"");
             StoryPlaces(game, entry);
             var standing = player.transform.position;
@@ -3743,7 +3864,7 @@ namespace RepoCity.EditorTools
             var runs = game.Runs;
             var session = runs.Session;
             var store = runs.Store;
-            Check(!session.InRun && !session.ClockRunning && runs.Prompt == null && (game.RunHudText.Length == 0 || game.RunHudText.StartsWith("<color")),
+            Check(!session.InRun && !session.ClockRunning && runs.Prompt == null && (game.RunHudText.Length == 0 || game.RunHudText.StartsWith("TIP")),
                   $"in Repo City there's no run and no clock (the panel shows the tutorial's hint at most: \"{game.RunHudText}\")");
 
             // Uncommitted Memory on its own: integer units, capped at 10.
@@ -3784,9 +3905,9 @@ namespace RepoCity.EditorTools
                 yield return 0.3f;
                 var mini = game.MiniMap;
                 Check(mini.Shown && mini.ArrowShown && mini.Draws > 0 && mini.ScreenRect.xMin < Screen.width * 0.2f && mini.ScreenRect.yMin < Screen.height * 0.1f &&
-                      !mini.ScreenRect.Overlaps(UnityEngine.Object.FindAnyObjectByType<GameHud>().HelpRect),
+                      !UnityEngine.Object.FindAnyObjectByType<GameHud>().AllText.Contains("WASD"),
                       $"on the plaza the minimap is up in the bottom-left corner, Repo Man's arrow in its middle, {mini.Marks} marks on it " +
-                      $"(drawn {mini.Draws} times), clear of the controls line");
+                      $"(drawn {mini.Draws} times), and no controls line along the bottom");
                 {
                     // His voice: every line of his in lines.json has a recording, each loads, and a line whose words
                     // change picks the recording made for its words (or the one that leaves the changing part out).
@@ -4143,7 +4264,7 @@ namespace RepoCity.EditorTools
                 yield return 0.6f;
                 runs.DismissScreen();
                 for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
-                Check(!session.ClockRunning && (game.RunHudText.Length == 0 || game.RunHudText.StartsWith("<color")) && !runs.MarkerShown && !player.Frozen,
+                Check(!session.ClockRunning && (game.RunHudText.Length == 0 || game.RunHudText.StartsWith("TIP")) && !runs.MarkerShown && !player.Frozen,
                       "in Repo City again, the run's clock and panel are gone (a tutorial hint at most)");
 
                 // Corruption: none in the stable window; later, red domes come up on open street ahead of Repo Man (never
@@ -4205,7 +4326,7 @@ namespace RepoCity.EditorTools
                 var skin = player.character.Body.sharedMaterial;
                 yield return 1.0f;
                 int afterHit = session.Integrity;
-                var hudIntegrity = System.Text.RegularExpressions.Regex.Match(game.RunHudText, @"Integrity (\d+)");
+                var hudIntegrity = System.Text.RegularExpressions.Regex.Match(UnityEngine.Object.FindAnyObjectByType<GameHud>().BarsText, @"INTEGRITY\s+(\d+)");
                 Check(afterHit < 100 && afterHit > 70 && field.Hurting && skin.GetFloat("_Integrity") < 1f && runs.IntegrityLook > 0.1f &&
                       hudIntegrity.Success && Mathf.Abs(int.Parse(hudIntegrity.Groups[1].Value) - afterHit) <= 1,
                       $"inside a dome Integrity drains ({CorruptionField.DamagePerSecond[2]:0}/s in this stage): {afterHit} after a second; his code decompiles from the feet " +

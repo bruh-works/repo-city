@@ -100,6 +100,12 @@ namespace RepoCity.Run
         {
             game = owner;
             hud = gameHud;
+            if (hud.Wheel != null)
+            {
+                // A tool picked on the tool circle: as F and R.
+                hud.Wheel.onRevert = () => Revert();
+                hud.Wheel.onPatch = () => UsePatch();
+            }
             var store = new ProgressionStore();
             store.Load();
             Session = new RunSession(store);
@@ -454,7 +460,10 @@ namespace RepoCity.Run
             roamWorld = "";
             if (terminalLabel != null) terminalLabel.SetActive(true);
             hud.SetScreen("");
-            hud.SetRun("", Calm);
+            hud.SetRunBox("", "", Calm);
+            hud.SetClock("", "", Color.white);
+            hud.SetBars(false, 1f, 0, "", null, 1f, RunSession.FullIntegrity, false);
+            hud.Wheel?.Close(false);
             ResetGuide();
         }
 
@@ -602,10 +611,12 @@ namespace RepoCity.Run
             return true;
         }
 
-        // F: the Revert pulse. R: a Patch Module. (Gamepad: the right and left shoulder buttons.) Mission only.
+        // F: the Revert pulse. R: a Patch Module. (Gamepad: the right and left shoulder buttons.) Mission only. The tool
+        // circle at the bottom middle shows them while either is any use (FeedWheel).
         void UpdateTools()
         {
             var s = Session;
+            FeedWheel();
             if ((!s.ClockRunning && !Squad.Incident) || !game.Started || game.Paused || game.Busy || game.Inside) return;
             if (game.Map != null && game.Map.IsOpen) return;
             var kb = Keyboard.current;
@@ -623,6 +634,38 @@ namespace RepoCity.Run
                 Say("push.dome", 3.5f, 0f, () => Session.State == RunState.Extracting);
             }
             if (s.State != RunState.Extracting) pushDome = false;
+        }
+
+        /// <summary>How near an Overwriter brings Revert up on the tool circle (metres): the pulse reaches 8 m, so this gives
+        /// a moment's warning.</summary>
+        public const float RevertNear = 20f;
+
+        // The tool circle (GameHud.Wheel): up while Revert or Patch is any use (an Overwriter near, or one after him;
+        // Integrity down with a Patch Module carried), outdoors in play, with no menu open.
+        void FeedWheel()
+        {
+            var wheel = hud.Wheel;
+            if (wheel == null) return;
+            var s = Session;
+            bool allowed = (s.ClockRunning || Squad.Incident) && game.Started && !game.Paused && !game.Busy && !game.Inside &&
+                           !(game.Map != null && game.Map.IsOpen) && !MenuOpen && game.Player != null;
+            bool revertOn = Squad.Graph != null || Squad.Incident;
+            bool revertUseful = revertOn && allowed && (Squad.Chasing > 0 || NearestOverwriter() <= RevertNear);
+            int patches = s.ClockRunning ? s.Memory.CountOf(ItemKind.PatchModule) : 0;
+            bool patchOn = s.ClockRunning;
+            bool patchUseful = patchOn && patches > 0 && s.Integrity < s.MaxIntegrity;
+            wheel.Set(allowed, revertOn, revertUseful, RevertWait, Upgrades.RevertCooldown(Store.Data), patchOn, patchUseful, patches);
+        }
+
+        /// <summary>How far the nearest Overwriter is from Repo Man (metres, across the ground; very far with none).</summary>
+        public float NearestOverwriter()
+        {
+            float best = float.MaxValue;
+            if (game.Player == null) return best;
+            var at = game.Player.transform.position;
+            foreach (var a in Squad.Agents)
+                if (a != null && a.isActiveAndEnabled) best = Mathf.Min(best, Flat(a.transform.position - at));
+            return best;
         }
 
         /// <summary>The Revert pulse: Overwriters within 8 m forget him for 4 s. 30 s to recharge (less upgraded). False if it wasn't ready.</summary>
@@ -1196,51 +1239,65 @@ namespace RepoCity.Run
 
         // ---------- HUD ----------
 
+        // The HUD during a run (the Nov 24 second batch): the run box at the top left (what this is and where, then the
+        // objective and the memory carried), the time left in big bold figures at the top middle, and the Window and
+        // Integrity bars by the minimap. Revert and Patch are on the tool circle (FeedWheel), not in the box.
         void UpdateHud()
         {
             var s = Session;
+            bool mapShown = game.MiniMap != null && game.MiniMap.Shown;
             if (!game.Started || game.Paused || !s.ClockRunning)
             {
                 // Free roam (a table's shift, no mission): no clock, just where he is.
                 bool free = game.Started && !game.Paused && game.InRealCity && !s.InRun && game.Real.Manifest != null;
-                string roam = "";
+                string header = "", body = "";
                 if (free)
                 {
-                    roam = StoryLines.Get("free.hud", ("city", game.Real.Manifest.name)) + $"\n{StoryLines.Get("tx.noise.hud", ("noise", Noise.ToString()))}" +
+                    header = $"<b>FREE ROAM</b>   <color=#{PlaceHex}>{PlaceName(game.Real.Manifest)}</color>";
+                    body = StoryLines.Get("free.hud") + $"\n{StoryLines.Get("tx.noise.hud", ("noise", Noise.ToString()))}" +
                            (MastCount > 0 ? $"   mast{(MastCount == 1 ? "" : "s")}: {LiveMasts} live" : "");
                     string roamObjective = RoamObjective();
-                    if (roamObjective.Length > 0) roam += "\n" + roamObjective;
-                    if (Squad.Incident)
-                    {
-                        float wait = RevertWait;
-                        roam += $"\nRevert (F) {(wait <= 0f ? "ready" : $"{Mathf.CeilToInt(wait)} s")}" +
-                                (Squad.Chasing > 0 ? "   <color=#ff6b63>SPOTTED</color>" : "");
-                    }
+                    if (roamObjective.Length > 0) body += "\n" + roamObjective;
+                    if (Squad.Incident && Squad.Chasing > 0) body += $"\n{Spotted}";
                 }
                 // The tutorial's hint on the plaza (to Dispatch, then deploying).
                 string hubTip = TutorialHint();
-                if (hubTip.Length > 0) roam = roam.Length > 0 ? $"{roam}\n{hubTip}" : hubTip;
-                hud.SetRun(roam, Squad.Incident ? Warning : Calm);
+                if (hubTip.Length > 0) body = body.Length > 0 ? $"{body}\n{hubTip}" : hubTip;
+                hud.SetRunBox(header, body, Squad.Incident ? Warning : Calm);
+                hud.SetClock("", "", Color.white);
+                hud.SetBars(false, 1f, 0, "", null, 1f, RunSession.FullIntegrity, mapShown);
                 return;
             }
             string objective = Objective();
             var color = s.Remaining <= 60f || s.Integrity <= 30 ? Danger : s.Stage >= 2 || s.Integrity <= 60 ? Warning : Calm;
             var memory = s.Memory;
             string carried = memory.Count == 0 ? "" : $": {MemoryInventory.Describe(memory.Carried)}";
-            // The tools, on a mission with Overwriters: the Revert pulse (F) and Patch Modules (R); and if one's chasing.
-            string tools = "";
-            if (Squad.Graph != null)
-            {
-                float wait = RevertWait;
-                tools = $"\nRevert (F) {(wait <= 0f ? "ready" : $"{Mathf.CeilToInt(wait)} s")}   Patch (R) x{memory.CountOf(ItemKind.PatchModule)}" +
-                        (Squad.Chasing > 0 ? "   <color=#ff6b63>SPOTTED</color>" : "");
-            }
             string kind = s.Mission != null ? $"MISSION {s.Mission.number}" : s.Drill ? "DRILL" : "RUN";
             string heavy = !s.WeightRule ? "" : "   " + (s.Heavy ? "<color=#ffb36b>" : "") +
                            StoryLines.Get("weight.hud", ("weight", memory.Used.ToString())) + (s.Heavy ? "  HEAVY</color>" : "");
             string tip = TutorialHint(); // mission 1's hints
-            hud.SetRun($"{kind}  {Clock(s.Remaining)}   {s.City}\n{RunSession.StageNames[s.Stage]}   Integrity {s.Integrity}\n" +
-                       $"Memory {memory.Used}/{memory.Capacity}{carried}{heavy}\n{objective}{tools}{(tip.Length > 0 ? "\n" + tip : "")}", color);
+            string where = game.Real.Manifest != null ? PlaceName(game.Real.Manifest) : s.City;
+            hud.SetRunBox($"<color=#{ColorUtility.ToHtmlStringRGB(color)}><b>{kind}</b></color>   <color=#{PlaceHex}>{where}</color>",
+                          $"{objective}\nMemory {memory.Used}/{memory.Capacity}{carried}{heavy}" +
+                          (Squad.Chasing > 0 ? $"\n{Spotted}" : "") + (tip.Length > 0 ? "\n" + tip : ""), color);
+            hud.SetClock(Clock(s.Remaining), "TIME LEFT TO EXTRACT",
+                         s.Remaining <= 60f ? Danger : s.Remaining <= 180f || s.Stage >= 2 ? Warning : ClockInk);
+            hud.SetBars(true, s.Remaining / Mathf.Max(1f, s.Length), s.Stage, RunSession.StageNames[s.Stage], RunSession.StageFractions,
+                        s.IntegrityExact / Mathf.Max(1f, s.MaxIntegrity), s.Integrity, mapShown);
+        }
+
+        const string Spotted = "<color=#ff6b63><b>SPOTTED</b></color>";
+        static readonly Color ClockInk = new Color(0.94f, 0.97f, 1f);
+        static string PlaceHex => ColorUtility.ToHtmlStringRGB(GameHud.PlaceInk);
+
+        /// <summary>A real city and its country, for the run box: "Palo Alto, United States".</summary>
+        public static string PlaceName(RealCityManifest m)
+        {
+            if (m == null) return "";
+            string place = m.place ?? "";
+            int cut = place.LastIndexOf(',');
+            string country = cut >= 0 ? place.Substring(cut + 1).Trim() : "";
+            return country.Length > 0 && country != m.name ? $"{m.name}, {country}" : m.name;
         }
 
         // What to do next, for the run panel: a story mission's own objective lines (story/Mission script.md), with the

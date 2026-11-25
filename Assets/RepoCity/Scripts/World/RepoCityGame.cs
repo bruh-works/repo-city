@@ -590,7 +590,7 @@ namespace RepoCity
             player.Teleport(door.position + door.outward * 3f + Vector3.up * 0.1f, Quaternion.LookRotation(door.outward));
             player.boardAllowed = true;
             insideRepo = -1;
-            hud.SetTitle(toReal ? $"{realCity.Manifest.name}: real streets" : "");
+            hud.SetTitle(""); // (no "<city>: real streets" any more: in a run, the time left takes its place)
             hud.SetFootnote(toReal ? $"Map data {realCity.Manifest.attribution}" : "");
             yield return FadeTo(0f, 0.6f);
             player.Frozen = false;
@@ -746,7 +746,7 @@ namespace RepoCity
             }
             else player.Teleport(door.position + door.outward * 2.2f + Vector3.up * 0.1f, Quaternion.LookRotation(door.outward));
             player.boardAllowed = true;
-            hud.SetTitle(inRealCity ? $"{realCity.Manifest.name}: real streets" : "");
+            hud.SetTitle("");
             insideRepo = -1;
             yield return FadeTo(0f, 0.35f);
             if (fixedSome)
@@ -950,6 +950,8 @@ namespace RepoCity
             }
             else if (menu != null && menu.IsOpen && menu.InSubPanel && (esc || (pad != null && pad.buttonEast.wasPressedThisFrame) || (logKey && menu.LogbookOpen)))
                 menu.Back();
+            else if (hud.Wheel != null && hud.Wheel.Open && (esc || (pad != null && pad.buttonEast.wasPressedThisFrame)))
+                hud.Wheel.Close(false); // Esc or B folds the tool circle first
             else if (logKey && gameStarted && !paused && !busy && !runs.MenuOpen)
             {
                 SetPaused(true);
@@ -994,7 +996,19 @@ namespace RepoCity
             // the title moves down out of its way.
             bool compassOn = compass != null && gameStarted && !paused && interior == null && hud.Fade < 0.05f && !(map != null && map.IsOpen);
             if (compass != null) compass.SetShown(compassOn);
-            hud.SetTitleTop(compassOn ? -150f : -40f);
+            // The time left in a run: under the compass outdoors. Inside a building (no compass) the title (its repo, the
+            // floor) keeps the top, clear of the room's own sign, and the clock goes under it.
+            float top = compassOn ? -112f : -24f;
+            if (!compassOn && hud.TitleText.Length > 0)
+            {
+                hud.SetTitleTop(top);
+                hud.SetClockTop(top - 52f);
+            }
+            else
+            {
+                hud.SetClockTop(top);
+                hud.SetTitleTop(hud.ClockShown ? top - GameHud.ClockPlateHeight - 4f : compassOn ? -150f : -40f);
+            }
         }
     }
 }

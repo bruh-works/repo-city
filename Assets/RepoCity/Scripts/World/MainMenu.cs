@@ -139,6 +139,7 @@ namespace RepoCity
                 { "Extract, silence a mast", "Hold E", "Hold X" },
                 { "Revert pulse (missions)", "F", "RB" },
                 { "Patch Module (missions)", "R", "LB" },
+                { "Tool circle (when one's of use)", "Q, or click its middle", "LT" },
                 { "Dispatch: tabs, loadout", "A / D, L", "LB / RB, Y" },
                 { "Pick a floor", "W/S or 0-9, then E", "D-pad, then A" },
                 { "Consoles: press, turn", "Click it, or move and E", "D-pad, then A" },
@@ -151,7 +152,7 @@ namespace RepoCity
             };
             for (int r = 0; r < rows.GetLength(0); r++)
                 for (int c = 0; c < 3; c++)
-                    Label(controls.transform, rows[r, c], 24, r == 0 ? Dim : (c == 0 ? Ink : Green), new Vector2(156 + c * 300, 292 - r * 30));
+                    Label(controls.transform, rows[r, c], 24, r == 0 ? Dim : (c == 0 ? Ink : Green), new Vector2(156 + c * 300, 292 - r * 28));
             Label(controls.transform, "Dispatch, the green console on the plaza, sends you on missions. Fix or find what it asks,", 22, Dim, new Vector2(156, -322));
             Label(controls.transform, "then hold E in an uplink's ring to extract. Free roam (a map table) has no clock.", 22, Dim, new Vector2(156, -352));
             controlsBack = Button(controls.transform, "Back", new Vector2(156, -425), () => { if (controlsFromPause) ShowPause(); else ShowTitle(); });

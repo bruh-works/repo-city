@@ -8,7 +8,7 @@
   },
   {
    "id": "free.hud",
-   "text": "Free roam: {city}. No clock. Nothing you fix here goes to Main."
+   "text": "No clock. Nothing you fix here goes to Main."
   },
   {
    "id": "free.fix",

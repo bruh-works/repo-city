@@ -56,6 +56,8 @@ namespace RepoCity.Run
         public static readonly string[] StageNames = { "Stable window", "Network degradation", "Critical overwrite", "Final window" };
         // The brief's stages for an 18-minute run start at 7, 12 and 16 minutes; shorter runs scale them.
         static readonly float[] StageStarts = { 0f, 7f / 18f, 12f / 18f, 16f / 18f };
+        /// <summary>Where each stage starts, as a share of the run's length (the HUD marks them on the Window bar).</summary>
+        public static IReadOnlyList<float> StageFractions => StageStarts;
 
         readonly StateMachine<RunState, RunTrigger> fsm = new StateMachine<RunState, RunTrigger>();
         readonly HashSet<string> rewardKeys = new HashSet<string>();
