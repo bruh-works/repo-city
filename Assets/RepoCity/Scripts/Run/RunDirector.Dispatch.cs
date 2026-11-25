@@ -22,16 +22,16 @@ namespace RepoCity.Run
         /// <summary>Where Repo Man stands to use the Upgrade terminal, on the plaza.</summary>
         public Vector3 UpgradeSpot { get; private set; }
         /// <summary>The Upgrade terminal is on the plaza (after mission 2).</summary>
-        public bool UpgradeShown => upgradeTerminal != null && upgradeTerminal.activeSelf;
+        public bool UpgradeShown => UpgradeKiosk != null && UpgradeKiosk.Open;
 
-        GameObject upgradeTerminal, upgradeLabel, archiveTerminal, archiveLabel;
+        GameObject upgradeLabel, archiveLabel; // (no floating signs on the kiosks: these stay null)
 
         /// <summary>The Archive terminal's reader is up.</summary>
         public bool ArchiveOpen { get; private set; }
         /// <summary>Where Repo Man stands to use the Archive terminal, by the Dispatch desk.</summary>
         public Vector3 ArchiveSpot { get; private set; }
         /// <summary>The Archive terminal is on the plaza (after mission 3).</summary>
-        public bool ArchiveShown => archiveTerminal != null && archiveTerminal.activeSelf;
+        public bool ArchiveShown => ArchiveKiosk != null && ArchiveKiosk.Open;
         /// <summary>The Archive's section showing (ArchiveBook.Relay, Report, Ghosts, Shards, Ledger).</summary>
         public int ArchiveSection { get; private set; }
         int? testArchiveSection;
@@ -503,56 +503,8 @@ namespace RepoCity.Run
 
         // ---------- the Upgrade terminal ----------
 
-        // A console on the plaza like Dispatch's, facing where a new game starts, in its own colors, hidden until opened.
-        GameObject SpawnTerminal(string name, string sign, Vector3 offset, Color body, Color edge, Color screen, Color ink,
-                                 out GameObject label, out Vector3 spot)
-        {
-            var spawn = game.PlazaSpawn;
-            var at = new Vector3(spawn.x + offset.x, 0f, spawn.z + offset.z);
-            var toSpawn = spawn - at;
-            toSpawn.y = 0f;
-            var kit = new MeshKit();
-            kit.Box(new Vector3(0f, 0.5f, 0f), new Vector3(1.8f, 1.0f, 0.7f), body);
-            kit.Box(new Vector3(0f, 1.02f, 0f), new Vector3(1.9f, 0.05f, 0.8f), edge);
-            kit.Box(new Vector3(0f, 1.75f, -0.12f), new Vector3(1.7f, 1.05f, 0.08f), Quaternion.Euler(-12f, 0f, 0f), body);
-            kit.Box(new Vector3(0f, 1.75f, -0.07f), new Vector3(1.5f, 0.85f, 0.04f), Quaternion.Euler(-12f, 0f, 0f), screen);
-            kit.Box(new Vector3(-0.95f, 1.2f, 0f), new Vector3(0.06f, 2.4f, 0.06f), edge);
-            kit.Box(new Vector3(0.95f, 1.2f, 0f), new Vector3(0.06f, 2.4f, 0.06f), edge);
-            var terminal = kit.Spawn(name, null, game.glowMaterial);
-            terminal.transform.SetPositionAndRotation(at, Quaternion.LookRotation(-toSpawn.normalized));
-            terminal.AddComponent<BoxCollider>(); // solid: Repo Man stands at it, not in it
-            var text = InteriorBuilder.Label(terminal.transform, sign, new Vector3(0f, 2.75f, 0f), Quaternion.identity, 0.42f, ink, TextAnchor.MiddleCenter);
-            text.gameObject.AddComponent<FaceCamera>();
-            label = text.gameObject;
-            spot = at + toSpawn.normalized * 1.4f;
-            terminal.SetActive(false);
-            return terminal;
-        }
-
-        // Across the plaza from Dispatch: amber, "UPGRADES". Shown once mission 2 opens it.
-        void BuildUpgradeTerminal()
-        {
-            upgradeTerminal = SpawnTerminal("Upgrade terminal", "UPGRADES", new Vector3(5.5f, 0f, 6f), new Color(0.16f, 0.1f, 0.02f),
-                                            new Color(1.4f, 0.85f, 0.2f), new Color(1.6f, 1.05f, 0.3f), new Color(1f, 0.86f, 0.5f),
-                                            out upgradeLabel, out var spot);
-            UpgradeSpot = spot;
-        }
-
-        // By the Dispatch desk (the story's word for it): blue, "ARCHIVE". Shown once mission 3 opens it.
-        void BuildArchiveTerminal()
-        {
-            archiveTerminal = SpawnTerminal("Archive terminal", "ARCHIVE", new Vector3(-9.5f, 0f, 2.5f), new Color(0.02f, 0.07f, 0.16f),
-                                            new Color(0.3f, 0.8f, 1.6f), new Color(0.45f, 1.1f, 1.8f), new Color(0.6f, 0.85f, 1f),
-                                            out archiveLabel, out var spot);
-            ArchiveSpot = spot;
-        }
-
-        /// <summary>Shows the terminals the save has opened (Upgrade after mission 2, Archive after mission 3).</summary>
-        public void RefreshTerminals()
-        {
-            if (upgradeTerminal != null) upgradeTerminal.SetActive(MissionBook.Unlocked(Store.Data, "upgrade"));
-            if (archiveTerminal != null) archiveTerminal.SetActive(MissionBook.Unlocked(Store.Data, "archive"));
-        }
+        /// <summary>Opens the kiosks the save has opened (the Upgrade kiosk after mission 2, the Archive after mission 3).</summary>
+        public void RefreshTerminals() => RefreshKiosks();
 
         // ---------- the Archive terminal ----------
 
@@ -560,9 +512,7 @@ namespace RepoCity.Run
         public Interaction ArchiveInteraction(Vector3 position)
         {
             if (!ArchiveShown || game.InRealCity || game.Inside || Session.InRun || MenuOpen) return null;
-            var d = position - ArchiveSpot;
-            d.y = 0f;
-            if (d.sqrMagnitude > 2.2f * 2.2f) return null;
+            if (!ArchiveKiosk.AtCounter(position)) return null;
             int unread = ArchiveBook.Unread(Store.Data);
             return new Interaction { prompt = unread > 0 ? $"E  Archive: {unread} new" : "E  Archive", run = () => StartCoroutine(ArchiveMenu()) };
         }
@@ -706,10 +656,8 @@ namespace RepoCity.Run
         public Interaction UpgradeInteraction(Vector3 position)
         {
             if (!UpgradeShown || game.InRealCity || game.Inside || Session.InRun || MenuOpen) return null;
-            var d = position - UpgradeSpot;
-            d.y = 0f;
-            if (d.sqrMagnitude > 2.2f * 2.2f) return null;
-            return new Interaction { prompt = $"E  Upgrade terminal: {Upgrades.Spendable(Store.Data):N0} score to spend", run = () => StartCoroutine(UpgradeMenu()) };
+            if (!UpgradeKiosk.AtCounter(position)) return null;
+            return new Interaction { prompt = $"E  Upgrades: {Upgrades.Spendable(Store.Data):N0} score to spend", run = () => StartCoroutine(UpgradeMenu()) };
         }
 
         IEnumerator UpgradeMenu()

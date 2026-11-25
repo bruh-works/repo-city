@@ -634,6 +634,105 @@ namespace RepoCity.EditorTools
             return parts.Length == 2 && int.TryParse(parts[0], out int m) && int.TryParse(parts[1], out int sec) ? m * 60 + sec : -1f;
         }
 
+        // The kiosks (Nov 24 second batch): four around a lit circle in the middle of Repo City in place of the plaza's
+        // terminals and the STREAKFALL cabinet, their counters facing it, each in its colours; a keeper in each (a code
+        // character in a colour of their own) at work inside, who comes to the counter for Repo Man. Solid outside,
+        // hollow inside; E at a counter is its kiosk's.
+        static IEnumerator KioskChecks(RepoCityGame game, PlayerController player)
+        {
+            var runs = game.Runs;
+            var kiosks = new[] { runs.DispatchKiosk, runs.ArchiveKiosk, runs.UpgradeKiosk, runs.ArcadeKiosk };
+            bool ring = Array.TrueForAll(kiosks, k => k != null);
+            var hues = new List<float>();
+            var names = new List<string>();
+            if (ring)
+                foreach (var k in kiosks)
+                {
+                    var off = k.transform.position - RunDirector.RingCenter;
+                    off.y = 0f;
+                    ring &= Mathf.Abs(off.magnitude - RunDirector.RingRadius) < 0.1f && Vector3.Dot(k.Facing, -off.normalized) > 0.99f && k.Open;
+                    Color.RGBToHSV(k.Edge, out float h, out _, out _);
+                    hues.Add(h);
+                    names.Add(k.Title);
+                }
+            bool apart = hues.Count == 4;
+            for (int i = 0; i < hues.Count; i++)
+                for (int j = i + 1; j < hues.Count; j++)
+                    apart &= Mathf.Min(Mathf.Abs(hues[i] - hues[j]), 1f - Mathf.Abs(hues[i] - hues[j])) > 0.06f;
+            Check(ring && apart, $"four kiosks around the circle in the middle of Repo City, their counters facing it: {string.Join(", ", names)}, " +
+                                 $"each in its own colour (hues {string.Join(", ", hues.ConvertAll(h => h.ToString("0.00")))}), all open now");
+
+            // The keepers: one inside each, in a colour that's theirs (not Repo Man's or Contribution Man's, nor each other's).
+            var keepers = new List<KioskKeeper>();
+            foreach (var k in kiosks) if (k != null && k.Keeper != null) keepers.Add(k.Keeper);
+            bool inside = keepers.Count == 4, colours = keepers.Count == 4;
+            var seen = new List<Color> { game.repoManColor, game.contributionManColor };
+            foreach (var keeper in keepers)
+            {
+                var local = keeper.transform.localPosition;
+                inside &= keeper.gameObject.activeInHierarchy && keeper.Character != null && Mathf.Abs(local.x) < Kiosk.Width * 0.5f && Mathf.Abs(local.z) < Kiosk.Depth * 0.5f;
+                var c = keeper.Character != null && keeper.Character.Body != null ? keeper.Character.Body.sharedMaterial.GetColor("_Color") : Color.black;
+                foreach (var other in seen) colours &= Mathf.Abs(c.r - other.r) + Mathf.Abs(c.g - other.g) + Mathf.Abs(c.b - other.b) > 0.5f;
+                seen.Add(c);
+            }
+            Check(inside && colours, $"a keeper in each: {string.Join(", ", keepers.ConvertAll(k => $"{k.Name}, {k.Role}"))}, each in a colour of their own");
+
+            // At work: with Repo Man away, they go between the shelves, the screen and the desk.
+            player.Teleport(game.PlazaSpawn + Vector3.up * 0.1f, Quaternion.identity);
+            var visits = keepers.ConvertAll(k => k.Visits);
+            for (int i = 0; i < 60; i++)
+            {
+                bool all = true;
+                for (int k = 0; k < keepers.Count; k++) all &= keepers[k].Visits >= visits[k] + 2;
+                if (all) break;
+                yield return 0.25f;
+            }
+            var moved = new List<string>();
+            for (int k = 0; k < keepers.Count; k++) moved.Add($"{keepers[k].Name} {keepers[k].Visits - visits[k]}");
+            Check(keepers.TrueForAll(k => k.Visits >= visits[keepers.IndexOf(k)] + 2 && !k.Attending),
+                  $"with Repo Man away they go about their kiosks' work (places worked at in 15 s: {string.Join(", ", moved)})");
+            {
+                var cam = Camera.main;
+                var rig = cam.GetComponent<ThirdPersonCamera>();
+                if (rig != null) rig.enabled = false;
+                cam.transform.position = RunDirector.RingCenter + new Vector3(0f, 7.5f, -19f);
+                cam.transform.LookAt(RunDirector.RingCenter + Vector3.up * 1.5f);
+                yield return 0.3f;
+                Shot("kiosks.png");
+                if (rig != null) rig.enabled = true;
+            }
+
+            // Repo Man walks up to Dispatch: Vela comes to the counter and faces him; E there is Dispatch's.
+            var dispatch = runs.DispatchKiosk;
+            var vela = dispatch.Keeper;
+            player.Teleport(dispatch.Spot + Vector3.up * 0.1f, Quaternion.LookRotation(-dispatch.Facing));
+            if (player.cameraRig != null) player.cameraRig.SnapBehind();
+            for (int i = 0; i < 60 && !(vela.Attending && vela.Station == 0 && vela.Arrived); i++) yield return 0.1f;
+            yield return 0.8f;
+            var toHim = player.transform.position - vela.transform.position;
+            toHim.y = 0f;
+            float facing = Vector3.Angle(vela.transform.forward, toHim);
+            string prompt = Prompt(player);
+            Check(vela.Attending && vela.Station == 0 && vela.Arrived && facing < 30f && prompt.StartsWith("E  Dispatch"),
+                  $"at Dispatch's counter {vela.Name} comes over and faces him ({facing:0} degrees off); the prompt reads \"{prompt}\"");
+            GameViewShot("kiosk-dispatch.png");
+            yield return 0.4f;
+
+            // Solid: walking into the counter, he stays outside it.
+            player.TestDriving = true;
+            player.TestMove = new Vector2(0f, 1f);
+            yield return 1.8f;
+            player.TestMove = Vector2.zero;
+            player.TestDriving = false;
+            var local2 = dispatch.transform.InverseTransformPoint(player.transform.position);
+            Check(local2.z > Kiosk.Depth * 0.5f - 0.05f, $"walking into the counter he stays outside it ({local2.z - Kiosk.Depth * 0.5f:0.00} m out from its front)");
+
+            // Away again: back to work.
+            player.Teleport(game.PlazaSpawn + Vector3.up * 0.1f, Quaternion.identity);
+            for (int i = 0; i < 30 && vela.Attending; i++) yield return 0.1f;
+            Check(!vela.Attending, $"when he walks off, {vela.Name} goes back to work");
+        }
+
         // What a run could leave in the save, for Return to Repo City's check that it leaves none of it.
         static string SaveState(SaveData d) =>
             $"score {d.score}, extractions {d.extractions}, banked [{string.Join(",", d.banked)}], " +
@@ -841,7 +940,7 @@ namespace RepoCity.EditorTools
             int spendAfter2 = Upgrades.Spendable(store.Data), cheapest = Upgrades.Cheapest(store.Data);
             string upgradeLine = spendAfter2 >= cheapest ? "upgrade.intro" : "upgrade.intro.short";
             Check(session.End == RunEnd.Extracted && !runs.ScreenOpen && runs.ReportText.Contains("MISSION 2 COMPLETE: Root access") && EndSaid(runs, "m2.debrief") &&
-                  runs.ReportText.Contains("the Upgrade terminal") && EndSaid(runs, upgradeLine) &&
+                  runs.ReportText.Contains("the Upgrade kiosk") && EndSaid(runs, upgradeLine) &&
                   !EndSaid(runs, upgradeLine == "upgrade.intro" ? "upgrade.intro.short" : "upgrade.intro") &&
                   store.Data.missionsDone.Contains("m2") && runs.UpgradeShown && MissionBook.Next(store.Data)?.id == "m3",
                   $"extracted, mission 2 is done: no report screen; the report goes into the Logbook, and his end brief is the debrief and the Upgrade " +
@@ -860,7 +959,7 @@ namespace RepoCity.EditorTools
                   $"\"{StoryLines.Get("upgrade.afford")}\" waits until the banked score first covers the cheapest upgrade (due before: {affordBefore}, after: {runs.AffordLineDue})");
             player.Teleport(runs.UpgradeSpot + Vector3.up * 0.1f, Quaternion.identity);
             yield return 0.5f;
-            Check(Prompt(player).StartsWith("E  Upgrade terminal"), $"at the Upgrade terminal the prompt reads \"{Prompt(player)}\"");
+            Check(Prompt(player).StartsWith("E  Upgrades"), $"at the Upgrade kiosk's counter the prompt reads \"{Prompt(player)}\"");
             player.Current?.run?.Invoke();
             yield return 0.5f;
             int spendable = Upgrades.Spendable(store.Data);
@@ -1038,7 +1137,7 @@ namespace RepoCity.EditorTools
             if (runs.Exits.Count > 0) yield return ExtractAt(game, player, runs.Exits[0]);
             runs.Squad.enabled = true;
             Check(session.End == RunEnd.Extracted && runs.ReportText.Contains("MISSION 3 COMPLETE: Merge conflict") && EndSaid(runs, "m3.debrief") &&
-                  EndSaid(runs, "archive.intro") && runs.ReportText.Contains("the Archive terminal") &&
+                  EndSaid(runs, "archive.intro") && runs.ReportText.Contains("the Archive kiosk") &&
                   store.Data.missionsDone.Contains("m3") && MissionBook.Unlocked(store.Data, "archive") && runs.ArchiveShown,
                   "mission 3 is done: its debrief, and the Archive terminal opens by the Dispatch desk");
             runs.DismissScreen();
@@ -2832,6 +2931,16 @@ namespace RepoCity.EditorTools
                 GameViewShot("tool-circle.png");
                 yield return 0.5f;
             }
+            else if (part == "kiosks")
+            {
+                // The kiosks with all four open (missions 1 to 3 done).
+                var d = game.Runs.Store.Data;
+                foreach (var id in new[] { "m1", "m2", "m3" }) MissionBook.Complete(d, MissionBook.Get(id));
+                d.extractions = 3;
+                game.Runs.Store.Save();
+                game.Runs.RefreshTerminals();
+                yield return KioskChecks(game, player);
+            }
             else if (part == "return")
             {
                 // Return to Repo City during mission 2, after a try that ran out of time (as in the full test).
@@ -4371,6 +4480,9 @@ namespace RepoCity.EditorTools
 
                 // Missions 5 to 8, and the ending.
                 yield return MissionsFiveToSeven(game, player, interiorField);
+
+                // The kiosks in the middle of Repo City, and their keepers (all four open by now).
+                yield return KioskChecks(game, player);
 
                 // His word on what's near, and his hints when Repo Man's stuck, at his pace.
                 yield return GuideChecks(game, player);

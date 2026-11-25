@@ -386,6 +386,10 @@ namespace RepoCity
             BoardCamera.Create(player, rig, boardShake);
         }
 
+        /// <summary>A code character in this colour (the kiosks' keepers), made as Repo Man and Contribution Man are.</summary>
+        public CodeCharacter SpawnCharacter(Transform parent, Color color) =>
+            CodeCharacter.Create(parent, characterModel, characterController, codeSkin, codeParticles, color, modelYaw);
+
         void SpawnContributionMan()
         {
             var go = new GameObject("Contribution Man");

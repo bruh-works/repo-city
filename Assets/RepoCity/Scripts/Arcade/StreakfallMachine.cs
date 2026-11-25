@@ -62,13 +62,11 @@ namespace RepoCity.Arcade
 
         // ---------- the cabinet ----------
 
-        // Across the plaza from the Archive terminal, facing where a new game starts.
+        // Inside its kiosk on the ring (the Nov 24 second batch), at the back on the left, its screen toward the counter;
+        // Repo Man plays it from the counter.
         void BuildCabinet()
         {
-            var spawn = game.PlazaSpawn;
-            var at = new Vector3(spawn.x + 9.5f, 0f, spawn.z + 2.5f);
-            var toSpawn = spawn - at;
-            toSpawn.y = 0f;
+            var kiosk = game.Runs != null ? game.Runs.ArcadeKiosk : null;
             var kit = new MeshKit();
             var body = new Color(0.035f, 0.045f, 0.06f);
             var edge = Greens[4] * 1.6f;
@@ -87,10 +85,23 @@ namespace RepoCity.Arcade
             kit.Box(new Vector3(0.22f, 1.08f, -0.66f), new Vector3(0.08f, 0.03f, 0.08f), Amber * 1.6f);
             kit.Box(new Vector3(0f, 1.06f, -0.74f), new Vector3(0.6f, 0.03f, 0.08f), edge);                                       // the wide SHIFT key
             var cabinet = kit.Spawn("STREAKFALL cabinet", transform, game.glowMaterial);
+            if (kiosk != null)
+            {
+                // (its screen is on its -Z side: turned to face out of the kiosk, over the counter)
+                cabinet.transform.SetParent(kiosk.transform, false);
+                cabinet.transform.localPosition = new Vector3(-0.95f, 0.08f, -0.62f);
+                cabinet.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                Spot = kiosk.Spot;
+                Facing = kiosk.Facing;
+                Front = kiosk.Front;
+                return;
+            }
+            var spawn = game.PlazaSpawn;
+            var at = new Vector3(spawn.x + 9.5f, 0f, spawn.z + 2.5f);
+            var toSpawn = spawn - at;
+            toSpawn.y = 0f;
             cabinet.transform.SetPositionAndRotation(at, Quaternion.LookRotation(-toSpawn.normalized));
             cabinet.AddComponent<BoxCollider>();
-            var label = InteriorBuilder.Label(cabinet.transform, "STREAKFALL", new Vector3(0f, 2.75f, 0f), Quaternion.identity, 0.42f, Greens[4] * 1.3f, TextAnchor.MiddleCenter);
-            label.gameObject.AddComponent<FaceCamera>();
             Spot = at + toSpawn.normalized * 1.4f;
             Facing = toSpawn.normalized;
             Front = at + Facing * 0.45f;
@@ -100,9 +111,8 @@ namespace RepoCity.Arcade
         public Interaction Use(Vector3 position)
         {
             if (IsOpen || game.InRealCity || game.Inside || game.Runs.Session.InRun || game.Runs.MenuOpen) return null;
-            var d = position - Spot;
-            d.y = 0f;
-            if (d.sqrMagnitude > 2.2f * 2.2f) return null;
+            var kiosk = game.Runs.ArcadeKiosk;
+            if (kiosk != null ? !kiosk.AtCounter(position) : (position - Spot).sqrMagnitude > 2.2f * 2.2f) return null;
             int best = game.Runs.Store.Data.arcadeBest;
             return new Interaction { prompt = best > 0 ? $"E  Play STREAKFALL   (best: {best:N0} contributions)" : "E  Play STREAKFALL", run = Open };
         }

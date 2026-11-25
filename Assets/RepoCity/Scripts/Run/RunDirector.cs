@@ -86,7 +86,7 @@ namespace RepoCity.Run
 
         RepoCityGame game;
         GameHud hud;
-        GameObject terminal, terminalLabel;
+        GameObject terminalLabel; // (the terminals' floating signs are gone: the kiosks have theirs on their canopies)
         KinoGlitch.AnalogGlitchController glitch;
         float nextPulse, pulseUntil;
         bool dismissRequested;
@@ -117,9 +117,7 @@ namespace RepoCity.Run
             var cam = Camera.main;
             if (cam != null) glitch = cam.GetComponent<KinoGlitch.AnalogGlitchController>();
             if (store.LoadNote.Length > 0) Debug.LogWarning($"Repo City: {store.LoadNote}");
-            BuildTerminal();
-            BuildUpgradeTerminal();
-            BuildArchiveTerminal();
+            BuildKiosks(); // Dispatch, the Archive, the Upgrade kiosk and STREAKFALL, around the plaza's middle
             RefreshTerminals();
             Field = gameObject.AddComponent<CorruptionField>();
             Field.Init(game, this);
@@ -383,42 +381,13 @@ namespace RepoCity.Run
             contractDoors.Clear();
         }
 
-        // ---------- the Dispatch terminal (the brief's P0 hub terminal) ----------
+        // ---------- Dispatch (the brief's P0 hub terminal, now a kiosk: RunDirector.Kiosks.cs) ----------
 
-        // A console on the plaza, a few steps ahead and to the left of where a new game starts, facing that spot.
-        void BuildTerminal()
-        {
-            var spawn = game.PlazaSpawn;
-            var at = new Vector3(spawn.x - 5.5f, 0f, spawn.z + 6f);
-            var toSpawn = spawn - at;
-            toSpawn.y = 0f;
-            var kit = new MeshKit();
-            var body = new Color(0.03f, 0.16f, 0.12f);
-            var edge = new Color(0.2f, 1.3f, 0.8f);
-            var screen = new Color(0.25f, 1.6f, 1.1f);
-            kit.Box(new Vector3(0f, 0.5f, 0f), new Vector3(1.8f, 1.0f, 0.7f), body);
-            kit.Box(new Vector3(0f, 1.02f, 0f), new Vector3(1.9f, 0.05f, 0.8f), edge);
-            kit.Box(new Vector3(0f, 1.75f, -0.12f), new Vector3(1.7f, 1.05f, 0.08f), Quaternion.Euler(-12f, 0f, 0f), body);
-            kit.Box(new Vector3(0f, 1.75f, -0.07f), new Vector3(1.5f, 0.85f, 0.04f), Quaternion.Euler(-12f, 0f, 0f), screen);
-            kit.Box(new Vector3(-0.95f, 1.2f, 0f), new Vector3(0.06f, 2.4f, 0.06f), edge);
-            kit.Box(new Vector3(0.95f, 1.2f, 0f), new Vector3(0.06f, 2.4f, 0.06f), edge);
-            terminal = kit.Spawn("Dispatch terminal", null, game.glowMaterial);
-            terminal.transform.SetPositionAndRotation(at, Quaternion.LookRotation(-toSpawn.normalized));
-            terminal.AddComponent<BoxCollider>(); // solid: Repo Man stands at it, not in it
-            var label = InteriorBuilder.Label(terminal.transform, "DISPATCH", new Vector3(0f, 2.75f, 0f), Quaternion.identity, 0.42f,
-                                              new Color(0.62f, 1f, 0.75f), TextAnchor.MiddleCenter);
-            label.gameObject.AddComponent<FaceCamera>();
-            terminalLabel = label.gameObject;
-            DispatchSpot = at + toSpawn.normalized * 1.4f;
-        }
-
-        /// <summary>The terminal's prompt, for RepoCityGame: in Repo City, between runs, standing at the terminal.</summary>
+        /// <summary>Dispatch's prompt, for RepoCityGame: in Repo City, between runs, standing at its counter.</summary>
         public Interaction DispatchInteraction(Vector3 position)
         {
-            if (terminal == null || game.InRealCity || game.Inside || Session.InRun || MenuOpen) return null;
-            var d = position - DispatchSpot;
-            d.y = 0f;
-            if (d.sqrMagnitude > 2.2f * 2.2f) return null;
+            if (DispatchKiosk == null || game.InRealCity || game.Inside || Session.InRun || MenuOpen) return null;
+            if (!DispatchKiosk.AtCounter(position)) return null;
             return new Interaction { prompt = "E  Dispatch: choose a real city to deploy to", run = () => StartCoroutine(DispatchMenu()) };
         }
 
@@ -1397,8 +1366,8 @@ namespace RepoCity.Run
                 if (next != null) list.Add($"Mission {next.number} ({next.title})");
                 else if (u == "contracts") list.Add("Dispatch's Contracts tab");
                 else if (u == "travel") list.Add("Dispatch's Travel tab");
-                else if (u == "upgrade") list.Add("the Upgrade terminal");
-                else if (u == "archive") list.Add("the Archive terminal");
+                else if (u == "upgrade") list.Add("the Upgrade kiosk");
+                else if (u == "archive") list.Add("the Archive kiosk");
                 else if (u.StartsWith("pages-"))
                 {
                     var span = u.Substring(6).Split('-');

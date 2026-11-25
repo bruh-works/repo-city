@@ -196,6 +196,7 @@ namespace RepoCity
             yield return RoamTest(game);
             yield return FilmTest(game);
             yield return ArcadeTest(game);
+            yield return HubTest(game);
             RunLog("DONE", "{}");
             benchRunning = false;
         }
@@ -619,6 +620,34 @@ namespace RepoCity
                              $"\"contributions\":{play?.Contributions ?? 0},\"falling\":\"{Esc(play?.Current?.message)}\",\"frames\":{window.Json()}}}");
             machine.TestClose();
             yield return new WaitForSecondsRealtime(0.5f);
+        }
+
+        // 10. The kiosks in the middle of Repo City (Nov 24 second batch): from inside their circle, all four in view with
+        // their keepers at work, the frame rate in the browser.
+        IEnumerator HubTest(RepoCityGame game)
+        {
+            var runs = game.Runs;
+            var player = game.Player;
+            var kiosks = new[] { runs.DispatchKiosk, runs.ArchiveKiosk, runs.UpgradeKiosk, runs.ArcadeKiosk };
+            int open = 0, keepers = 0;
+            foreach (var k in kiosks)
+            {
+                if (k == null) continue;
+                if (k.Open) open++;
+                if (k.Keeper != null && k.Keeper.isActiveAndEnabled) keepers++;
+            }
+            // In the circle, a step south of its middle, facing north: Dispatch and the Upgrade kiosk ahead, the others
+            // either side.
+            player.Teleport(Run.RunDirector.RingCenter + new Vector3(0f, 0.1f, -4.5f), Quaternion.identity);
+            if (player.cameraRig != null) player.cameraRig.SnapBehind();
+            yield return new WaitForSecondsRealtime(1.5f);
+            int visits = 0;
+            foreach (var k in kiosks) if (k != null && k.Keeper != null) visits += k.Keeper.Visits;
+            var window = new FrameWindow();
+            yield return window.Measure(3f);
+            int after = 0;
+            foreach (var k in kiosks) if (k != null && k.Keeper != null) after += k.Keeper.Visits;
+            RunLog("HUB", $"{{\"kiosks\":{open},\"keepers\":{keepers},\"working\":{B(after >= visits)},\"frames\":{window.Json()}}}");
         }
 
         // Frame times over a few seconds: the average, the 95th percentile, the worst, and the garbage collector's runs.
