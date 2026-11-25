@@ -136,6 +136,13 @@ namespace RepoCity
                 Attending = near;
                 if (near) GoTo(0);
                 else until = 0f; // back to work
+                // At the counter for him: always animated and skinned (off screen they're culled, and one never seen yet
+                // wasn't drawn when the counter's view came to it); back to work, culled again.
+                if (Character != null)
+                {
+                    if (Character.Animator != null) Character.Animator.cullingMode = near ? AnimatorCullingMode.AlwaysAnimate : AnimatorCullingMode.CullCompletely;
+                    if (Character.Body != null) Character.Body.updateWhenOffscreen = near;
+                }
             }
             if (station < 0 || (!Attending && arrived && Time.time >= until)) GoTo(Pick());
             Step();
@@ -173,7 +180,7 @@ namespace RepoCity
             float dist = to.magnitude;
             if (!arrived && dist > 0.04f)
             {
-                float step = Mathf.Min(dist, WalkSpeed * Time.deltaTime);
+                float step = Mathf.Min(dist, WalkSpeed * (Attending ? 1.7f : 1f) * Time.deltaTime); // (hurrying to the counter for him)
                 t.localPosition += to / dist * step;
                 Face(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
                 Character?.SetMotion(WalkSpeed, true);

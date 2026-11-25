@@ -401,7 +401,7 @@ The spoken lines (`Assets/RepoCity/Resources/Voice`, 390 clips indexed in `voice
 our own script (`Assets/RepoCity/Resources/Story/lines.json`). AI disclosure: they are AI-generated text-to-speech,
 made with ElevenLabs' Eleven v4 model on Higgsfield, on the project owner's paid plan: Contribution Man's in its preset
 voice "Knox", directed to an Australian accent; Folio's (the Archive's keeper, the `folio.*` lines) in its preset voice
-"Imogen"; Vela's (Dispatch's keeper, the `vela.*` lines) in its preset voice "Sloane"; Rivet's (the Upgrade kiosk's keeper (the `rivet.*` lines) in its preset voice "Petra"; Combo's (STREAKFALL's keeper (the `combo.*` lines) in its preset voice "Roxie". No real person's voice was cloned.
+"Imogen"; Vela's (Dispatch's keeper, the `vela.*` lines) in its preset voice "Sloane"; Rivet's (the Upgrade kiosk's keeper, the `rivet.*` lines) in its preset voice "Petra"; Combo's (STREAKFALL's keeper, the `combo.*` lines) in its preset voice "Roxie". No real person's voice was cloned.
 
 ## Patterns we followed
 

@@ -32,6 +32,12 @@ namespace RepoCity.Run
         // A keeper's line waiting for him to finish his (his voice and a keeper's are never on at once): the latest waits.
         string keeperNext;
         (string, string)[] keeperNextFill;
+        float counterBeganAt;
+        /// <summary>For tests: lines a keeper said before standing at the counter (none: they wait, 5 s at most).</summary>
+        public int KeeperSpokeAway { get; private set; }
+
+        // The keeper's at the counter, in its view (or has had 5 s to get there).
+        bool KeeperReady => CounterKiosk == null || CounterKiosk.Keeper == null || CounterKiosk.Keeper.AtCounter || Time.time - counterBeganAt > 5f;
         static readonly Vector3[] corners4 = new Vector3[4];
 
         /// <summary>The counter's view: from his eyes at the counter, looking down at its things and up at the keeper.</summary>
@@ -42,7 +48,7 @@ namespace RepoCity.Run
         }
 
         /// <summary>Where the keeper's bubble sits at the counter: over their shoulder, to his right (its bottom's middle).</summary>
-        static Vector3 BubbleSpot(Kiosk k) => k.transform.TransformPoint(new Vector3(-0.62f, 1.98f, 0.55f));
+        static Vector3 BubbleSpot(Kiosk k) => k.transform.TransformPoint(new Vector3(-0.3f, 1.98f, 0.55f));
         public const float BubbleScaleCounter = 0.0011f, BubbleScaleClose = 0.00045f;
 
         /// <summary>How much farther a close-up's camera stands on a screen narrower than 16:9 (1 at 16:9 or wider).</summary>
@@ -139,6 +145,7 @@ namespace RepoCity.Run
             CounterKiosk = k;
             CounterPicked = CounterFocus = "";
             keeperNext = null;
+            counterBeganAt = Time.time;
             var player = game.Player;
             player.Frozen = true;
             if (player.cameraRig != null) player.cameraRig.enabled = false;
@@ -174,9 +181,11 @@ namespace RepoCity.Run
         void KeeperSay(string id, params (string, string)[] fill)
         {
             if (counterBubble == null || !StoryLines.Has(id)) return;
-            // He's talking (a line of his still playing, or more of his to come in play): the keeper waits for him.
-            if (game.Comm != null && game.Comm.Talking) { keeperNext = id; keeperNextFill = fill; return; }
+            // He's talking (a line of his still playing, or more of his to come in play), or the keeper isn't at the counter
+            // yet: the keeper's line waits.
+            if ((game.Comm != null && game.Comm.Talking) || !KeeperReady) { keeperNext = id; keeperNextFill = fill; return; }
             keeperNext = null;
+            if (CounterKiosk != null && CounterKiosk.Keeper != null && !CounterKiosk.Keeper.AtCounter) KeeperSpokeAway++;
             string text = StoryLines.Get(id, fill);
             counterBubble.Say(text);
             Said.Add(id);
@@ -191,7 +200,7 @@ namespace RepoCity.Run
         // Each frame at the counter: the keeper's waiting line, once he's done.
         void KeeperCatchUp()
         {
-            if (keeperNext == null || (game.Comm != null && game.Comm.Talking)) return;
+            if (keeperNext == null || (game.Comm != null && game.Comm.Talking) || !KeeperReady) return;
             string id = keeperNext;
             keeperNext = null;
             KeeperSay(id, keeperNextFill);

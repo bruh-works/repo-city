@@ -24,6 +24,7 @@ namespace RepoCity.EditorTools
     static partial class RepoCitySmokeTest
     {
         const string Flag = "RepoCity.SmokeTest";
+        const string MuteKey = "RepoCity.SmokeTest.WasMuted";
         const string SmokeSave = "repo-city-smoketest";
         static IEnumerator steps;
         static double wakeAt;
@@ -92,6 +93,9 @@ namespace RepoCity.EditorTools
             if (EditorSceneManager.GetActiveScene().path != scene) EditorSceneManager.OpenScene(scene);
             if (File.Exists(ResultPath)) File.Delete(ResultPath);
             SessionState.SetBool(Flag, true);
+            // Silent while it runs (the editor's own mute, as the Game view's Mute Audio); put back when it's done.
+            SessionState.SetBool(MuteKey, EditorUtility.audioMasterMute);
+            EditorUtility.audioMasterMute = true;
             EditorApplication.ExecuteMenuItem("Window/General/Game");
             EditorApplication.EnterPlaymode();
         }
@@ -210,6 +214,7 @@ namespace RepoCity.EditorTools
             SessionState.SetInt(SlowKey, 0);
             SessionState.SetString(PartKey, "");
             SessionState.SetBool(Flag, false);
+            EditorUtility.audioMasterMute = SessionState.GetBool(MuteKey, false);
             if (EditorApplication.isPlaying) EditorApplication.ExitPlaymode();
         }
 
@@ -2141,9 +2146,11 @@ namespace RepoCity.EditorTools
             var combo = runs.ArcadeKiosk.Keeper;
             for (int i = 0; i < 20 && !(combo.Attending && combo.AtCounter); i++) yield return 0.25f;
             Check(runs.ArcadeCounterOpen && runs.CounterOpen && things != null && things.Count == 3 && runs.CounterPicked == "play" &&
-                  runs.KeeperSaid.Length > 0 && !StreakfallMachine.IsOpen && !player.character.Body.enabled && combo.Attending && combo.AtCounter,
+                  runs.KeeperSaid.Length > 0 && !StreakfallMachine.IsOpen && !player.character.Body.enabled && combo.Attending && combo.AtCounter &&
+                  combo.Character.Animator.cullingMode == AnimatorCullingMode.AlwaysAnimate && runs.KeeperSpokeAway == 0,
                   $"E at the counter: his view goes to it, with PLAY, BEST and HOW TO on it; Combo comes to the counter " +
-                  $"({combo.transform.localPosition.x:0.00}, {combo.transform.localPosition.z:0.00}) and says \"{runs.KeeperSaid}\"");
+                  $"({combo.transform.localPosition.x:0.00}, {combo.transform.localPosition.z:0.00}), drawn there (always animated while attending), " +
+                  $"and only then says \"{runs.KeeperSaid}\"");
             GameViewShot("arcade-counter.png");
             {
                 // Combo's voice: every one of the lines recorded, and the greeting playing now.
@@ -2158,6 +2165,15 @@ namespace RepoCity.EditorTools
             runs.CounterPress("open");
             yield return 0.6f;
             var play = machine.Game;
+            {
+                // A Chinese title (a repo's real open issue) falls in Repo City Han: a browser can't lend the Latin font its glyphs.
+                string falling = play?.Current?.message;
+                string han = machine.TestShowHan();
+                yield return 0.2f;
+                Check(han.Length > 0 && machine.NowFont == GameFonts.Han,
+                      $"a commit with a Chinese title draws in Repo City Han (\"{han}\"); titles with emoji are left out of the cabinet");
+                if (play?.Current != null && falling != null) play.Current.message = falling;
+            }
             Check(StreakfallMachine.IsOpen && play != null && player.Frozen && game.Runs.MenuOpen && play.Current != null && play.Current.message.Contains("#") &&
                   runs.KeeperSaid == StoryLines.Get("combo.play"),
                   $"E on PLAY opens the game over everything, as before; the first commit is a real open issue: \"{play?.Current?.hash} {play?.Current?.message}\"");
@@ -4747,6 +4763,7 @@ namespace RepoCity.EditorTools
                 // STREAKFALL, the arcade machine on the plaza.
                 yield return Arcade(game, player);
                 Check(CommBox.OverlapFrames == 0, $"his voice and a kiosk keeper's never played at once, all test long ({CommBox.OverlapFrames} frames)");
+                Check(runs.KeeperSpokeAway == 0, $"no keeper spoke before standing at the counter, all test long ({runs.KeeperSpokeAway})");
 
                 // The board camera: riding Repo City's ring road and two dense real cities' streets.
                 yield return CameraChecks(game, player);

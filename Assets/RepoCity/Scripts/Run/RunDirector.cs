@@ -1217,8 +1217,10 @@ namespace RepoCity.Run
             bool mapShown = game.MiniMap != null && game.MiniMap.Shown;
             if (CounterOpen)
             {
-                // At a kiosk's counter: nothing over his view but the keys, and the tutorial's tip.
-                hud.SetRunBox("", TutorialHint(), Calm);
+                // At a kiosk's counter: nothing over his view but the keys (the tutorial's tip is back when he leaves; its step
+                // stays current meanwhile).
+                TutorialHint();
+                hud.SetRunBox("", "", Calm);
                 hud.SetClock("", "", Color.white);
                 hud.SetBars(false, 1f, 0, "", null, 1f, RunSession.FullIntegrity, mapShown);
                 return;

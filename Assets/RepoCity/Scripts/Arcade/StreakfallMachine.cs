@@ -170,7 +170,7 @@ namespace RepoCity.Arcade
                 if (repo.issues == null) continue;
                 foreach (var issue in repo.issues)
                 {
-                    if (string.IsNullOrEmpty(issue)) continue;
+                    if (string.IsNullOrEmpty(issue) || !Drawable(issue)) continue;
                     uint h = 2166136261;
                     foreach (char ch in repo.id + issue) h = (h ^ ch) * 16777619;
                     commits.Add((h.ToString("x8").Substring(0, 7), $"{issue}   ({repo.id})"));
@@ -182,6 +182,28 @@ namespace RepoCity.Arcade
         }
 
         (string, string) Pick(System.Random random) => commits[random.Next(commits.Count)];
+
+        // A title the game's fonts can draw in the browser (there's no borrowing the computer's): Latin, punctuation, and
+        // Chinese, Japanese or Korean (Repo City Han is cut to the city's own titles). Emoji and other scripts would be blanks.
+        static bool Drawable(string text)
+        {
+            foreach (char c in text)
+                if (c > '\u024F' && !(c >= '\u2000' && c <= '\u206F') && !GameFonts.IsHan(c)) return false;
+            return true;
+        }
+
+        /// <summary>For tests: the falling commit becomes the first one with a Chinese title; its title, or "" if none.</summary>
+        public string TestShowHan()
+        {
+            var han = commits.Find(c => GameFonts.NeedsHan(c.message));
+            if (play == null || play.Current == null || han.message == null) return "";
+            play.Current.hash = han.hash;
+            play.Current.message = han.message;
+            return han.message;
+        }
+
+        /// <summary>For tests: the font the falling commit's panel draws with.</summary>
+        public Font NowFont => nowText != null ? nowText.font : null;
 
         void Update()
         {
@@ -267,11 +289,11 @@ namespace RepoCity.Arcade
             stats.text = $"Current streak  {play.Streak}\nBest streak  {Mathf.Max(play.BestStreak, d.arcadeBestStreak)}\n" +
                          $"Weeks shipped  {play.WeeksShipped} / {Streakfall.YearGoal}\nBest  {Mathf.Max(play.Contributions, d.arcadeBest):N0}\n\nLevel {play.Level}";
             for (int i = 0; i < legend.Length; i++) legend[i].color = i < play.Level ? Greens[1 + Mathf.Min(3, i)] : Greens[0];
-            nowText.text = cur != null ? $"git commit {cur.hash}\n{Wrap(cur.message, 30)}" : "";
+            GameFonts.Set(nowText, cur != null ? $"git commit {cur.hash}\n{Wrap(cur.message, GameFonts.NeedsHan(cur.message) ? 17 : 30)}" : "");
             ShowPiece(nextCells, play.Next);
-            nextText.text = play.Next != null ? Wrap(play.Next.message, 30) : "";
+            GameFonts.Set(nextText, play.Next != null ? Wrap(play.Next.message, GameFonts.NeedsHan(play.Next.message) ? 17 : 30) : "");
             ShowPiece(stashCells, play.Stashed);
-            stashText.text = play.Stashed != null ? Wrap(play.Stashed.message, 30) : "(empty)";
+            GameFonts.Set(stashText, play.Stashed != null ? Wrap(play.Stashed.message, GameFonts.NeedsHan(play.Stashed.message) ? 17 : 30) : "(empty)");
             if (play.News.Length > 0) { news.text = play.News; play.News = ""; newsUntil = GameClock.UnscaledTime + 2f; }
             else if (GameClock.UnscaledTime > newsUntil) news.text = "";
             overText.text = play.Over ? $"QUARTER FULL\n{play.Contributions:N0} contributions, {play.WeeksShipped} weeks shipped\n\nE  Play again      Esc  Leave" : "";

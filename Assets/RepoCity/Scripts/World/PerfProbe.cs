@@ -617,10 +617,16 @@ namespace RepoCity
             yield return new WaitForSecondsRealtime(0.6f);
             var play = machine.Game;
             for (int i = 0; i < 6 && play != null && !play.Over; i++) { play.HardDrop(); yield return new WaitForSecondsRealtime(0.4f); }
+            string han = machine.TestShowHan(); // (the step's screenshot shows how a Chinese title draws in the browser)
+            yield return new WaitForSecondsRealtime(0.3f);
             var window = new FrameWindow();
             yield return window.Measure(2f);
+            machine.TestShowHan();
+            yield return new WaitForSecondsRealtime(0.1f);
             RunLog("ARCADE", $"{{\"open\":{(global::RepoCity.Arcade.StreakfallMachine.IsOpen ? "true" : "false")},\"commits\":{play?.Commits ?? 0}," +
-                             $"\"contributions\":{play?.Contributions ?? 0},\"falling\":\"{Esc(play?.Current?.message)}\",\"frames\":{window.Json()}}}");
+                             $"\"contributions\":{play?.Contributions ?? 0},\"falling\":\"{Esc(play?.Current?.message)}\",\"han\":{(han.Length > 0 ? "true" : "false")}," +
+                             $"\"hanFont\":{(machine.NowFont == GameFonts.Han ? "true" : "false")},\"frames\":{window.Json()}}}");
+            yield return new WaitForSecondsRealtime(1.0f); // (the tour's screenshot of the cabinet)
             machine.TestClose();
             yield return new WaitForSecondsRealtime(0.5f);
         }
