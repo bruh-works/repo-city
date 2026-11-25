@@ -1665,6 +1665,71 @@
    "id": "return.5",
    "key": "return_5",
    "text": null
+  },
+  {
+   "id": "folio.greet.early.1",
+   "key": "folio_greet_early_1",
+   "text": null
+  },
+  {
+   "id": "folio.greet.early.2",
+   "key": "folio_greet_early_2",
+   "text": null
+  },
+  {
+   "id": "folio.greet.mid.1",
+   "key": "folio_greet_mid_1",
+   "text": null
+  },
+  {
+   "id": "folio.greet.mid.2",
+   "key": "folio_greet_mid_2",
+   "text": null
+  },
+  {
+   "id": "folio.greet.late.1",
+   "key": "folio_greet_late_1",
+   "text": null
+  },
+  {
+   "id": "folio.greet.late.2",
+   "key": "folio_greet_late_2",
+   "text": null
+  },
+  {
+   "id": "folio.relay",
+   "key": "folio_relay",
+   "text": null
+  },
+  {
+   "id": "folio.report",
+   "key": "folio_report",
+   "text": null
+  },
+  {
+   "id": "folio.ghosts",
+   "key": "folio_ghosts",
+   "text": null
+  },
+  {
+   "id": "folio.shards",
+   "key": "folio_shards",
+   "text": null
+  },
+  {
+   "id": "folio.ledger",
+   "key": "folio_ledger",
+   "text": null
+  },
+  {
+   "id": "folio.empty",
+   "key": "folio_empty",
+   "text": null
+  },
+  {
+   "id": "folio.bye",
+   "key": "folio_bye",
+   "text": null
   }
  ]
 }

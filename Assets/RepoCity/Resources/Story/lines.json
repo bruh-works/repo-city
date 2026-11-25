@@ -1957,6 +1957,66 @@
   {
    "id": "lm.dubai.4",
    "text": "Dubai Aquarium & Underwater Zoo. Windows under the water. Somebody in this city counts every one."
+  },
+  {
+   "id": "folio.greet.early.1",
+   "text": "Welcome to the Archive. I'm Folio. Whatever you bring back, I keep."
+  },
+  {
+   "id": "folio.greet.early.2",
+   "text": "You're the one finding the pages. I've made room for all fourteen."
+  },
+  {
+   "id": "folio.greet.mid.1",
+   "text": "Back again. I've filed what came in. The new ones are tagged."
+  },
+  {
+   "id": "folio.greet.mid.2",
+   "text": "Everything on the counter's sorted. Mostly. Have a look."
+  },
+  {
+   "id": "folio.greet.late.1",
+   "text": "It's quieter out there now. The shelves aren't."
+  },
+  {
+   "id": "folio.greet.late.2",
+   "text": "Whatever you chose, it's written down here. That's my job."
+  },
+  {
+   "id": "folio.relay",
+   "text": "The Relay. Every packet you caught, filed by topic. Catch three of one and I can tell you if it's true."
+  },
+  {
+   "id": "folio.report",
+   "text": "Assessment 35-014. Fourteen pages, if you find them all. Turn them gently."
+  },
+  {
+   "id": "folio.ghosts",
+   "text": "Last commits. What the ghosts left before they went quiet. Read them slowly."
+  },
+  {
+   "id": "folio.shards",
+   "text": "The Shards. His memories, mostly. He'd rather tell those himself."
+  },
+  {
+   "id": "folio.ledger",
+   "text": "The Ledger. Every run you've made. I don't leave out the bad ones."
+  },
+  {
+   "id": "folio.empty",
+   "text": "Nothing on that shelf yet. Bring me something."
+  },
+  {
+   "id": "folio.bye",
+   "text": "Come back when you've found more."
+  },
+  {
+   "id": "archive.his",
+   "text": "One of his own memories. He tells it himself."
+  },
+  {
+   "id": "archive.page.missing",
+   "text": "Not recovered yet."
   }
  ]
 }

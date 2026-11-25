@@ -1215,6 +1215,14 @@ namespace RepoCity.Run
         {
             var s = Session;
             bool mapShown = game.MiniMap != null && game.MiniMap.Shown;
+            if (CounterOpen)
+            {
+                // At a kiosk's counter: nothing over his view but the keys.
+                hud.SetRunBox("", "", Calm);
+                hud.SetClock("", "", Color.white);
+                hud.SetBars(false, 1f, 0, "", null, 1f, RunSession.FullIntegrity, mapShown);
+                return;
+            }
             if (!game.Started || game.Paused || !s.ClockRunning)
             {
                 // Free roam (a table's shift, no mission): no clock, just where he is.

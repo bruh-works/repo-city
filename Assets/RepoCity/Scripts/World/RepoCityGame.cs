@@ -408,7 +408,8 @@ namespace RepoCity
             yield return new WaitForSeconds(4f);
             while (true)
             {
-                if (!gameStarted || paused || inRealCity || Time.time - startedAt < 4f || interior != null || busy || city.Bugs.FlaggedCount >= MaxFlagged)
+                if (!gameStarted || paused || inRealCity || Time.time - startedAt < 4f || interior != null || busy || city.Bugs.FlaggedCount >= MaxFlagged ||
+                    runs.CounterOpen)
                 {
                     yield return new WaitForSeconds(2f);
                     continue;
@@ -998,7 +999,8 @@ namespace RepoCity
 
             // The compass shows outdoors during play (not in menus, on the map, inside buildings or through a fade);
             // the title moves down out of its way.
-            bool compassOn = compass != null && gameStarted && !paused && interior == null && hud.Fade < 0.05f && !(map != null && map.IsOpen);
+            bool compassOn = compass != null && gameStarted && !paused && interior == null && hud.Fade < 0.05f && !(map != null && map.IsOpen) &&
+                             !runs.CounterOpen; // (not at a kiosk's counter: his view's there)
             if (compass != null) compass.SetShown(compassOn);
             // The time left in a run: under the compass outdoors. Inside a building (no compass) the title (its repo, the
             // floor) keeps the top, clear of the room's own sign, and the clock goes under it.

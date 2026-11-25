@@ -224,7 +224,7 @@ namespace RepoCity
                 { "Sounds", "Our own, rendered with chr15m/jsfxr (Unlicense)" },
                 { "Music", "Our own songs, rendered with johnnesky/beepbox's synth (MIT)" },
                 { "Opening film", "AI-generated on Higgsfield, except the Hum and two graphics shots (ours)" },
-                { "His voice", "Contribution Man's lines: AI-generated with ElevenLabs (Eleven v4) on Higgsfield" },
+                { "Voices", "Contribution Man's and the keepers' lines: AI-generated with ElevenLabs (Eleven v4) on Higgsfield" },
                 { "Arcade", "STREAKFALL: our own game; its commits are the city's real open issues" },
             };
 

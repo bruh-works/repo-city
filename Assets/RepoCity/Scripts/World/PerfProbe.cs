@@ -197,6 +197,7 @@ namespace RepoCity
             yield return FilmTest(game);
             yield return ArcadeTest(game);
             yield return HubTest(game);
+            yield return ArchiveCounterTest(game);
             RunLog("DONE", "{}");
             benchRunning = false;
         }
@@ -628,6 +629,15 @@ namespace RepoCity
         {
             var runs = game.Runs;
             var player = game.Player;
+            // Home first: free roam's step leaves him in Toronto.
+            if (game.InRealCity)
+            {
+                int home = game.Real.Doors.Count > 0 ? game.Real.Doors[0].repoIndex : -1;
+                yield return game.ShiftFromRepo(null, home);
+                float t1 = Time.realtimeSinceStartup;
+                while ((game.InRealCity || player.Frozen) && Time.realtimeSinceStartup - t1 < 20f) yield return null;
+                yield return new WaitForSecondsRealtime(1f);
+            }
             var kiosks = new[] { runs.DispatchKiosk, runs.ArchiveKiosk, runs.UpgradeKiosk, runs.ArcadeKiosk };
             int open = 0, keepers = 0;
             foreach (var k in kiosks)
@@ -647,7 +657,33 @@ namespace RepoCity
             yield return window.Measure(3f);
             int after = 0;
             foreach (var k in kiosks) if (k != null && k.Keeper != null) after += k.Keeper.Visits;
-            RunLog("HUB", $"{{\"kiosks\":{open},\"keepers\":{keepers},\"working\":{B(after >= visits)},\"frames\":{window.Json()}}}");
+            RunLog("HUB", $"{{\"inRepoCity\":{B(!game.InRealCity)},\"kiosks\":{open},\"keepers\":{keepers},\"working\":{B(after >= visits)},\"frames\":{window.Json()}}}");
+        }
+
+        // 11. The Archive's counter (Nov 24 second batch, item 4), in the browser: the frame rate at the counter, and then
+        // with the Assessment open up close and the focus blur on (what the blur costs on WebGL).
+        IEnumerator ArchiveCounterTest(RepoCityGame game)
+        {
+            var runs = game.Runs;
+            if (!runs.ArchiveShown) { RunLog("ARCHIVE", "{\"error\":\"the Archive isn't open\"}"); yield break; }
+            var player = game.Player;
+            player.Teleport(runs.ArchiveSpot + Vector3.up * 0.1f, Quaternion.LookRotation(-runs.ArchiveKiosk.Facing));
+            yield return new WaitForSecondsRealtime(0.6f);
+            player.Current?.run?.Invoke();
+            yield return new WaitForSecondsRealtime(1.2f);
+            var counter = new FrameWindow();
+            yield return counter.Measure(2f);
+            runs.ArchiveShow(1); // the Assessment, up close
+            yield return new WaitForSecondsRealtime(1.5f);
+            var blur = Camera.main != null ? Camera.main.GetComponent<FocusBlur>() : null;
+            var close = new FrameWindow();
+            yield return close.Measure(3f);
+            var book = runs.ArchiveBookOpen;
+            RunLog("ARCHIVE", $"{{\"counter\":{B(runs.CounterOpen)},\"focus\":\"{runs.CounterFocus}\",\"blur\":{F(blur != null ? blur.Amount * 100f : 0f)}," +
+                              $"\"book\":{B(book != null && book.gameObject.activeInHierarchy)},\"said\":\"{Esc(runs.KeeperSaid)}\"," +
+                              $"\"counterFrames\":{counter.Json()},\"blurFrames\":{close.Json()}}}");
+            runs.ArchiveClose();
+            yield return new WaitForSecondsRealtime(1.5f);
         }
 
         // Frame times over a few seconds: the average, the 95th percentile, the worst, and the garbage collector's runs.

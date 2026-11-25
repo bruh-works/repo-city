@@ -293,6 +293,7 @@ namespace RepoCity.EditorTools
                 EnsureRendererFeature(data, "KinoGlitch.AnalogGlitchRendererFeature", "KinoGlitch Analog");
                 EnsureRendererFeature(data, "KinoGlitch.DigitalGlitchRendererFeature", "KinoGlitch Digital");
             }
+            EnsureFocusBlur();
             const string shaders = "Packages/jp.keijiro.kino-glitch.universal/Runtime/";
             var analog = cam.GetComponent<KinoGlitch.AnalogGlitchController>();
             if (analog == null) analog = cam.gameObject.AddComponent<KinoGlitch.AnalogGlitchController>();
@@ -525,12 +526,29 @@ namespace RepoCity.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        /// <summary>The close-up's focus blur (FocusBlur): its pass on both URP renderers. Its controller goes on the
+        /// camera when a close-up first needs it, and its shader is in Resources.</summary>
+        public static void EnsureFocusBlur()
+        {
+            foreach (var path in new[] { "Assets/Settings/PC_Renderer.asset", "Assets/Settings/Mobile_Renderer.asset" })
+            {
+                var data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(path);
+                if (data == null) { Debug.LogWarning($"Repo City: no URP renderer at {path}"); continue; }
+                EnsureRendererFeature(data, typeof(FocusBlurRendererFeature), "Repo City Focus Blur");
+            }
+        }
+
         // The renderer feature classes are internal to KinoGlitch, so they're found by name. A feature lives inside the
         // renderer asset, listed in m_RendererFeatures with its local file id in m_RendererFeatureMap.
         static void EnsureRendererFeature(UniversalRendererData data, string typeName, string label)
         {
             var type = System.Type.GetType($"{typeName}, KinoGlitch.Runtime");
             if (type == null) { Debug.LogError($"Repo City: {typeName} isn't loaded; is jp.keijiro.kino-glitch.universal installed?"); return; }
+            EnsureRendererFeature(data, type, label);
+        }
+
+        static void EnsureRendererFeature(UniversalRendererData data, System.Type type, string label)
+        {
             if (data.rendererFeatures.Exists(f => f != null && f.GetType() == type)) return;
             var feature = (ScriptableRendererFeature)ScriptableObject.CreateInstance(type);
             feature.name = label;

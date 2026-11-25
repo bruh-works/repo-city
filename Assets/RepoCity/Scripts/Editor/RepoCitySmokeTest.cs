@@ -733,6 +733,86 @@ namespace RepoCity.EditorTools
             Check(!vela.Attending, $"when he walks off, {vela.Name} goes back to work");
         }
 
+        // The Archive's counter (Nov 24 second batch, item 4), after mission 4 filed report pages 1 to 3, unread: five
+        // things on it in place of tabs, Folio's words in a bubble, the Assessment a book up close, the Ledger a page.
+        static IEnumerator ArchiveChecks(RepoCityGame game, PlayerController player)
+        {
+            var runs = game.Runs;
+            var store = runs.Store;
+            // The Archive's kiosk, beside Dispatch: mission 4 filed report pages 1 to 3, unread. Its counter (Nov 24 second
+            // batch): five things on it in place of tabs, Folio's words in a bubble, the Assessment a book up close.
+            Check(runs.ArchiveShown && ArchiveBook.Has(store.Data, "doc.35014.p1") && ArchiveBook.Has(store.Data, "doc.35014.p3") &&
+                  ArchiveBook.Unread(store.Data) == 3,
+                  "the Archive's kiosk is open beside Dispatch, with report pages 1 to 3 from mission 4, unread");
+            player.Teleport(runs.ArchiveSpot + Vector3.up * 0.1f, Quaternion.LookRotation(-runs.ArchiveKiosk.Facing));
+            yield return 0.5f;
+            Check(Prompt(player) == "E  Archive: 3 new", $"at the Archive's counter the prompt reads \"{Prompt(player)}\"");
+            player.Current?.run?.Invoke();
+            yield return 1.2f;
+            var hudA = UnityEngine.Object.FindAnyObjectByType<GameHud>();
+            var items = runs.ArchiveItems;
+            Check(runs.ArchiveOpen && runs.CounterOpen && runs.CounterPicked == "report" && items != null && items.Count == 5 &&
+                  items[ArchiveBook.Report].TagText.Contains("3 new") && runs.KeeperSaid.Length > 0 && string.IsNullOrEmpty(runs.ScreenText) &&
+                  !player.character.Body.enabled,
+                  $"E at the counter: his view goes to it, with five things on it ({string.Join(", ", new List<CounterItem>(items ?? new List<CounterItem>()).ConvertAll(i => i.TagText))}), " +
+                  $"the Assessment picked out; Folio says \"{runs.KeeperSaid}\" in her bubble, and nothing's on a screen panel");
+            GameViewShot("archive-counter.png");
+            {
+                // Her voice (Imogen's, the user's pick): every one of her lines recorded, and her greeting playing now.
+                var hers = new List<string>();
+                foreach (var id in StoryLines.Ids) if (StoryLines.IsKeepers(id) == "Folio") hers.Add(id);
+                var silent = hers.FindAll(id => !VoiceLines.Has(id));
+                Check(hers.Count >= 13 && silent.Count == 0 && runs.ArchiveKiosk.Keeper.Speaking,
+                      $"Folio speaks in her own voice: all {hers.Count} of her lines are recorded{(silent.Count > 0 ? $" (not: {string.Join(", ", silent)})" : "")}, " +
+                      "and her greeting is playing");
+            }
+            yield return 0.4f;
+            runs.CounterPress("open");
+            yield return 1.2f;
+            var book = runs.ArchiveBookOpen;
+            var blur = Camera.main.GetComponent<FocusBlur>();
+            Check(runs.CounterFocus == "report" && book != null && book.gameObject.activeInHierarchy && book.LeftText.Contains(StoryLines.Get("doc.35014.p1")) &&
+                  book.RightText.Contains(StoryLines.Get("doc.35014.p2")) && ArchiveBook.Unread(store.Data) == 1 && blur != null && blur.Amount > 0.5f &&
+                  runs.KeeperSaid == StoryLines.Get("folio.report"),
+                  "E takes the Assessment up close: it opens as a book at pages 1 and 2 (read now), what's around it blurs, and Folio says what it is");
+            GameViewShot("archive-book.png");
+            yield return 0.4f;
+            runs.CounterPress("right");
+            yield return 1.0f;
+            Check(book.LeftPage == 2 && book.LeftText.Contains(StoryLines.Get("doc.35014.p3")) && book.RightText.Contains(StoryLines.Get("archive.page.missing")) &&
+                  ArchiveBook.Unread(store.Data) == 0,
+                  "D turns the page: 3 and 4 (4 not recovered yet), and every page found is read");
+            // The Relay: its receiver's sheet lists the packets caught, each opening as a note; or it says there are none.
+            runs.ArchiveShow(ArchiveBook.Relay);
+            yield return 1.4f;
+            var relay = ArchiveBook.In(store.Data, ArchiveBook.Relay);
+            bool relayShown;
+            if (relay.Count > 0)
+            {
+                runs.CounterPress("open");
+                yield return 0.6f;
+                relayShown = runs.ArchiveSheet.Shown && runs.ArchiveSheet.TitleText == ArchiveBook.Title(relay[0].id) && relay[0].read;
+            }
+            else relayShown = runs.ArchiveSheet.Shown && runs.ArchiveSheet.BodyText == StoryLines.Get("archive.empty.relay");
+            Check(runs.CounterFocus == "relay" && relayShown && runs.KeeperSaid == StoryLines.Get("folio.relay"),
+                  relay.Count > 0 ? $"the Relay's receiver lists {relay.Count} packets; E opens the first as a note, read now"
+                                  : "the Relay's receiver, up close: nothing caught yet, and it says so; Folio says what it's for");
+            GameViewShot("archive-relay.png");
+            yield return 0.4f;
+            runs.ArchiveShow(4);
+            yield return 1.6f;
+            var sheet = runs.ArchiveSheet;
+            Check(runs.CounterFocus == "ledger" && sheet != null && sheet.Shown && sheet.BodyText.Contains("docs(new-york-city): recover 3 report pages") && blur.Amount > 0.5f,
+                  "the Ledger, up close: a page listing the last runs, mission 4's commit among them");
+            GameViewShot("archive-ledger.png");
+            yield return 0.4f;
+            runs.ArchiveClose();
+            for (int i = 0; i < 20 && (runs.ArchiveOpen || player.Frozen); i++) yield return 0.25f;
+            yield return 0.6f;
+            Check(!runs.ArchiveOpen && !runs.CounterOpen && !player.Frozen && blur.Amount < 0.05f && player.character.Body.enabled,
+                  "Esc puts it back and leaves the counter: his own view again, the blur gone");
+        }
+
         // What a run could leave in the save, for Return to Repo City's check that it leaves none of it.
         static string SaveState(SaveData d) =>
             $"score {d.score}, extractions {d.extractions}, banked [{string.Join(",", d.banked)}], " +
@@ -1246,31 +1326,7 @@ namespace RepoCity.EditorTools
             var cities = game.Real.Index.cities;
             var toronto = Array.Find(cities, c => c.slug == "toronto");
 
-            // The Archive terminal, by the Dispatch desk: mission 4 filed report pages 1 to 3, unread.
-            Check(runs.ArchiveShown && ArchiveBook.Has(store.Data, "doc.35014.p1") && ArchiveBook.Has(store.Data, "doc.35014.p3") &&
-                  ArchiveBook.Unread(store.Data) == 3,
-                  "the Archive terminal stands by the Dispatch desk, with report pages 1 to 3 from mission 4, unread");
-            player.Teleport(runs.ArchiveSpot + Vector3.up * 0.1f, Quaternion.identity);
-            yield return 0.5f;
-            Check(Prompt(player) == "E  Archive: 3 new", $"at the Archive the prompt reads \"{Prompt(player)}\"");
-            player.Current?.run?.Invoke();
-            yield return 0.6f;
-            Check(runs.ArchiveOpen && runs.ArchiveSection == ArchiveBook.Report && runs.ScreenText.StartsWith(StoryLines.Get("archive.title")) &&
-                  runs.ScreenText.Contains("Page 1") && runs.ScreenText.Contains(StoryLines.Get("archive.report.count", ("n", "3"))) &&
-                  runs.ScreenText.Contains(StoryLines.Get("doc.35014.p1")) && ArchiveBook.Unread(store.Data) == 2,
-                  "E opens it on the report pages: the first one shows, and reading it marks it read");
-            GameViewShot("archive-pages.png");
-            yield return 0.4f;
-            runs.ArchiveShow(4);
-            yield return 0.4f;
-            Check(runs.ArchiveSection == ArchiveBook.Ledger && runs.ScreenText.Contains($"[ {StoryLines.Get("archive.sec.ledger")} ]") &&
-                  runs.ScreenText.Contains("docs(new-york-city): recover 3 report pages"),
-                  "its run history lists the last runs, mission 4's commit among them");
-            GameViewShot("archive-history.png");
-            yield return 0.4f;
-            runs.ArchiveClose();
-            for (int i = 0; i < 12 && (runs.ArchiveOpen || player.Frozen); i++) yield return 0.25f;
-            Check(!runs.ArchiveOpen && !player.Frozen, "Esc closes it");
+            yield return ArchiveChecks(game, player);
 
             // The loadout: up to two stash items (banked Patch Modules here) go with a run, and a failed run loses them.
             int stashBefore = store.Data.banked[(int)ItemKind.PatchModule];
@@ -2940,6 +2996,18 @@ namespace RepoCity.EditorTools
                 game.Runs.Store.Save();
                 game.Runs.RefreshTerminals();
                 yield return KioskChecks(game, player);
+            }
+            else if (part == "archive")
+            {
+                // The Archive's counter, the save as after mission 4: pages 1 to 3 filed and unread, its run in the Ledger.
+                var d = game.Runs.Store.Data;
+                foreach (var id in new[] { "m1", "m2", "m3", "m4" }) MissionBook.Complete(d, MissionBook.Get(id));
+                foreach (var e in d.archive) e.read = !e.id.StartsWith("doc.35014.p");
+                d.extractions = 4;
+                d.history.Add(new RunRecord { runId = 4, city = "New York City", end = "Extracted", message = "docs(new-york-city): recover 3 report pages", score = 300, mission = "m4" });
+                game.Runs.Store.Save();
+                game.Runs.RefreshTerminals();
+                yield return ArchiveChecks(game, player);
             }
             else if (part == "return")
             {

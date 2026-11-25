@@ -71,6 +71,7 @@ namespace RepoCity.EditorTools
                             break;
                         }
                         case "setup": RepoCityMenu.SetUpCityScene(); break;
+                        case "focusblur": RepoCityMenu.EnsureFocusBlur(); break; // the close-up's blur pass on both URP renderers
                         case "rebuild": RepoCityMenu.RebuildCity(); break;
                         case "screenshots": RepoCityMenu.SaveScreenshots(); break;
                         case "figure": RepoCityMenu.SaveFigureShots(); break;

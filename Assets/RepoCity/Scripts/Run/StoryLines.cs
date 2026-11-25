@@ -55,6 +55,15 @@ namespace RepoCity.Run
         /// labels, prompts, tips, notices), another speaker's (the Relay's packets and their sources, the Feeds, Grounded
         /// Radio, the ghosts, the Weaver) or the report's. He speaks unless the id says otherwise.
         /// </summary>
+        /// <summary>The kiosk keeper who says this line ("Folio" ...), or null: their lines' ids start with their names.</summary>
+        public static string IsKeepers(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            foreach (var k in new[] { "folio", "vela", "rivet", "combo" })
+                if (id.StartsWith(k + ".", System.StringComparison.Ordinal)) return char.ToUpperInvariant(k[0]) + k.Substring(1);
+            return null;
+        }
+
         public static bool IsHis(string id)
         {
             if (string.IsNullOrEmpty(id)) return false;
@@ -62,6 +71,7 @@ namespace RepoCity.Run
             if (id.StartsWith("archive.")) return id == "archive.intro"; // the Archive's labels
             if (id.StartsWith("ghost.")) return id == "ghost.first" || id == "ghost.end"; // the ghosts' words, objectives, records
             if (id.StartsWith("tut.") || id.StartsWith("shard.") || id.StartsWith("rumor.loose.") || id.StartsWith("lead.")) return false;
+            if (IsKeepers(id) != null) return false; // a kiosk keeper's (KioskKeeper)
             if (id.Contains(".obj") || id.Contains(".commit.") || id.Contains(".cast")) return false;
             if (id.EndsWith(".new") || id.EndsWith(".hud") || id.EndsWith(".src") || id.EndsWith(".margin") || id.EndsWith(".sig")) return false;
             if (id.EndsWith(".relay") || id.EndsWith(".feeds") || id.EndsWith(".grounded")) return false; // the endings' packets

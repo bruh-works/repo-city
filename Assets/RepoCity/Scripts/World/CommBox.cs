@@ -706,7 +706,7 @@ namespace RepoCity
             }
             if (paused && voice.isPlaying) { voice.Pause(); voicePaused = true; }
             else if (!paused && voicePaused) { voice.UnPause(); voicePaused = false; }
-            GameMusic.Duck = VoicePlaying ? MusicUnderVoice : 1f;
+            GameMusic.Duck = VoicePlaying || KioskKeeper.AnySpeaking ? MusicUnderVoice : 1f;
             if (current != null && dt > 0f)
             {
                 if (Typing)

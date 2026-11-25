@@ -241,6 +241,7 @@ namespace RepoCity
         {
             if (TestHidden || game == null || game.Player == null || !game.Started || game.Paused || !hud.InfoShown) return false;
             if (game.Inside || game.Busy) return false; // no streets inside; shifting and fading
+            if (game.Runs != null && game.Runs.CounterOpen) return false; // at a kiosk's counter
             if (game.Map != null && game.Map.IsOpen) return false;
             if (!string.IsNullOrEmpty(hud.ScreenText)) return false; // Dispatch, the Archive, a terminal, a commit or ending screen
             var runs = game.Runs;
