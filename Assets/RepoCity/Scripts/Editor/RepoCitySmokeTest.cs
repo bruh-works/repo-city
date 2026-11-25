@@ -747,8 +747,21 @@ namespace RepoCity.EditorTools
             player.Teleport(runs.ArchiveSpot + Vector3.up * 0.1f, Quaternion.LookRotation(-runs.ArchiveKiosk.Facing));
             yield return 0.5f;
             Check(Prompt(player) == "E  Archive: 3 new", $"at the Archive's counter the prompt reads \"{Prompt(player)}\"");
+            // His line about the Archive still playing as he comes to the counter (as on a first visit): Folio waits for him.
+            var commA = CommBox.Instance;
+            int overlapBefore = CommBox.OverlapFrames;
+            commA.Silence();
+            for (int i = 0; i < 20 && commA.IsOpen; i++) yield return 0.1f;
+            commA.Say("ctx.archive", StoryLines.Get("ctx.archive"), 4f, 0f, CommBox.Kind.Event);
+            for (int i = 0; i < 30 && !commA.VoicePlaying; i++) yield return 0.1f;
             player.Current?.run?.Invoke();
             yield return 1.2f;
+            bool sheWaited = commA.VoicePlaying && runs.KeeperWaiting != null && !runs.ArchiveKiosk.Keeper.Speaking && runs.KeeperSaid.Length == 0;
+            for (int i = 0; i < 60 && runs.KeeperWaiting != null; i++) yield return 0.25f;
+            yield return 0.4f;
+            Check(sheWaited && runs.ArchiveKiosk.Keeper.Speaking && runs.KeeperSaid.Length > 0 && CommBox.OverlapFrames == overlapBefore,
+                  $"his Archive line still playing as he comes to the counter, Folio waits for him, then greets him: never two voices at once " +
+                  $"(waited {sheWaited}, overlapping frames {CommBox.OverlapFrames - overlapBefore})");
             var hudA = UnityEngine.Object.FindAnyObjectByType<GameHud>();
             var items = runs.ArchiveItems;
             Check(runs.ArchiveOpen && runs.CounterOpen && runs.CounterPicked == "report" && items != null && items.Count == 5 &&
@@ -775,6 +788,7 @@ namespace RepoCity.EditorTools
                   book.RightText.Contains(StoryLines.Get("doc.35014.p2")) && ArchiveBook.Unread(store.Data) == 1 && blur != null && blur.Amount > 0.5f &&
                   runs.KeeperSaid == StoryLines.Get("folio.report"),
                   "E takes the Assessment up close: it opens as a book at pages 1 and 2 (read now), what's around it blurs, and Folio says what it is");
+            Check(runs.BubbleInView(out var bubbleBook), $"Folio's bubble is wholly on screen beside the book, clear of it ({bubbleBook})");
             GameViewShot("archive-book.png");
             yield return 0.4f;
             runs.CounterPress("right");
@@ -797,6 +811,7 @@ namespace RepoCity.EditorTools
             Check(runs.CounterFocus == "relay" && relayShown && runs.KeeperSaid == StoryLines.Get("folio.relay"),
                   relay.Count > 0 ? $"the Relay's receiver lists {relay.Count} packets; E opens the first as a note, read now"
                                   : "the Relay's receiver, up close: nothing caught yet, and it says so; Folio says what it's for");
+            Check(runs.BubbleInView(out var bubbleRelay), $"Folio's bubble is wholly on screen beside the sheet, clear of it ({bubbleRelay})");
             GameViewShot("archive-relay.png");
             yield return 0.4f;
             runs.ArchiveShow(4);
@@ -804,6 +819,7 @@ namespace RepoCity.EditorTools
             var sheet = runs.ArchiveSheet;
             Check(runs.CounterFocus == "ledger" && sheet != null && sheet.Shown && sheet.BodyText.Contains("docs(new-york-city): recover 3 report pages") && blur.Amount > 0.5f,
                   "the Ledger, up close: a page listing the last runs, mission 4's commit among them");
+            Check(runs.BubbleInView(out var bubbleLedger), $"Folio's bubble is wholly on screen beside the Ledger, clear of it ({bubbleLedger})");
             GameViewShot("archive-ledger.png");
             yield return 0.4f;
             runs.ArchiveClose();
@@ -2523,6 +2539,7 @@ namespace RepoCity.EditorTools
             yield return 0.6f;
             game.Runs.CounterPress("open");
             yield return 0.9f;
+            for (int i = 0; i < 60 && game.Runs.KeeperWaiting != null; i++) yield return 0.25f;
         }
 
         // His unprompted lines (RunDirector.Guide.cs). In free roam: a landmark the first time he's near it, nothing more
@@ -4156,6 +4173,7 @@ namespace RepoCity.EditorTools
                 Check(Prompt(player).StartsWith("E  Dispatch"), $"at Dispatch's counter on the plaza the prompt reads \"{Prompt(player)}\"");
                 player.Current?.run?.Invoke();
                 yield return 1.2f;
+                for (int i = 0; i < 60 && runs.KeeperWaiting != null; i++) yield return 0.25f;
                 var m1 = MissionBook.Get("m1");
                 var things = runs.DispatchItems;
                 Check(m1 != null && runs.DispatchOpen && runs.CounterOpen && runs.Tab == DispatchTab.Story && things != null && things.Count == 5 &&
@@ -4180,6 +4198,7 @@ namespace RepoCity.EditorTools
                       !runs.ScreenText.Contains("Contribution Man") && runs.KeeperSaid == StoryLines.Get("vela.story"),
                       "E takes the dossier up close: mission 1, First patch, in Toronto, on Dispatch's green screen (his brief waits for the landing; " +
                       "the Logbook keeps all of it); Vela says what it is");
+                Check(runs.BubbleInView(out var bubbleDossier), $"Vela's bubble is wholly on screen beside the dossier, clear of it ({bubbleDossier})");
                 GameViewShot("run-dispatch.png");
 
                 // His comm box over a screen (the test gives him mission 1's whole brief over Dispatch as a screen's lines, the
@@ -4616,6 +4635,7 @@ namespace RepoCity.EditorTools
 
                 // STREAKFALL, the arcade machine on the plaza.
                 yield return Arcade(game, player);
+                Check(CommBox.OverlapFrames == 0, $"his voice and a kiosk keeper's never played at once, all test long ({CommBox.OverlapFrames} frames)");
 
                 // The board camera: riding Repo City's ring road and two dense real cities' streets.
                 yield return CameraChecks(game, player);

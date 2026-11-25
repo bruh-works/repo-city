@@ -246,7 +246,7 @@ namespace RepoCity.Run
             var held = thing.transform.position + Vector3.up * 0.36f;
             var from = held + toward * 0.74f + Vector3.up * 0.04f;
             dispatchSheet.Place(held, from);
-            BubbleAt(held + Vector3.up * (dispatchSheet.HalfHeight + 0.03f), BubbleScaleClose);
+            BubbleBesideThing(dispatchSheet.Rect);
             yield return CameraTo(from, held, 0.4f);
             var byContracts = new List<RealCityEntry>(cities);
             int Contracts(RealCityEntry c) => ContractBook.For(c.slug)?.contracts.Length ?? 0;
@@ -255,7 +255,7 @@ namespace RepoCity.Run
             byName.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
             while (DispatchOpen && !DispatchSettled)
             {
-                Focus(held, dispatchSheet.Rect, counterBubble != null ? counterBubble.Rect : null);
+                CloseUpFrame(held, dispatchSheet.Rect);
                 var keys = ReadCounter(null);
                 DispatchTestHooks(cities);
                 if (DispatchSettled) break;

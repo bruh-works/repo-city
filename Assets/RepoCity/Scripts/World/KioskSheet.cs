@@ -46,8 +46,9 @@ namespace RepoCity
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             bool paper = look == Look.Paper;
             var a = new Color(Mathf.Clamp01(accent.r), Mathf.Clamp01(accent.g), Mathf.Clamp01(accent.b));
-            edge = Fill(rt, paper ? new Color(a.r * 0.5f, a.g * 0.5f, a.b * 0.5f, 1f) : new Color(a.r, a.g, a.b, 0.9f), -6f);
-            back = Fill(rt, paper ? new Color(0.93f, 0.95f, 0.97f, 1f) : new Color(0.02f, 0.04f, 0.07f, 0.97f), 0f);
+            if (!paper) Fill(rt, new Color(0.09f, 0.09f, 0.11f, 1f), -30f); // the display's casing
+            edge = Fill(rt, paper ? new Color(a.r * 0.5f, a.g * 0.5f, a.b * 0.5f, 1f) : new Color(a.r, a.g, a.b, 1f), -6f);
+            back = Fill(rt, paper ? new Color(0.93f, 0.95f, 0.97f, 1f) : new Color(0.02f, 0.04f, 0.07f, 1f), 0f);
             var ink = paper ? new Color(0.08f, 0.11f, 0.18f) : new Color(0.72f, 0.92f, 1f);
             title = Label(rt, font, 40, paper ? new Color(a.r * 0.45f, a.g * 0.45f, a.b * 0.55f) : a, new Vector2(Pad, -Pad), FontStyle.Bold);
             body = Label(rt, font, 30, ink, new Vector2(Pad, -Pad - 70f), FontStyle.Normal);

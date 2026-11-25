@@ -27,7 +27,12 @@ namespace RepoCity.Run
         string testCounterKey;
 
         SpeechBubble counterBubble;
-        Vector3 camFrom, camAt;
+        Vector3 camFrom, camAt, bubbleHome;
+        RectTransform bubbleBeside; // up close: what the bubble sits beside (null: at the counter, over the keeper)
+        // A keeper's line waiting for him to finish his (his voice and a keeper's are never on at once): the latest waits.
+        string keeperNext;
+        (string, string)[] keeperNextFill;
+        static readonly Vector3[] corners4 = new Vector3[4];
 
         /// <summary>The counter's view: from his eyes at the counter, looking down at its things and up at the keeper.</summary>
         static void CounterView(Kiosk k, out Vector3 from, out Vector3 at)
@@ -38,14 +43,90 @@ namespace RepoCity.Run
 
         /// <summary>Where the keeper's bubble sits at the counter: over their shoulder, to his right (its bottom's middle).</summary>
         static Vector3 BubbleSpot(Kiosk k) => k.transform.TransformPoint(new Vector3(-0.62f, 1.98f, 0.55f));
-        public const float BubbleScaleCounter = 0.0011f, BubbleScaleClose = 0.0004f;
+        public const float BubbleScaleCounter = 0.0011f, BubbleScaleClose = 0.00045f;
 
-        // The keeper's bubble here, this size (canvas pixels to metres).
+        // The keeper's bubble here, this size (canvas pixels to metres), its tail down to them: at the counter.
         void BubbleAt(Vector3 bottomMiddle, float scale)
         {
             if (counterBubble == null) return;
-            counterBubble.transform.position = bottomMiddle;
+            bubbleBeside = null;
+            bubbleHome = bottomMiddle;
             counterBubble.SetScale(scale);
+            counterBubble.SetWidth(SpeechBubble.Width);
+            counterBubble.SetTail(true);
+            PlaceBubble();
+        }
+
+        // Up close: beside what's open, level with its top, so it never covers it (no tail: the keeper's out of the shot).
+        void BubbleBesideThing(RectTransform what)
+        {
+            if (counterBubble == null) return;
+            bubbleBeside = what;
+            counterBubble.SetScale(BubbleScaleClose);
+            counterBubble.SetWidth(SpeechBubble.CloseWidth);
+            counterBubble.SetTail(false);
+            PlaceBubble();
+        }
+
+        // Where the bubble is this frame: at its spot over the keeper, or beside what's open (which can move: a camera
+        // easing in), then pulled wholly into view, however tall what they say makes it.
+        void PlaceBubble()
+        {
+            var cam = Camera.main;
+            if (counterBubble == null || cam == null) return;
+            var t = counterBubble.transform;
+            var rt = counterBubble.Rect;
+            t.rotation = cam.transform.rotation;
+            float s = rt.lossyScale.x;
+            if (bubbleBeside != null)
+            {
+                bubbleBeside.GetWorldCorners(corners4); // bottom left, top left, top right, bottom right
+                t.position = corners4[2] + cam.transform.right * (0.025f + rt.sizeDelta.x * s * 0.5f) - cam.transform.up * (rt.sizeDelta.y * s);
+            }
+            else t.position = bubbleHome;
+            rt.GetWorldCorners(corners4);
+            float x0 = 1f, x1 = 0f, y0 = 1f, y1 = 0f, z = 0f;
+            foreach (var p in corners4)
+            {
+                var v = cam.WorldToViewportPoint(p);
+                x0 = Mathf.Min(x0, v.x); x1 = Mathf.Max(x1, v.x);
+                y0 = Mathf.Min(y0, v.y); y1 = Mathf.Max(y1, v.y);
+                z += v.z * 0.25f;
+            }
+            if (z < 0.05f) return;
+            float h = 2f * z * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float tail = counterBubble.TailReach * s / h; // (the tail hangs under it)
+            const float m = 0.03f;
+            float dx = x0 < m ? m - x0 : x1 > 1f - m ? 1f - m - x1 : 0f;
+            float dy = y1 > 1f - m ? 1f - m - y1 : y0 - tail < m ? m + tail - y0 : 0f;
+            if (dx != 0f || dy != 0f) t.position += cam.transform.right * (dx * h * cam.aspect) + cam.transform.up * (dy * h);
+        }
+
+        // One frame up close: the bubble beside what's open and in view, the rest softly blurred.
+        void CloseUpFrame(Vector3 held, RectTransform what)
+        {
+            if (bubbleBeside != what) BubbleBesideThing(what); else PlaceBubble();
+            Focus(held, what, counterBubble != null ? counterBubble.Rect : null);
+        }
+
+        /// <summary>For tests: the keeper's bubble is wholly on screen (with a margin), and up close clear of what's open.</summary>
+        public bool BubbleInView(out string where)
+        {
+            where = "";
+            var cam = Camera.main;
+            if (counterBubble == null || cam == null || !counterBubble.Showing) { where = "no bubble"; return false; }
+            counterBubble.Rect.GetWorldCorners(corners4);
+            var a = cam.WorldToViewportPoint(corners4[0]);
+            var b = cam.WorldToViewportPoint(corners4[2]);
+            where = $"bubble {a.x:0.00}-{b.x:0.00} across, {a.y:0.00}-{b.y:0.00} up";
+            bool inView = a.x >= 0.01f && b.x <= 0.99f && a.y >= 0.01f && b.y <= 0.99f && a.z > 0f;
+            if (bubbleBeside == null) return inView;
+            bubbleBeside.GetWorldCorners(corners4);
+            var c = cam.WorldToViewportPoint(corners4[0]);
+            var d = cam.WorldToViewportPoint(corners4[2]);
+            where += $"; beside {c.x:0.00}-{d.x:0.00} across, {c.y:0.00}-{d.y:0.00} up";
+            bool clear = a.x >= d.x - 0.005f || b.x <= c.x + 0.005f || a.y >= d.y - 0.005f || b.y <= c.y + 0.005f;
+            return inView && clear;
         }
 
         // The view moves to the counter (his body hidden, his rig off, the pointer free); the keeper's bubble is up.
@@ -54,10 +135,11 @@ namespace RepoCity.Run
             CounterOpen = true;
             CounterKiosk = k;
             CounterPicked = CounterFocus = "";
+            keeperNext = null;
             var player = game.Player;
             player.Frozen = true;
             if (player.cameraRig != null) player.cameraRig.enabled = false;
-            if (player.character != null && player.character.Body != null) player.character.Body.enabled = false;
+            if (player.character != null) player.character.SetShown(false);
             if (counterBubble != null) Destroy(counterBubble.gameObject);
             counterBubble = SpeechBubble.Create(k.transform, Vector3.zero, k.Keeper != null ? k.Keeper.Name : k.Title, k.Ink, k.Edge * 0.12f);
             BubbleAt(BubbleSpot(k), BubbleScaleCounter);
@@ -73,9 +155,11 @@ namespace RepoCity.Run
             if (hush) CounterKiosk?.Keeper?.Hush();
             if (counterBubble != null) { Destroy(counterBubble.gameObject); counterBubble = null; }
             var player = game.Player;
-            if (player.character != null && player.character.Body != null) player.character.Body.enabled = true;
+            if (player.character != null) player.character.SetShown(true);
             if (player.cameraRig != null) { player.cameraRig.enabled = true; player.cameraRig.SnapBehind(); }
             hud.SetPrompt("");
+            keeperNext = null;
+            bubbleBeside = null;
             CounterOpen = false;
             CounterKiosk = null;
             CounterPicked = CounterFocus = "";
@@ -87,12 +171,27 @@ namespace RepoCity.Run
         void KeeperSay(string id, params (string, string)[] fill)
         {
             if (counterBubble == null || !StoryLines.Has(id)) return;
+            // He's talking (a line of his still playing, or more of his to come in play): the keeper waits for him.
+            if (game.Comm != null && game.Comm.Talking) { keeperNext = id; keeperNextFill = fill; return; }
+            keeperNext = null;
             string text = StoryLines.Get(id, fill);
             counterBubble.Say(text);
             Said.Add(id);
             LastLine = id;
             CounterKiosk?.Keeper?.Speak(id, text);
             LogNow?.said.Add($"{(CounterKiosk?.Keeper != null ? CounterKiosk.Keeper.Name : "Keeper")}: {text}");
+        }
+
+        /// <summary>For tests: a keeper's line waiting for him to finish (its id; null none).</summary>
+        public string KeeperWaiting => keeperNext;
+
+        // Each frame at the counter: the keeper's waiting line, once he's done.
+        void KeeperCatchUp()
+        {
+            if (keeperNext == null || (game.Comm != null && game.Comm.Talking)) return;
+            string id = keeperNext;
+            keeperNext = null;
+            KeeperSay(id, keeperNextFill);
         }
 
         // The camera, eased from where it is to look at <at> from <from>.
@@ -110,9 +209,11 @@ namespace RepoCity.Run
                 float k = Mathf.SmoothStep(0f, 1f, t / seconds);
                 cam.transform.SetPositionAndRotation(Vector3.Lerp(p0, from, k), Quaternion.Slerp(r0, r1, k));
                 ThirdPersonCamera.LendPointer();
+                PlaceBubble();
                 yield return null;
             }
             cam.transform.SetPositionAndRotation(from, r1);
+            PlaceBubble();
         }
 
         // The focus blur: on, centred on <what> (a world point) and sharp out to the corners of <sharp> (what's being
@@ -124,9 +225,21 @@ namespace RepoCity.Run
             if (blur == null) return;
             if (!what.HasValue) { blur.Target = 0f; return; }
             var c = cam.WorldToViewportPoint(what.Value);
-            blur.Center = new Vector2(c.x, c.y);
             float aspect = cam.aspect, reach = 0.2f;
             var corners = new Vector3[4];
+            float bx0 = c.x, bx1 = c.x, by0 = c.y, by1 = c.y;
+            foreach (var rt in sharp)
+            {
+                if (rt == null || !rt.gameObject.activeInHierarchy) continue;
+                rt.GetWorldCorners(corners);
+                foreach (var p in corners)
+                {
+                    var v = cam.WorldToViewportPoint(p);
+                    bx0 = Mathf.Min(bx0, v.x); bx1 = Mathf.Max(bx1, v.x); by0 = Mathf.Min(by0, v.y); by1 = Mathf.Max(by1, v.y);
+                }
+            }
+            c = new Vector3((bx0 + bx1) * 0.5f, (by0 + by1) * 0.5f, c.z);
+            blur.Center = new Vector2(c.x, c.y);
             foreach (var rt in sharp)
             {
                 if (rt == null || !rt.gameObject.activeInHierarchy) continue;
@@ -148,6 +261,8 @@ namespace RepoCity.Run
         CounterKeys ReadCounter(IList<CounterItem> items)
         {
             ThirdPersonCamera.LendPointer(); // the pointer is the counter's
+            KeeperCatchUp();
+            PlaceBubble();
             var keys = new CounterKeys { hover = -1 };
             // His comm box up over the counter takes Space, Enter, the pad's A and a click (its skip keys): E still acts here.
             bool his = game.Comm != null && game.Comm.IsOpen && game.Comm.CurrentMode == CommBox.Mode.Screen;

@@ -151,7 +151,7 @@ namespace RepoCity.Run
             CounterFocus = item.Key;
             var d = Store.Data;
             var k = ArchiveKiosk;
-            // The sheet or the book, held up over the counter above the thing, square to his eye; Folio's bubble just over it.
+            // The sheet or the book, held up over the counter above the thing, square to his eye; Folio's bubble beside it.
             var toward = -item.transform.forward; // out of the kiosk, to him
             var held = item.transform.position + Vector3.up * 0.36f;
             bool book = section == ArchiveBook.Report;
@@ -174,14 +174,14 @@ namespace RepoCity.Run
                 shown = archiveSheet.Rect;
                 half = archiveSheet.HalfHeight;
             }
-            BubbleAt(held + Vector3.up * (half + 0.03f), BubbleScaleClose);
+            BubbleBesideThing(shown);
             yield return CameraTo(from, held - Vector3.up * (book ? 0.04f : 0f), 0.4f); // (the book aimed a little low: clear of his comm box)
             ArchivePick = 0;
             string reading = null; // a note open from the list (its id)
             string talk = null;     // his comm box's context while one of his memories is open
             while (ArchiveOpen)
             {
-                Focus(held, shown, counterBubble != null ? counterBubble.Rect : null);
+                CloseUpFrame(held, shown);
                 var keys = ReadCounter(null);
                 if (testArchiveClose) { testArchiveClose = false; ArchiveOpen = false; break; }
                 if (testArchiveSection.HasValue) break; // (a test's other section: back to the counter, which opens it)

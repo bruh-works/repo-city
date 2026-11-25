@@ -172,6 +172,13 @@ namespace RepoCity
         /// it now.</summary>
         public string VoiceKey => current != null ? voiceKey : null;
         public bool VoicePlaying => voice != null && (voice.isPlaying || voicePaused);
+        /// <summary>He's talking, for a kiosk keeper (who waits for him): a line of his playing or about to, or more of
+        /// his coming in play right after this one.</summary>
+        public bool Talking => VoicePlaying || (current != null && voiceKey != null && !voiceStarted) ||
+                               (current != null && current.mode == Mode.Play && (Typing || queue.Exists(q => q.mode == Mode.Play)));
+        /// <summary>For tests: frames on which his voice and a keeper's played at once (none, ever).</summary>
+        public static int OverlapFrames { get; private set; }
+        bool waitingOnKeeper;
         /// <summary>0 = gone, 1 = all the way in.</summary>
         public float Openness => open;
         /// <summary>The box's and his face's rectangles on the screen, in pixels from the bottom left (x, y, w, h).</summary>
@@ -188,6 +195,7 @@ namespace RepoCity
 
         public static CommBox Create(GameHud hud, RepoCityGame game)
         {
+            OverlapFrames = 0;
             var go = new GameObject("Comm");
             var canvas = go.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -632,6 +640,9 @@ namespace RepoCity
             Finish(current);
             current = null;
             StopVoice();
+            // A kiosk keeper speaking at a counter: his next line waits until they're done.
+            waitingOnKeeper = queue.Count > 0 && KioskKeeper.AnySpeaking;
+            if (waitingOnKeeper) return;
             while (queue.Count > 0)
             {
                 var e = queue[0];
@@ -691,6 +702,7 @@ namespace RepoCity
         {
             bool paused = (game != null && game.Paused) || Time.timeScale == 0f;
             float dt = paused ? 0f : Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            if (waitingOnKeeper && current == null && !KioskKeeper.AnySpeaking) Next();
             if (current != null && !paused && Pressed())
             {
                 tookFrame = Time.frameCount;
@@ -707,6 +719,7 @@ namespace RepoCity
             if (paused && voice.isPlaying) { voice.Pause(); voicePaused = true; }
             else if (!paused && voicePaused) { voice.UnPause(); voicePaused = false; }
             GameMusic.Duck = VoicePlaying || KioskKeeper.AnySpeaking ? MusicUnderVoice : 1f;
+            if (VoicePlaying && KioskKeeper.AnySpeaking) OverlapFrames++;
             if (current != null && dt > 0f)
             {
                 if (Typing)

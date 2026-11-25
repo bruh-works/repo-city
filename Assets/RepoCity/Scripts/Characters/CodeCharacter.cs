@@ -120,6 +120,17 @@ namespace RepoCity
             return ps;
         }
 
+        /// <summary>His body and its digit trail shown or hidden (hidden: a first-person view, as at a kiosk's counter,
+        /// where the trail would float up past the camera).</summary>
+        public void SetShown(bool on)
+        {
+            if (Body != null) Body.enabled = on;
+            if (trail == null) return;
+            var r = trail.GetComponent<ParticleSystemRenderer>();
+            if (r != null) r.enabled = on;
+            if (!on) trail.Clear(true);
+        }
+
         /// <summary>Horizontal speed in meters per second; also thickens the digit trail when running.</summary>
         public void SetMotion(float speed, bool grounded)
         {
