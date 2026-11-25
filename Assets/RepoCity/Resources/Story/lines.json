@@ -2081,6 +2081,66 @@
   {
    "id": "vela.bye",
    "text": "I'll keep the board warm."
+  },
+  {
+   "id": "rivet.greet.early.1",
+   "text": "I'm Rivet. I patch runners like you. Bring banked score and I'll make you harder to break."
+  },
+  {
+   "id": "rivet.greet.early.2",
+   "text": "Shutter's up. Pick a part off the counter and I'll fit it."
+  },
+  {
+   "id": "rivet.greet.mid.1",
+   "text": "You're wearing my work well. Let's add to it."
+  },
+  {
+   "id": "rivet.greet.mid.2",
+   "text": "More parts? Good. It's getting rougher out there."
+  },
+  {
+   "id": "rivet.greet.late.1",
+   "text": "It's quiet out there now. You still keep your parts in shape."
+  },
+  {
+   "id": "rivet.greet.late.2",
+   "text": "Still running on my patches. I'll take that as a compliment."
+  },
+  {
+   "id": "rivet.memory",
+   "text": "More memory. Two more units carried home before you have to push."
+  },
+  {
+   "id": "rivet.integrity",
+   "text": "Integrity plating. Twenty more before anything takes you apart."
+  },
+  {
+   "id": "rivet.hold",
+   "text": "A quicker push. Four seconds off every extraction."
+  },
+  {
+   "id": "rivet.revert",
+   "text": "A tighter Revert coil. It recharges a quarter faster."
+  },
+  {
+   "id": "rivet.stealth",
+   "text": "Stealth. The Overwriters take a while longer to notice you."
+  },
+  {
+   "id": "rivet.buy",
+   "text": "Fitted. You'll feel it on your next run."
+  },
+  {
+   "id": "rivet.short",
+   "text": "Not enough banked yet. Bring me a good run first."
+  },
+  {
+   "id": "rivet.maxed",
+   "text": "That one's as good as I can make it."
+  },
+  {
+   "id": "rivet.bye",
+   "text": "Don't come back in pieces."
   }
  ]
 }

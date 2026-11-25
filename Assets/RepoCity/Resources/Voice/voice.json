@@ -1810,6 +1810,81 @@
    "id": "vela.bye",
    "key": "vela_bye",
    "text": null
+  },
+  {
+   "id": "rivet.greet.early.1",
+   "key": "rivet_greet_early_1",
+   "text": null
+  },
+  {
+   "id": "rivet.greet.early.2",
+   "key": "rivet_greet_early_2",
+   "text": null
+  },
+  {
+   "id": "rivet.greet.mid.1",
+   "key": "rivet_greet_mid_1",
+   "text": null
+  },
+  {
+   "id": "rivet.greet.mid.2",
+   "key": "rivet_greet_mid_2",
+   "text": null
+  },
+  {
+   "id": "rivet.greet.late.1",
+   "key": "rivet_greet_late_1",
+   "text": null
+  },
+  {
+   "id": "rivet.greet.late.2",
+   "key": "rivet_greet_late_2",
+   "text": null
+  },
+  {
+   "id": "rivet.memory",
+   "key": "rivet_memory",
+   "text": null
+  },
+  {
+   "id": "rivet.integrity",
+   "key": "rivet_integrity",
+   "text": null
+  },
+  {
+   "id": "rivet.hold",
+   "key": "rivet_hold",
+   "text": null
+  },
+  {
+   "id": "rivet.revert",
+   "key": "rivet_revert",
+   "text": null
+  },
+  {
+   "id": "rivet.stealth",
+   "key": "rivet_stealth",
+   "text": null
+  },
+  {
+   "id": "rivet.buy",
+   "key": "rivet_buy",
+   "text": null
+  },
+  {
+   "id": "rivet.short",
+   "key": "rivet_short",
+   "text": null
+  },
+  {
+   "id": "rivet.maxed",
+   "key": "rivet_maxed",
+   "text": null
+  },
+  {
+   "id": "rivet.bye",
+   "key": "rivet_bye",
+   "text": null
   }
  ]
 }

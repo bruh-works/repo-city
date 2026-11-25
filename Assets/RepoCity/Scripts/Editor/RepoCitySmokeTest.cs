@@ -1053,29 +1053,7 @@ namespace RepoCity.EditorTools
             // Once the score first covers a patch, the next end brief says so (once ever, and not after something's bought).
             Check(upgradeLine == "upgrade.intro" ? !affordBefore && !runs.AffordLineDue : !affordBefore && runs.AffordLineDue,
                   $"\"{StoryLines.Get("upgrade.afford")}\" waits until the banked score first covers the cheapest upgrade (due before: {affordBefore}, after: {runs.AffordLineDue})");
-            player.Teleport(runs.UpgradeSpot + Vector3.up * 0.1f, Quaternion.identity);
-            yield return 0.5f;
-            Check(Prompt(player).StartsWith("E  Upgrades"), $"at the Upgrade kiosk's counter the prompt reads \"{Prompt(player)}\"");
-            player.Current?.run?.Invoke();
-            yield return 0.5f;
-            int spendable = Upgrades.Spendable(store.Data);
-            Check(runs.UpgradeOpen && runs.ScreenText.StartsWith("UPGRADE TERMINAL") && runs.ScreenText.Contains("Memory +2") && runs.ScreenText.Contains("Stealth"),
-                  "E opens it: the upgrades, with their tiers and prices");
-            runs.UpgradeChoose("memory");
-            yield return 0.3f;
-            runs.UpgradeChoose("integrity");
-            yield return 0.3f;
-            GameViewShot("upgrade-terminal.png");
-            yield return 0.4f;
-            runs.UpgradeChoose(null);
-            for (int i = 0; i < 12 && (runs.UpgradeOpen || player.Frozen); i++) yield return 0.25f;
-            var reread = new ProgressionStore(SmokeSave);
-            reread.Load();
-            Check(!runs.UpgradeOpen && Upgrades.Tier(store.Data, "memory") == 1 && Upgrades.Tier(store.Data, "integrity") == 1 &&
-                  Upgrades.Spendable(store.Data) == spendable - 600 && Upgrades.Tier(reread.Data, "memory") == 1 && Upgrades.Tier(reread.Data, "integrity") == 1 &&
-                  reread.Data.spent == store.Data.spent && reread.Data.score == store.Data.score,
-                  $"buying Memory +2 and Max Integrity +20 spends 600 of the score ({Upgrades.Spendable(store.Data):N0} left to spend, score still {store.Data.score:N0}); " +
-                  "both are in the save when it loads again");
+            yield return UpgradeChecks(game, player);
 
             // Mission 3, Merge conflict: the crack is a Lights Out console, and a bad merge is loud.
             yield return OpenDispatch(game, player);
@@ -2075,6 +2053,69 @@ namespace RepoCity.EditorTools
             old.Wipe();
         }
 
+        // The Upgrade kiosk's counter (item 4): five parts with their prices on their tags, Rivet's greeting in Rivet's own
+        // voice; a part up close says what it does and E buys it; the test's shortcut buys another from the counter; both
+        // are in the save when it loads again, and spending never lowers the score.
+        static IEnumerator UpgradeChecks(RepoCityGame game, PlayerController player)
+        {
+            var runs = game.Runs;
+            var store = runs.Store;
+            player.Teleport(runs.UpgradeSpot + Vector3.up * 0.1f, Quaternion.identity);
+            yield return 0.5f;
+            Check(Prompt(player).StartsWith("E  Upgrades"), $"at the Upgrade kiosk's counter the prompt reads \"{Prompt(player)}\"");
+            player.Current?.run?.Invoke();
+            yield return 1.2f;
+            for (int i = 0; i < 60 && runs.KeeperWaiting != null; i++) yield return 0.25f; // (Rivet waits for his line)
+            yield return 0.3f;
+            int spendable = Upgrades.Spendable(store.Data);
+            var parts = runs.UpgradeItems;
+            Check(runs.UpgradeOpen && runs.CounterOpen && parts != null && parts.Count == 5 && runs.CounterPicked == "memory" &&
+                  parts[0].TagText == "MEMORY +2\n300 score" && parts[4].TagText == "STEALTH\n400 score" && runs.KeeperSaid.Length > 0 &&
+                  string.IsNullOrEmpty(runs.ScreenText) && !player.character.Body.enabled,
+                  $"E at the counter: his view goes to it, with five parts on it and their prices on their tags " +
+                  $"({string.Join(", ", new List<CounterItem>(parts ?? new List<CounterItem>()).ConvertAll(i => i.TagText.Replace("\n", " ")))}); " +
+                  $"Rivet says \"{runs.KeeperSaid}\", and nothing's on a screen panel");
+            GameViewShot("upgrade-counter.png");
+            {
+                // Rivet's voice: every one of the lines recorded, and the greeting playing now.
+                var lines = new List<string>();
+                foreach (var id in StoryLines.Ids) if (StoryLines.IsKeepers(id) == "Rivet") lines.Add(id);
+                var silent = lines.FindAll(id => !VoiceLines.Has(id));
+                Check(lines.Count >= 15 && silent.Count == 0 && runs.UpgradeKiosk.Keeper.Speaking,
+                      $"Rivet speaks in a voice of Rivet's own: all {lines.Count} lines are recorded{(silent.Count > 0 ? $" (not: {string.Join(", ", silent)})" : "")}, " +
+                      "and the greeting is playing");
+            }
+            yield return 0.4f;
+            runs.CounterPress("open");
+            yield return 1.0f;
+            var card = runs.UpgradeSheet;
+            var blur = Camera.main != null ? Camera.main.GetComponent<FocusBlur>() : null;
+            Check(runs.CounterFocus == "memory" && card != null && card.Shown && card.TitleText == "Memory +2" && card.BodyText.Contains("Next: 300 score") &&
+                  runs.KeeperSaid == StoryLines.Get("rivet.memory") && blur != null && blur.Amount > 0.5f,
+                  $"E takes Memory +2 up close: its card says what it does and its next price, the rest blurred; Rivet says \"{runs.KeeperSaid}\"");
+            GameViewShot("upgrade-closeup.png");
+            runs.CounterPress("open");
+            yield return 0.4f;
+            Check(Upgrades.Tier(store.Data, "memory") == 1 && runs.KeeperSaid == StoryLines.Get("rivet.buy") && card.BodyText.Contains("Tier 1 of 2") &&
+                  card.BodyText.Contains("Next: 600 score"),
+                  $"E buys it: tier 1 of 2 fitted, the next at 600; Rivet says \"{runs.KeeperSaid}\"");
+            runs.CounterPress("back");
+            yield return 0.9f;
+            Check(runs.UpgradeOpen && runs.CounterFocus == "" && parts[0].TagText == "MEMORY +2\n600 score",
+                  $"Esc puts it back on the counter; its tag reads \"{parts[0].TagText.Replace("\n", " ")}\" now");
+            runs.UpgradeChoose("integrity");
+            yield return 0.4f;
+            runs.UpgradeChoose(null);
+            for (int i = 0; i < 12 && (runs.UpgradeOpen || player.Frozen); i++) yield return 0.25f;
+            var reread = new ProgressionStore(SmokeSave);
+            reread.Load();
+            Check(!runs.UpgradeOpen && !runs.CounterOpen && Upgrades.Tier(store.Data, "memory") == 1 && Upgrades.Tier(store.Data, "integrity") == 1 &&
+                  Upgrades.Spendable(store.Data) == spendable - 600 && Upgrades.Tier(reread.Data, "memory") == 1 && Upgrades.Tier(reread.Data, "integrity") == 1 &&
+                  reread.Data.spent == store.Data.spent && reread.Data.score == store.Data.score && player.character.Body.enabled,
+                  $"buying Memory +2 and Max Integrity +20 spends 600 of the score ({Upgrades.Spendable(store.Data):N0} left to spend, score still {store.Data.score:N0}); " +
+                  "both are in the save when it loads again, and leaving gives him his own view back");
+        }
+
         // STREAKFALL, the plaza's arcade machine: E at the cabinet plays it (the commits are the city's real open issues), a
         // full week ships into the year graph, SHIFT stashes once a drop, the quarter fills, and the best goes in the save.
         static IEnumerator Arcade(RepoCityGame game, PlayerController player)
@@ -3050,6 +3091,17 @@ namespace RepoCity.EditorTools
                 for (int i = 0; i < 20 && (runs.DispatchOpen || player.Frozen); i++) yield return 0.25f;
                 yield return 0.5f;
                 Check(!runs.DispatchOpen && !runs.CounterOpen && !player.Frozen && blur.Amount < 0.05f, "Esc leaves Dispatch's counter: his own view again");
+            }
+            else if (part == "upgrades")
+            {
+                // The Upgrade kiosk's counter, the save as after mission 2 with 1,000 more banked.
+                var d = game.Runs.Store.Data;
+                foreach (var id in new[] { "m1", "m2" }) MissionBook.Complete(d, MissionBook.Get(id));
+                d.extractions = 2;
+                d.score += 1000;
+                game.Runs.Store.Save();
+                game.Runs.RefreshTerminals();
+                yield return UpgradeChecks(game, player);
             }
             else if (part == "archive")
             {

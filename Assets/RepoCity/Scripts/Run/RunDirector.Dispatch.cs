@@ -294,75 +294,8 @@ namespace RepoCity.Run
         {
             if (!UpgradeShown || game.InRealCity || game.Inside || Session.InRun || MenuOpen) return null;
             if (!UpgradeKiosk.AtCounter(position)) return null;
-            return new Interaction { prompt = $"E  Upgrades: {Upgrades.Spendable(Store.Data):N0} score to spend", run = () => StartCoroutine(UpgradeMenu()) };
+            return new Interaction { prompt = $"E  Upgrades: {Upgrades.Spendable(Store.Data):N0} score to spend", run = () => StartCoroutine(UpgradeCounter()) };
         }
 
-        IEnumerator UpgradeMenu()
-        {
-            UpgradeOpen = true;
-            if (upgradeLabel != null) upgradeLabel.SetActive(false);
-            var player = game.Player;
-            player.Frozen = true;
-            int selected = 0;
-            string status = "";
-            yield return null; // the E that opened it doesn't also buy
-            while (UpgradeOpen)
-            {
-                var d = Store.Data;
-                var kb = Keyboard.current;
-                var pad = Gamepad.current;
-                if (kb != null)
-                {
-                    if (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame) selected = Mathf.Max(0, selected - 1);
-                    if (kb.sKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame) selected = Mathf.Min(Upgrades.All.Length - 1, selected + 1);
-                }
-                if (pad != null)
-                {
-                    if (pad.dpad.up.wasPressedThisFrame) selected = Mathf.Max(0, selected - 1);
-                    if (pad.dpad.down.wasPressedThisFrame) selected = Mathf.Min(Upgrades.All.Length - 1, selected + 1);
-                }
-                bool buy = (kb != null && (kb.eKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)) ||
-                           (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.buttonWest.wasPressedThisFrame));
-                if (upgradeChoice != null)
-                {
-                    int at = System.Array.FindIndex(Upgrades.All, u => u.id == upgradeChoice);
-                    upgradeChoice = null;
-                    if (at >= 0) { selected = at; buy = true; }
-                }
-                if (buy)
-                {
-                    var def = Upgrades.All[selected];
-                    int price = Upgrades.NextPrice(d, def);
-                    if (Upgrades.Buy(d, def))
-                    {
-                        Store.Save();
-                        GameSounds.Play("buy");
-                        status = $"Bought {def.name}{(def.Tiers > 1 ? $" (tier {Upgrades.Tier(d, def.id)})" : "")}. It's yours from the next mission on.";
-                    }
-                    else status = price == 0 ? $"{def.name}: every tier is bought." : $"{def.name} costs {price:N0}; you have {Upgrades.Spendable(d):N0} to spend.";
-                }
-
-                var sb = new StringBuilder();
-                sb.Append("UPGRADE TERMINAL\n");
-                sb.Append($"Score {d.score:N0}   {Upgrades.Spendable(d):N0} to spend   (spending never lowers your score)\n\n");
-                for (int i = 0; i < Upgrades.All.Length; i++)
-                {
-                    sb.Append(i == selected ? ">  " : "    ");
-                    sb.Append(Upgrades.Line(d, Upgrades.All[i])).Append('\n');
-                }
-                sb.Append($"\n<color=#9fd9ae>{Upgrades.All[selected].what}</color>\n");
-                if (status.Length > 0) sb.Append($"\n<color=#ffd27a>{status}</color>\n");
-                sb.Append("\nW/S choose   E buy   Esc close");
-                hud.SetScreen(sb.ToString());
-                if (upgradeClose || (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.qKey.wasPressedThisFrame)) || (pad != null && pad.buttonEast.wasPressedThisFrame)) break;
-                yield return null;
-            }
-            upgradeClose = false;
-            hud.SetScreen("");
-            UpgradeOpen = false;
-            if (upgradeLabel != null) upgradeLabel.SetActive(true);
-            yield return null;
-            player.Frozen = false;
-        }
     }
 }
