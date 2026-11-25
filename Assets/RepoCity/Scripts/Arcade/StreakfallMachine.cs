@@ -107,14 +107,16 @@ namespace RepoCity.Arcade
             Front = at + Facing * 0.45f;
         }
 
-        /// <summary>E at the cabinet (on the plaza, not in a run): play.</summary>
+        /// <summary>E at the STREAKFALL kiosk's counter (on the plaza, not in a run): Combo's counter.</summary>
         public Interaction Use(Vector3 position)
         {
             if (IsOpen || game.InRealCity || game.Inside || game.Runs.Session.InRun || game.Runs.MenuOpen) return null;
             var kiosk = game.Runs.ArcadeKiosk;
             if (kiosk != null ? !kiosk.AtCounter(position) : (position - Spot).sqrMagnitude > 2.2f * 2.2f) return null;
             int best = game.Runs.Store.Data.arcadeBest;
-            return new Interaction { prompt = best > 0 ? $"E  Play STREAKFALL   (best: {best:N0} contributions)" : "E  Play STREAKFALL", run = Open };
+            // At the kiosk: Combo's counter (PLAY, BEST, HOW TO), and the game opens from there.
+            return new Interaction { prompt = best > 0 ? $"E  STREAKFALL   (best: {best:N0} contributions)" : "E  STREAKFALL",
+                                     run = kiosk != null ? (System.Action)game.Runs.OpenArcadeCounter : Open };
         }
 
         // ---------- playing ----------

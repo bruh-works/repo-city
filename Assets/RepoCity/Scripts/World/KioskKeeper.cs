@@ -95,6 +95,8 @@ namespace RepoCity
 
         /// <summary>Talking now (a recording playing); and whether any keeper is (his comm box ducks the music under them too).</summary>
         public bool Speaking => voice != null && voice.isPlaying;
+        /// <summary>For tests: standing at the counter (arrived at its station).</summary>
+        public bool AtCounter => station == 0 && arrived;
         public static bool AnySpeaking
         {
             get

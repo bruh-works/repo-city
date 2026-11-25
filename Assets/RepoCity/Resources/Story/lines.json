@@ -2141,6 +2141,58 @@
   {
    "id": "rivet.bye",
    "text": "Don't come back in pieces."
+  },
+  {
+   "id": "combo.greet.early.1",
+   "text": "Hey, I'm Combo. Welcome to STREAKFALL. Every piece is a commit. Fill a week to ship it."
+  },
+  {
+   "id": "combo.greet.early.2",
+   "text": "New here? A full row is a full week, and it ships. Shift saves a piece for later."
+  },
+  {
+   "id": "combo.greet.mid.1",
+   "text": "You're back. The cabinet's warm, and your best streak's still on the board."
+  },
+  {
+   "id": "combo.greet.mid.2",
+   "text": "Rough day out there? A few weeks of commits clears the head."
+  },
+  {
+   "id": "combo.greet.late.1",
+   "text": "Whatever happened out there, the cabinet's still on. Let's play."
+  },
+  {
+   "id": "combo.greet.late.2",
+   "text": "The city's quiet now. Your high score isn't safe, though."
+  },
+  {
+   "id": "combo.play",
+   "text": "The cabinet. Every falling commit is a real open issue. Step up and play."
+  },
+  {
+   "id": "combo.scores",
+   "text": "Your best contributions and your best streak. I keep both."
+  },
+  {
+   "id": "combo.howto",
+   "text": "Move, turn, drop. Fill a week to ship it. Shift stashes a piece, once a drop."
+  },
+  {
+   "id": "combo.newbest",
+   "text": "New best! That's going on the marquee."
+  },
+  {
+   "id": "combo.year",
+   "text": "A whole year shipped? I've never seen that. Respect."
+  },
+  {
+   "id": "combo.again",
+   "text": "Close one. Again?"
+  },
+  {
+   "id": "combo.bye",
+   "text": "Come back and beat it."
   }
  ]
 }

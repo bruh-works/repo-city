@@ -2122,14 +2122,38 @@ namespace RepoCity.EditorTools
         {
             var machine = game.Arcade;
             if (machine == null) { Check(false, "the STREAKFALL cabinet is on the plaza"); yield break; }
+            var runs = game.Runs;
             player.Teleport(machine.Spot + Vector3.up * 0.1f, Quaternion.identity);
             yield return 0.5f;
-            Check(Prompt(player).StartsWith("E  Play STREAKFALL"), $"at the STREAKFALL cabinet the prompt reads \"{Prompt(player)}\"");
+            Check(Prompt(player).StartsWith("E  STREAKFALL"), $"at the STREAKFALL kiosk's counter the prompt reads \"{Prompt(player)}\"");
             player.Current?.run?.Invoke();
+            yield return 1.2f;
+            for (int i = 0; i < 60 && runs.KeeperWaiting != null; i++) yield return 0.25f; // (Combo waits for his line)
+            yield return 0.3f;
+            var things = runs.ArcadeItems;
+            var combo = runs.ArcadeKiosk.Keeper;
+            for (int i = 0; i < 20 && !(combo.Attending && combo.AtCounter); i++) yield return 0.25f;
+            Check(runs.ArcadeCounterOpen && runs.CounterOpen && things != null && things.Count == 3 && runs.CounterPicked == "play" &&
+                  runs.KeeperSaid.Length > 0 && !StreakfallMachine.IsOpen && !player.character.Body.enabled && combo.Attending && combo.AtCounter,
+                  $"E at the counter: his view goes to it, with PLAY, BEST and HOW TO on it; Combo comes to the counter " +
+                  $"({combo.transform.localPosition.x:0.00}, {combo.transform.localPosition.z:0.00}) and says \"{runs.KeeperSaid}\"");
+            GameViewShot("arcade-counter.png");
+            {
+                // Combo's voice: every one of the lines recorded, and the greeting playing now.
+                var lines = new List<string>();
+                foreach (var id in StoryLines.Ids) if (StoryLines.IsKeepers(id) == "Combo") lines.Add(id);
+                var silent = lines.FindAll(id => !VoiceLines.Has(id));
+                Check(lines.Count >= 13 && silent.Count == 0 && runs.ArcadeKiosk.Keeper.Speaking,
+                      $"Combo speaks in a voice of Combo's own: all {lines.Count} lines are recorded{(silent.Count > 0 ? $" (not: {string.Join(", ", silent)})" : "")}, " +
+                      "and the greeting is playing");
+            }
             yield return 0.4f;
+            runs.CounterPress("open");
+            yield return 0.6f;
             var play = machine.Game;
-            Check(StreakfallMachine.IsOpen && play != null && player.Frozen && game.Runs.MenuOpen && play.Current != null && play.Current.message.Contains("#"),
-                  $"E plays it; the first commit is a real open issue: \"{play?.Current?.hash} {play?.Current?.message}\"");
+            Check(StreakfallMachine.IsOpen && play != null && player.Frozen && game.Runs.MenuOpen && play.Current != null && play.Current.message.Contains("#") &&
+                  runs.KeeperSaid == StoryLines.Get("combo.play"),
+                  $"E on PLAY opens the game over everything, as before; the first commit is a real open issue: \"{play?.Current?.hash} {play?.Current?.message}\"");
             GameViewShot("arcade.png");
             if (play == null) yield break;
             // A week ships: the bottom row full but one cell, and a one-cell commit dropped into the gap.
@@ -2148,9 +2172,37 @@ namespace RepoCity.EditorTools
             Check(play.Over, $"dropping without looking fills the quarter: over after {play.Commits} commits");
             int score = play.Contributions;
             machine.TestClose();
+            yield return 0.6f;
+            Check(!StreakfallMachine.IsOpen && runs.ArcadeCounterOpen && player.Frozen && game.Runs.Store.Data.arcadeBest >= score &&
+                  runs.KeeperSaid == StoryLines.Get("combo.newbest") && things[1].TagText.Contains($"{game.Runs.Store.Data.arcadeBest:N0}"),
+                  $"Esc leaves the game for the counter; the best game ({game.Runs.Store.Data.arcadeBest} contributions) is in the save and on BEST's tag, " +
+                  $"and Combo says \"{runs.KeeperSaid}\"");
+            runs.CounterPress("right");
+            yield return 0.2f;
+            runs.CounterPress("open");
+            yield return 1.0f;
+            var card = runs.ArcadeSheet;
+            Check(runs.CounterFocus == "best" && card != null && card.Shown && card.BodyText.Contains($"Best game: {game.Runs.Store.Data.arcadeBest:N0} contributions"),
+                  $"BEST up close: \"{card?.BodyText.Split('\n')[0]}\"");
+            GameViewShot("arcade-best.png");
             yield return 0.4f;
-            Check(!StreakfallMachine.IsOpen && !player.Frozen && game.Runs.Store.Data.arcadeBest >= score,
-                  $"Esc leaves, and the best game ({game.Runs.Store.Data.arcadeBest} contributions) is in the save");
+            runs.CounterPress("back");
+            yield return 0.8f;
+            runs.CounterPress("right");
+            yield return 0.2f;
+            runs.CounterPress("open");
+            yield return 1.0f;
+            var howto = runs.ArcadeSheet;
+            Check(runs.CounterFocus == "how" && howto != null && howto.Shown && howto.TitleText == "How to play" && runs.KeeperSaid == StoryLines.Get("combo.howto"),
+                  $"HOW TO up close: the keys on a card; Combo says \"{runs.KeeperSaid}\"");
+            GameViewShot("arcade-howto.png");
+            yield return 0.4f;
+            runs.CounterPress("back");
+            yield return 0.8f;
+            runs.CounterPress("back");
+            for (int i = 0; i < 12 && (runs.ArcadeCounterOpen || player.Frozen); i++) yield return 0.25f;
+            Check(!runs.ArcadeCounterOpen && !runs.CounterOpen && !player.Frozen && player.character.Body.enabled,
+                  "Esc puts the card back, and again leaves the counter: his own view again");
         }
 
         // ---------- the simulation (parttest sim): every level played the way a player gets around ----------

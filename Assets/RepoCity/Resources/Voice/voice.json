@@ -1885,6 +1885,71 @@
    "id": "rivet.bye",
    "key": "rivet_bye",
    "text": null
+  },
+  {
+   "id": "combo.greet.early.1",
+   "key": "combo_greet_early_1",
+   "text": null
+  },
+  {
+   "id": "combo.greet.early.2",
+   "key": "combo_greet_early_2",
+   "text": null
+  },
+  {
+   "id": "combo.greet.mid.1",
+   "key": "combo_greet_mid_1",
+   "text": null
+  },
+  {
+   "id": "combo.greet.mid.2",
+   "key": "combo_greet_mid_2",
+   "text": null
+  },
+  {
+   "id": "combo.greet.late.1",
+   "key": "combo_greet_late_1",
+   "text": null
+  },
+  {
+   "id": "combo.greet.late.2",
+   "key": "combo_greet_late_2",
+   "text": null
+  },
+  {
+   "id": "combo.play",
+   "key": "combo_play",
+   "text": null
+  },
+  {
+   "id": "combo.scores",
+   "key": "combo_scores",
+   "text": null
+  },
+  {
+   "id": "combo.howto",
+   "key": "combo_howto",
+   "text": null
+  },
+  {
+   "id": "combo.newbest",
+   "key": "combo_newbest",
+   "text": null
+  },
+  {
+   "id": "combo.year",
+   "key": "combo_year",
+   "text": null
+  },
+  {
+   "id": "combo.again",
+   "key": "combo_again",
+   "text": null
+  },
+  {
+   "id": "combo.bye",
+   "key": "combo_bye",
+   "text": null
   }
  ]
 }
