@@ -173,6 +173,7 @@ namespace RepoCity
 
         void Start()
         {
+            WebPage.Ensure(); // (the web page's way in: an Esc the browser took, "mute" in the address)
             if (city == null) city = GetComponent<CityBuilder>();
             if (city.Layout == null) city.Build();
             hud = GameHud.Create();

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en-us">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2305080b'/%3E%3Crect x='2' y='7' width='3' height='7' fill='%2346d36a'/%3E%3Crect x='6.5' y='2' width='3' height='12' fill='%2346d36a'/%3E%3Crect x='11' y='9' width='3' height='5' fill='%2346d36a'/%3E%3C/svg%3E">
+    <title>{{{ PRODUCT_NAME }}}</title>
+    <style>
+      /* Repo City's page: the game fills the window (or itch.io's frame), nothing else on it. */
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #05080b; }
+      #game { position: fixed; left: 0; top: 0; width: 100%; height: 100%; background: #05080b; }
+      #unity-canvas { display: block; width: 100%; height: 100%; background: #05080b; outline: none; }
+      #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+                 gap: 16px; color: #8fe3a0; font: 600 22px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: 0.12em; }
+      #bar { width: min(440px, 64vw); height: 6px; background: #14231b; border-radius: 3px; overflow: hidden; }
+      #fill { width: 0; height: 100%; background: #46d36a; transition: width 0.2s; }
+      #hint { color: #6f907b; font: 400 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: 0; }
+    </style>
+  </head>
+  <body>
+    <div id="game">
+      <canvas id="unity-canvas" tabindex="-1"></canvas>
+      <div id="loading">
+        <div>REPO CITY</div>
+        <div id="bar"><div id="fill"></div></div>
+        <div id="hint">Click to play full screen</div>
+      </div>
+    </div>
+    <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+    <script>
+      // Full screen (Nov 25, the user's ask): the game goes full screen on the player's first click or key (a browser
+      // allows it only then), and Esc stays the game's "back".
+      // - Chrome and Edge: the Keyboard Lock API holds Esc while full screen, so a tap of Esc reaches the game; holding Esc
+      //   about two seconds still leaves full screen (the browser shows how).
+      // - Firefox and Safari (and wherever the lock isn't allowed, like some frames): Esc leaves full screen and the page
+      //   never sees it, so that exit is passed on to the game as one Esc. The next click or key goes full screen again.
+      // - Outside full screen the game still fills the window or the frame.
+      // Test pages (the web tour's ?runtest, ?cities and the like) are left as they are.
+      (function () {
+        var game = document.getElementById("game");
+        var canvas = document.getElementById("unity-canvas");
+        var params = new URLSearchParams(location.search);
+        var testing = ["runtest", "cities", "glitch", "perf"].some(function (k) { return params.has(k); });
+        var unity = null;
+        var page = window.repoCityPage = { fullscreen: false, keyLocked: false, lockError: "", entered: 0, escapesPassedOn: 0, testing: testing };
+        var escSeenAt = -1e9; // (when the page last saw Esc itself: the game saw that one too)
+
+        function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+        // Testing the page inside a frame (as on itch.io): "report" in the address posts its state to the page around it.
+        function report() { if (params.has("report") && window.parent !== window) window.parent.postMessage({ repoCityPage: page }, "*"); }
+        setInterval(report, 500);
+
+        function goFull() {
+          if (testing || isFull()) return;
+          var request = game.requestFullscreen || game.webkitRequestFullscreen;
+          if (!request) return;
+          try {
+            var promise = request.call(game, { navigationUI: "hide" });
+            if (promise && promise.catch) promise.catch(function () { /* not allowed here: play in the window */ });
+          } catch (e) { }
+        }
+
+        function onFullChange() {
+          // Some browsers send the change twice (prefixed and not), and Unity's start is told again: act once per change.
+          var now = isFull();
+          if (now === page.fullscreen) return;
+          page.fullscreen = now;
+          if (page.fullscreen) {
+            page.entered++;
+            page.keyLocked = false;
+            if (navigator.keyboard && navigator.keyboard.lock) {
+              navigator.keyboard.lock(["Escape"]).then(function () { page.keyLocked = isFull(); page.lockError = ""; })
+                .catch(function (e) { page.keyLocked = false; page.lockError = String(e && e.name || e); });
+            }
+          } else {
+            if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock();
+            // Esc took the page out of full screen without the game seeing it: that press was the game's "back".
+            // (With Esc locked, the tap already went to the game; only a held Esc gets here, so nothing more. The same
+            // if the page saw the Esc itself: the game had it too.)
+            var gameSawIt = page.keyLocked || performance.now() - escSeenAt < 600;
+            if (!gameSawIt && unity) { unity.SendMessage("RepoCityWeb", "BrowserEscape"); page.escapesPassedOn++; }
+            page.keyLocked = false;
+          }
+        }
+        document.addEventListener("fullscreenchange", onFullChange);
+        document.addEventListener("webkitfullscreenchange", onFullChange);
+        // Full screen on the first click or key, and again after leaving it (a browser takes no Esc as one).
+        window.addEventListener("pointerdown", goFull, true);
+        window.addEventListener("keydown", function (e) {
+          if (e.key === "Escape") escSeenAt = performance.now();
+          else if (e.key !== "F11") goFull(); // (F11 is the browser's own full screen)
+        }, true);
+        canvas.addEventListener("pointerdown", function () { canvas.focus(); });
+
+        if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+          var meta = document.createElement("meta");
+          meta.name = "viewport";
+          meta.content = "width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes";
+          document.head.appendChild(meta);
+        }
+
+        var loading = document.getElementById("loading");
+        var fill = document.getElementById("fill");
+        createUnityInstance(canvas, {
+          arguments: [],
+#if PROGRESSIVE_ASSET_LOADING
+          primaryDataUrls: {{{ JSON.stringify(PRIMARY_DATA_FILES) }}},
+          secondaryDataUrls: {{{ JSON.stringify(SECONDARY_DATA_FILES) }}},
+#else
+          dataUrl: "Build/{{{ DATA_FILENAME }}}",
+#endif
+          frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_WASM
+          codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+          symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
+#endif
+          streamingAssetsUrl: "StreamingAssets",
+          companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+          productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+          productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+        }, function (progress) {
+          fill.style.width = Math.round(100 * progress) + "%";
+        }).then(function (instance) {
+          unity = instance;
+          loading.style.display = "none";
+        }).catch(function (message) {
+          loading.innerHTML = "<div>Repo City couldn't start</div><div id='hint'></div>";
+          loading.querySelector("#hint").textContent = String(message);
+        });
+      })();
+    </script>
+  </body>
+</html>

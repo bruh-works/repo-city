@@ -40,6 +40,9 @@ namespace RepoCity.EditorTools
             PlayerSettings.WebGL.decompressionFallback = true;
             PlayerSettings.defaultWebScreenWidth = 1280;
             PlayerSettings.defaultWebScreenHeight = 720;
+            // Repo City's own page (Assets/WebGLTemplates/RepoCity): the game fills the window or itch.io's frame, goes full
+            // screen on the first click or key, and keeps Esc as its "back" (Unity's default page boxed it at 1280x720).
+            PlayerSettings.WebGL.template = "PROJECT:RepoCity";
             // The web page's title and footer (the template's PRODUCT_NAME). Saves are in localStorage under their own
             // scope ("repo-city"), so the name doesn't move them.
             PlayerSettings.productName = Product;

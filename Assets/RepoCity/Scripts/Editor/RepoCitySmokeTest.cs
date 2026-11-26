@@ -3231,6 +3231,25 @@ namespace RepoCity.EditorTools
                 game.Runs.RefreshTerminals();
                 yield return DownloadFailureChecks(game, player);
             }
+            else if (part == "webesc")
+            {
+                // The web page passes on an Esc the browser kept (leaving full screen): the game takes it as its own Esc.
+                var web = GameObject.Find(WebPage.ObjectName)?.GetComponent<WebPage>();
+                Check(web != null, "the web page's way in is there (" + WebPage.ObjectName + ")");
+                if (web != null)
+                {
+                    yield return 1.0f;
+                    bool before = game.Paused;
+                    web.BrowserEscape();
+                    yield return 0.6f;
+                    bool paused = game.Paused;
+                    GameViewShot("webesc-paused.png");
+                    web.BrowserEscape();
+                    yield return 0.6f;
+                    Check(!before && paused && !game.Paused && Camera.main != null && Camera.main.enabled,
+                          $"a passed-on Esc pauses the game as Esc does (paused {paused}), and another resumes it (paused {game.Paused})");
+                }
+            }
             else if (part == "upgrades")
             {
                 // The Upgrade kiosk's counter, the save as after mission 2 with 1,000 more banked.
