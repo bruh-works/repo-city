@@ -3573,7 +3573,7 @@ namespace RepoCity.EditorTools
                   "in an open ring Shift (RT) is the push's: it doesn't sprint or boost there");
             GameViewShot("run-ring.png");
             yield return 0.6f;
-            int shiftedSounds = GameSounds.Count("shifted");
+            int stingsBefore = GameMusic.StingCount;
             runs.TestHold = true;
             Time.timeScale = 4f;
             yield return 0.6f;
@@ -3611,9 +3611,9 @@ namespace RepoCity.EditorTools
             float holdAtFull = session.Hold;
             Check(session.State == RunState.Extracting && session.Charged && holdAtFull < session.HoldTarget * 0.5f &&
                   shiftHud.ShiftBarText.StartsWith("SHIFTED") && shiftHud.ShiftBarDrawn > 0.99f && runs.Said.Contains("push.full") &&
-                  GameSounds.Count("shifted") > shiftedSounds && runs.Prompt.Contains("Stay in the ring"),
-                  $"held for a third of the push, the bar is full ({holdAtFull:0.0} s in): \"{shiftHud.ShiftBarText}\", a sound, and his " +
-                  $"\"{StoryLines.Get("push.full")}\"");
+                  GameMusic.StingCount > stingsBefore && GameMusic.LastSting == $"full.{game.Real.Manifest?.slug}" && runs.Prompt.Contains("Stay in the ring"),
+                  $"held for a third of the push, the bar is full ({holdAtFull:0.0} s in): \"{shiftHud.ShiftBarText}\", its sting ({GameMusic.LastSting}: a rise to the " +
+                  $"city's SHIFT note), and his \"{StoryLines.Get("push.full")}\"");
             GameViewShot("run-shifted.png");
             for (int i = 0; i < 120 && session.State != RunState.Success && session.State != RunState.Hub; i++) yield return 0.1f;
             Time.timeScale = 1f;
@@ -3692,7 +3692,8 @@ namespace RepoCity.EditorTools
                   $"Shift: his hand to hers, palm to palm in a handshake ({apart * 100f:0} cm apart), and she counts it down: \"{StoryLines.Get("vela.shift.go.count")}\"");
             GameViewShot("shift-handshake.png");
             for (int i = 0; i < 60 && runs.ShiftScene != "gone"; i++) yield return 0.1f;
-            Check(runs.ShiftScene == "gone" && gameHud.Fade > 0.99f, "on her last word the screen glitches and goes black");
+            Check(runs.ShiftScene == "gone" && gameHud.Fade > 0.99f && GameMusic.LastSting == "shift.toronto",
+                  $"on her last word the screen glitches and goes black, with the shift's sting into Toronto's key ({GameMusic.LastSting})");
             yield return WaitActive(session, player);
             Check(session.State == RunState.Active && session.Mission?.id == "m1" && game.InRealCity && !player.Posed && runs.HerHand.Weight == 0f,
                   "and he's in Toronto on mission 1");
@@ -3874,6 +3875,58 @@ namespace RepoCity.EditorTools
             else Check(false, "the contract's fix opens an uplink");
             RunDirector.NudgeChance = 2f / 3f;
             RunDirector.HomeChance = 0.5f;
+        }
+
+        // The music (the user's Nov 26 amendments, item 4): the main theme on the plaza (80 bars, about 3:33); on a trip to
+        // Toronto its own theme, calm, loaded with the city (the two arrangements the same length, in step); home again, the
+        // main theme; on a contract run there, the full arrangement; the stings (the shift, the SHIFT bar, coming home).
+        static IEnumerator MusicChecks(RepoCityGame game, PlayerController player, FieldInfo interiorField)
+        {
+            var runs = game.Runs;
+            var session = runs.Session;
+            var music = game.Music;
+            var d = runs.Store.Data;
+            yield return 2.0f;
+            var theme = music.PlayingClip;
+            Check(music.Playing == "hub" && theme != null && Mathf.Abs(theme.length - 213.33f) < 0.5f,
+                  $"on the plaza, the main theme ({music.Playing}: {theme?.length:0.0} s, 80 bars at 90 bpm)");
+            MissionBook.Complete(d, MissionBook.Get("m1"));
+            d.extractions = 1;
+            runs.Store.Save();
+            runs.RefreshTerminals();
+            yield return OpenDispatch(game, player);
+            runs.DispatchTravel("toronto");
+            for (int i = 0; i < 120 && !(game.InRealCity && music.Playing == "city"); i++) yield return 0.25f;
+            yield return 2.5f;
+            var calm = music.CityCalm;
+            var full = music.CityFull;
+            Check(music.Playing == "city" && music.CitySlug == "toronto" && music.CitySounding && music.FullWeight < 0.01f && calm != null && full != null &&
+                  Mathf.Abs(calm.length - full.length) < 0.01f && Mathf.Abs(calm.length - 53.33f) < 0.2f && GameMusic.LastSting == "shift.toronto",
+                  $"a trip to Toronto: the shift's sting into its key, then Toronto's own theme, calm (Travel), loaded with the city: " +
+                  $"calm {calm?.length:0.00} s and full {full?.length:0.00} s, the same length");
+            yield return 0.5f;
+            int home = game.Real.Doors.Count > 0 ? game.Real.Doors[0].repoIndex : -1;
+            game.StartCoroutine(game.ShiftFromRepo(null, home));
+            for (int i = 0; i < 120 && (game.InRealCity || player.Frozen); i++) yield return 0.25f;
+            yield return 2.5f;
+            Check(!game.InRealCity && music.Playing == "hub" && !music.CitySounding, $"home again, the main theme ({music.Playing})");
+            yield return OpenDispatch(game, player);
+            runs.DispatchChoose("toronto");
+            yield return WaitActive(session, player);
+            yield return 2.5f;
+            Check(music.Playing == "city" && music.CitySlug == "toronto" && music.FullWeight > 0.99f,
+                  $"a contract run in Toronto: its theme's full arrangement ({music.FullWeight:0.00}), and it was loaded already");
+            runs.Squad.Clear();
+            runs.Squad.enabled = false;
+            yield return FixFirstContract(game, player, interiorField);
+            for (int i = 0; i < 20 && !runs.MarkerShown; i++) yield return 0.25f;
+            if (runs.MarkerShown)
+            {
+                var exit = runs.Exits[0];
+                yield return ExtractAt(game, player, exit);
+                Check(session.End == RunEnd.Extracted && GameMusic.LastSting == "home", $"extracted: the sting of coming home ({GameMusic.LastSting}: the whole motif in A minor)");
+            }
+            else Check(false, "the contract's fix opens an uplink");
         }
 
         // Into an uplink's ring, holding Shift with time at 4x, until the run is extracted and its report filed.
@@ -4144,6 +4197,7 @@ namespace RepoCity.EditorTools
             else if (part == "entry") yield return EntryChecks(game, player, interiorField);
             else if (part == "shift") yield return ShiftSceneChecks(game, player);
             else if (part == "progress") yield return ProgressChecks(game, player, interiorField);
+            else if (part == "music") yield return MusicChecks(game, player, interiorField);
             else if (part == "push")
             {
                 // The push on a held Shift (the Nov 26 amendments): mission 1 on a fresh save, its crack fixed, then the ring.
@@ -5434,8 +5488,10 @@ namespace RepoCity.EditorTools
                           $"on the run the minimap is up, and its waypoint mark is the full map's waypoint (\"{wp?.label}\"), {off:0.0} degrees off its bearing " +
                           "with the map turned to the camera");
                 }
-                Check(runs.TutorialStep == "tut.beacon" && game.RunHudText.Contains("TIP") && game.Music.Playing == "run",
-                      $"in mission 1 the hint says to follow the red beacon, and the run's music plays ({game.Music.Playing})");
+                for (int i = 0; i < 40 && game.Music.Playing != "city"; i++) yield return 0.25f; // (Toronto's own theme loads with the city)
+                Check(runs.TutorialStep == "tut.beacon" && game.RunHudText.Contains("TIP") && game.Music.Playing == "city" && game.Music.CitySlug == "toronto",
+                      $"in mission 1 the hint says to follow the red beacon, and Toronto's own theme plays ({game.Music.Playing}, {game.Music.CitySlug}, " +
+                      $"{game.Music.FullWeight:0.00} of the way to its full arrangement)");
                 // Mission 1's first dome gets Contribution Man's warning (once ever).
                 var domeAt = player.transform.position + player.transform.forward * 40f;
                 runs.Field.Spawn(domeAt, 5f);

@@ -111,6 +111,14 @@ namespace RepoCity
             float r0 = s.Remaining;
             yield return new WaitForSecondsRealtime(1f);
             RunLog("DEPLOYED", $"{{\"run\":{s.RunId},\"state\":\"{s.State}\",\"length\":{F(s.Length)},\"clockMoved\":{(s.Remaining < r0 ? "true" : "false")},\"panel\":\"{Esc(game.RunHudText.Replace("\n", " / "))}\"}}");
+            // Toronto's own theme (the Nov 26 amendments): the browser fetches its calm and full arrangements from
+            // StreamingAssets/Music and decodes them, and the full one is up while the run's on. ("sounding" can be false in
+            // a headless tour: a browser holds sound till a click.)
+            var music = game.Music;
+            for (float w = 0f; music != null && music.Playing != "city" && w < 12f; w += 0.25f) yield return new WaitForSecondsRealtime(0.25f);
+            RunLog("MUSIC_CITY", $"{{\"playing\":\"{music?.Playing}\",\"city\":\"{music?.CitySlug}\",\"calm\":{F(music != null && music.CityCalm != null ? music.CityCalm.length : 0f)}," +
+                                 $"\"full\":{F(music != null && music.CityFull != null ? music.CityFull.length : 0f)},\"weight\":{F(music != null ? music.FullWeight : 0f)}," +
+                                 $"\"sounding\":{B(music != null && music.CitySounding)}}}");
             // The run's first contract, repaired (a repair outside the contracts wouldn't open the exit).
             var contract = s.Contracts.Count > 0 ? s.Contracts[0].Def : null;
             s.Bus.Raise(new RepoCity.Run.BugFixed { runId = s.RunId, repoId = contract?.repo ?? "web-test", issue = contract?.issue ?? "#0 web test" });
@@ -584,13 +592,14 @@ namespace RepoCity
             yield return new WaitForSecondsRealtime(1.2f);
         }
 
-        // 8. The music free roam plays (a browser holds sound until a click, so "sounding" can be false in a headless
-        // tour), then the opening film from StreamingAssets in URL mode: it loads, plays a few seconds with its subtitles
+        // 8. The music free roam plays (Toronto's own theme on its calm arrangement; a browser holds sound until a click,
+        // so "sounding" can be false in a headless tour), then the opening film from StreamingAssets in URL mode: it loads, plays a few seconds with its subtitles
         // while the music waits, and skips.
         IEnumerator FilmTest(RepoCityGame game)
         {
             var music = game.Music;
-            RunLog("MUSIC", $"{{\"playing\":\"{music?.Playing}\",\"sounding\":{(music != null && music.Sounding ? "true" : "false")}}}");
+            RunLog("MUSIC", $"{{\"playing\":\"{music?.Playing}\",\"sounding\":{(music != null && music.Sounding ? "true" : "false")},\"city\":\"{music?.CitySlug}\"," +
+                            $"\"citySounding\":{B(music != null && music.CitySounding)},\"weight\":{F(music != null ? music.FullWeight : 0f)}}}");
             StartCoroutine(OpeningFilm.Play());
             float t0 = Time.realtimeSinceStartup;
             while ((OpeningFilm.Current == null || !OpeningFilm.Current.Started) && OpeningFilm.Active && Time.realtimeSinceStartup - t0 < 12f) yield return null;

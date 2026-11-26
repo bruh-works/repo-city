@@ -1,6 +1,6 @@
-// Repo City's music: three loops, our own songs, written as BeepBox song JSON (the format of johnnesky/beepbox's
-// Song.toJsonObject) and rendered by make-music.mjs with BeepBox's own synth.
-// - hub: Repo City's plaza. Night, calm, the Hum under everything.
+// Repo City's first loops, our own songs, written as BeepBox song JSON (the format of johnnesky/beepbox's
+// Song.toJsonObject) and rendered by make-music.mjs with BeepBox's own synth. The plaza's is the main theme now, and each
+// city has its own (cities.mjs); these two stay as the fallback in a city whose own music hasn't loaded.
 // - roam: free roam in the real cities. Walking pace, curious.
 // - run: a mission's clock. Driving, a little afraid.
 // Every song is 16 bars of 4/4 with 4 steps a beat; notes are written as names ("A3") and steps from the bar's start.
@@ -74,31 +74,6 @@ const stab = (vol = 50) => ({
 });
 const noise = (vol = 60, out = -3) => ({ type: 'noise', wave: 'white', volume: vol, effects: ['reverb'], reverb: 20, fadeInSeconds: 0, fadeOutTicks: out, envelopes: [] });
 
-// ---------- hub: A minor, 78 bpm, two bars a chord ----------
-function hub() {
-  const chords = [
-    ['A3', 'C4', 'E4'], ['F3', 'A3', 'C4'], ['G3', 'C4', 'E4'], ['G3', 'B3', 'D4'],
-    ['A3', 'C4', 'E4'], ['F3', 'A3', 'C4'], ['F3', 'A3', 'D4'], ['E3', 'G#3', 'B3'],
-  ];
-  const roots = ['A1', 'F1', 'C2', 'G1', 'A1', 'F1', 'D2', 'E2'];
-  const up = c => c.map(x => p(x) + 12);
-  return song(78, [
-    channel('pitch', pad(60), i => [n(chords[i >> 1], 0, 16, 70, i % 2 === 0 ? 70 : 55)]),
-    channel('pitch', arp(45), i => {
-      const c = up(chords[i >> 1]);
-      const order = i % 2 === 0 ? [0, 1, 2, 1, 0, 1, 2, 1] : [0, 2, 1, 2, 0, 2, 1, 2];
-      return order.map((k, j) => n(c[k], j * 2, 2, j % 2 === 0 ? 60 : 40));
-    }),
-    channel('pitch', bass(90, 'triangle', 500, 48), i => [n(roots[i >> 1], 0, i % 2 === 0 ? 12 : 16, 85, i % 2 === 0 ? 70 : 50)]),
-    channel('pitch', blip(30), i => {
-      // A sparse high "data" figure every other bar, from the chord.
-      if (i % 4 !== 1 && i % 4 !== 3) return [];
-      const c = up(chords[i >> 1]).map(x => x + 12);
-      return i % 4 === 1 ? [n(c[2], 10, 1, 60), n(c[1], 12, 1, 50)] : [n(c[0], 6, 1, 55), n(c[2], 8, 1, 45), n(c[1], 14, 1, 35)];
-    }),
-  ]);
-}
-
 // ---------- roam: D minor, 92 bpm, a chord a bar ----------
 function roam() {
   const chords = [
@@ -169,4 +144,4 @@ function run() {
   ]);
 }
 
-export const songs = { hub, roam, run };
+export const songs = { roam, run };

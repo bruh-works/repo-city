@@ -80,7 +80,7 @@ No code copied; our code follows these designs and says so where it does.
 
 | What | From | License |
 | --- | --- | --- |
-| The three loops: the hub, free roam and a mission's run | Our own songs (`Tools/music/songs.mjs`), rendered to WAV by the synth of [johnnesky/beepbox](https://github.com/johnnesky/beepbox) (its `synth/` source at commit 355e510, in `Tools/music/beepbox`; the tool doesn't ship, only the WAVs) | BeepBox: MIT |
+| The main theme (the title, the plaza and these credits), a theme for each of the eight cities in a calm and a full arrangement, and the stings (the shift out of Dispatch, the SHIFT bar full, coming home); free roam's and a run's first loops, kept as the fallback | Our own songs (`Tools/music/cities.mjs` and `songs.mjs`), rendered by the synth of [johnnesky/beepbox](https://github.com/johnnesky/beepbox) (its `synth/` source at commit 355e510, in `Tools/music/beepbox`; the tool doesn't ship, only the WAV and Ogg files) | BeepBox: MIT |
 
 ## Opening film
 

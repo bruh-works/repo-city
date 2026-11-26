@@ -1,21 +1,6 @@
 {
   "about": "Repo City's warning sounds: our own synth settings, in chr15m/jsfxr's parameter names (sfxr: wave_type 0 square, 1 sawtooth, 2 sine, 3 noise; the rest on 0..1, signed ones on -1..1). make-sounds.mjs renders each one to Assets/RepoCity/Resources/Sounds/<name>.wav, 44.1 kHz 16-bit mono. Left-out settings keep jsfxr's defaults.",
   "sounds": {
-    "shiftout": {
-      "for": "Vela's last word at Dispatch: the screen glitches out to the city. A falling, buzzing sweep.",
-      "wave_type": 1,
-      "p_base_freq": 0.62, "p_freq_limit": 0.08, "p_freq_ramp": -0.32,
-      "p_vib_strength": 0.35, "p_vib_speed": 0.7,
-      "p_env_attack": 0, "p_env_sustain": 0.22, "p_env_punch": 0.3, "p_env_decay": 0.45,
-      "p_lpf_freq": 0.75, "p_hpf_freq": 0.06, "sound_vol": 0.22
-    },
-    "shifted": {
-      "for": "The push's SHIFT bar is full (Nov 26): a bright rise and a ping.",
-      "wave_type": 0, "p_duty": 0.45,
-      "p_base_freq": 0.36, "p_arp_mod": 0.5, "p_arp_speed": 0.55,
-      "p_env_attack": 0, "p_env_sustain": 0.26, "p_env_punch": 0.4, "p_env_decay": 0.42,
-      "p_hpf_freq": 0.05, "sound_vol": 0.3
-    },
     "spotted": {
       "for": "An Overwriter has seen Repo Man and gives chase: a sharp two-note rise.",
       "wave_type": 0, "p_duty": 0.3,

@@ -91,6 +91,7 @@ namespace RepoCity.Run
             ShiftCount = count;
             string city = dispatchChosen != null ? dispatchChosen.name : "the city";
             testShiftGo = testShiftBack = false;
+            game.Music?.Prefetch(dispatchChosen?.slug); // (the city's own music starts loading now)
             ShiftScene = "reach";
             ShiftTakes = false;
             game.Comm?.Interrupt(); // (nothing of his over hers)
@@ -216,7 +217,7 @@ namespace RepoCity.Run
                 PlaceBubble();
                 yield return null;
             }
-            GameSounds.Play("shiftout");
+            game.Music?.Sting($"shift.{dispatchChosen?.slug}"); // (-ty SHIFT, into the city's key)
             for (float t = 0f; t < 0.45f; t += GameClock.UnscaledDelta)
             {
                 Aim(k, meet, 0f, GestureMotion(countTime + t));

@@ -1,13 +1,16 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Networking;
 
 namespace RepoCity
 {
     /// <summary>
-    /// The music: three loops of our own (Resources/Music, rendered by Tools/music with johnnesky/beepbox's synth, MIT).
-    /// "hub" in Repo City and on the title screen (quieter there), "roam" in a real city with no clock, "run" while a
-    /// mission's clock runs. Two sources crossfade over two seconds when the place changes. Quiet while the opening film
-    /// plays. The pause menu turns it off and on (remembered on this device).
+    /// The music, our own songs (rendered by Tools/music with johnnesky/beepbox's synth, MIT). "hub", the main theme, in
+    /// Repo City and on the title screen (quieter there); in a real city, that city's own theme (its calm arrangement on
+    /// Travel and leads, its full one through a run, cross-fading in time), or "roam" and "run" (Resources/Music) until
+    /// it's loaded or where it can't be. Two sources crossfade over two seconds when the place changes. The stings (the
+    /// shift, the SHIFT bar, coming home) play over it. The pause menu turns it all off and on (remembered on this device).
     /// </summary>
     public class GameMusic : MonoBehaviour
     {
@@ -23,6 +26,30 @@ namespace RepoCity
         readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
         int current;
         string playing = "";
+
+        // A city's own theme (the user's Nov 26 amendments): the calm and full arrangements of one song, the same length,
+        // playing together on their own two sources, the full one up while a run's under way (Deploy to home), the calm
+        // one on Travel and leads. Loaded from StreamingAssets/Music with the city's download; till it's in (or where it
+        // can't load, as in a browser that can't decode Ogg), "roam" and "run" play as before.
+        readonly AudioSource[] city = new AudioSource[2]; // calm, full
+        AudioSource stingSource;
+        string citySlug = "", cityLoading = "", cityFailed = "";
+        float cityLevel, fullWeight;
+        /// <summary>How long the cross-fade between a city's calm and full arrangements takes (seconds), and how loud the
+        /// stings play (of full).</summary>
+        public const float CityCrossSeconds = 1.5f, StingLevel = 0.55f;
+        /// <summary>For tests: the city whose theme is loaded ("" none), its clips, how far it's on its full arrangement
+        /// (0 calm .. 1 full), and whether it's playing and heard.</summary>
+        public string CitySlug => citySlug;
+        public AudioClip CityCalm => city[0] != null ? city[0].clip : null;
+        public AudioClip CityFull => city[1] != null ? city[1].clip : null;
+        public float FullWeight => fullWeight;
+        public bool CitySounding => city[0] != null && city[0].isPlaying && cityLevel > 0.001f;
+        /// <summary>For tests: the clip on the loop playing now (none for a city's own theme, which is on its own sources).</summary>
+        public AudioClip PlayingClip => sources[current] != null ? sources[current].clip : null;
+        /// <summary>For tests: the last sting asked for, and how many have been.</summary>
+        public static string LastSting { get; private set; } = "";
+        public static int StingCount { get; private set; }
 
         /// <summary>The loop playing now ("hub", "roam", "run"; "" when quiet).</summary>
         public string Playing => playing;
@@ -55,6 +82,102 @@ namespace RepoCity
                 s.ignoreListenerPause = true;
                 sources[i] = s;
             }
+            for (int i = 0; i < city.Length; i++)
+            {
+                var s = gameObject.AddComponent<AudioSource>();
+                s.loop = true;
+                s.playOnAwake = false;
+                s.spatialBlend = 0f;
+                s.volume = 0f;
+                s.ignoreListenerPause = true;
+                city[i] = s;
+            }
+            stingSource = gameObject.AddComponent<AudioSource>();
+            stingSource.playOnAwake = false;
+            stingSource.spatialBlend = 0f;
+            stingSource.ignoreListenerPause = true;
+        }
+
+        /// <summary>A sting (Resources/Music/Stings): "shift.&lt;city&gt;" (Vela's last word, into that city's key),
+        /// "full.&lt;city&gt;" (the SHIFT bar full there) or "home" (an extraction). Not with the music off.</summary>
+        public void Sting(string name)
+        {
+            LastSting = name ?? "";
+            StingCount++;
+            if (!On || stingSource == null || string.IsNullOrEmpty(name)) return;
+            if (!clips.TryGetValue("sting:" + name, out var clip)) clips["sting:" + name] = clip = Resources.Load<AudioClip>("Music/Stings/" + name);
+            if (clip != null) stingSource.PlayOneShot(clip, StingLevel);
+        }
+
+        /// <summary>Starts loading a city's own theme, if it isn't already (Vela's shift asks as she counts down; arriving
+        /// there, it's asked anyway).</summary>
+        public void Prefetch(string slug)
+        {
+            if (string.IsNullOrEmpty(slug) || slug == citySlug || slug == cityLoading || slug == cityFailed) return;
+            StartCoroutine(LoadCity(slug));
+        }
+
+        // The city he's in has its theme in.
+        bool CityReady => citySlug.Length > 0 && city[0].clip != null && city[1].clip != null && game != null && game.InRealCity &&
+                          game.Real != null && game.Real.Manifest != null && game.Real.Manifest.slug == citySlug;
+
+        IEnumerator LoadCity(string slug)
+        {
+            cityLoading = slug;
+            var got = new AudioClip[2];
+            for (int k = 0; k < 2; k++)
+            {
+                string file = $"Music/{slug}.{(k == 0 ? "calm" : "full")}.ogg";
+                string url = Application.streamingAssetsPath + "/" + file;
+                if (!url.Contains("://")) url = new System.Uri(url).AbsoluteUri; // the editor and desktop: a file path
+                using (var req = UnityWebRequestMultimedia.GetAudioClip(url, AudioType.OGGVORBIS))
+                {
+                    req.timeout = 30;
+                    yield return req.SendWebRequest();
+                    if (req.result == UnityWebRequest.Result.Success) got[k] = DownloadHandlerAudioClip.GetContent(req);
+                    if (got[k] != null)
+                        for (float t = 0f; got[k].loadState == AudioDataLoadState.Loading && t < 20f; t += GameClock.UnscaledDelta) yield return null;
+                    if (got[k] != null && got[k].loadState == AudioDataLoadState.Failed) { Destroy(got[k]); got[k] = null; }
+                    if (got[k] == null) Debug.LogWarning($"Repo City: no music for {slug} ({file}: {req.error}); roam and run play there");
+                }
+                if (got[k] == null) break;
+            }
+            if (cityLoading != slug) { foreach (var c in got) if (c != null) Destroy(c); yield break; } // (another city's since)
+            cityLoading = "";
+            if (got[0] == null || got[1] == null) { cityFailed = slug; foreach (var c in got) if (c != null) Destroy(c); yield break; }
+            for (int k = 0; k < 2; k++)
+            {
+                city[k].Stop();
+                if (city[k].clip != null) Destroy(city[k].clip);
+                city[k].clip = got[k];
+            }
+            citySlug = slug;
+            cityLevel = 0f;
+        }
+
+        // A city's theme on its two sources, in step, from the top, on the arrangement the moment wants.
+        void StartCity(float full)
+        {
+            fullWeight = full;
+            city[0].Play();
+            city[1].Play();
+            city[1].timeSamples = city[0].timeSamples;
+        }
+
+        // Each frame: the city he's in loads; its two arrangements come in and out with the rest, and cross-fade in time.
+        void UpdateCity()
+        {
+            string slug = game != null && game.InRealCity && game.Real != null && game.Real.Manifest != null ? game.Real.Manifest.slug : "";
+            if (slug.Length > 0) Prefetch(slug);
+            bool on = playing == "city";
+            var session = game != null && game.Runs != null ? game.Runs.Session : null;
+            float wantFull = session != null && session.InRun ? 1f : 0f;
+            if (on && city[0].clip != null && !city[0].isPlaying) StartCity(wantFull);
+            cityLevel = Mathf.MoveTowards(cityLevel, on ? Volume * Duck : 0f, GameClock.UnscaledDelta / FadeSeconds * Volume);
+            fullWeight = Mathf.MoveTowards(fullWeight, wantFull, GameClock.UnscaledDelta / CityCrossSeconds);
+            city[0].volume = cityLevel * (1f - fullWeight);
+            city[1].volume = cityLevel * fullWeight;
+            if (!on && cityLevel <= 0.001f && city[0].isPlaying) { city[0].Stop(); city[1].Stop(); }
         }
 
         string Want()
@@ -62,6 +185,7 @@ namespace RepoCity
             if (game == null || OpeningFilm.Active || !On) return "";
             if (Override != null) return Override;
             if (!game.Started) return "hub";
+            if (CityReady) return "city"; // (on its own two sources: UpdateCity)
             var session = game.Runs != null ? game.Runs.Session : null;
             if (session != null && session.ClockRunning) return "run";
             return game.InRealCity ? "roam" : "hub";
@@ -75,7 +199,8 @@ namespace RepoCity
                 playing = want;
                 if (want.Length > 0)
                 {
-                    if (!clips.TryGetValue(want, out var clip)) clips[want] = clip = Resources.Load<AudioClip>("Music/" + want);
+                    // ("theme": the main theme from its top, for the credits; "city": none here, the city's own sources play)
+                    if (!clips.TryGetValue(want, out var clip)) clips[want] = clip = want == "city" ? null : Resources.Load<AudioClip>("Music/" + (want == "theme" ? "hub" : want));
                     current = 1 - current;
                     var s = sources[current];
                     s.clip = clip;
@@ -91,6 +216,7 @@ namespace RepoCity
                 s.volume = Mathf.MoveTowards(s.volume, target, step);
                 if (i != current && s.isPlaying && s.volume <= 0.001f) s.Stop();
             }
+            UpdateCity();
         }
     }
 }

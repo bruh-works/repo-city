@@ -438,7 +438,7 @@ namespace RepoCity.Run
                     if (!wasCharged && !saidFull)
                     {
                         saidFull = true;
-                        GameSounds.Play("shifted");
+                        game.Music?.Sting($"full.{game.Real.Manifest?.slug}"); // (a rise to this city's SHIFT note)
                         game.Comm?.CutIf("push.letgo");
                         Say("push.full", 3f, 0f, () => Session.State == RunState.Extracting);
                     }

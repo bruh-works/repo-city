@@ -902,6 +902,7 @@ namespace RepoCity.Run
 
         void OnChanged(RunState state)
         {
+            if (state == RunState.Success) game.Music?.Sting("home"); // (the whole motif in A minor: coming home)
             if (state == RunState.Success || state == RunState.Failed) StartCoroutine(ReturnHome());
         }
 

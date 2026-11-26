@@ -41,8 +41,8 @@ namespace RepoCity
         /// <summary>How long a line takes to cross the screen, bottom to top (seconds).</summary>
         public const float CrossSeconds = 9f;
         const float FadeIn = 1.2f, OpenHold = 3.5f, CloseHold = 4f, FadeOut = 1.4f, SkipFade = 0.6f, EdgeFade = 110f;
-        /// <summary>The song under it, one of the game's own loops (GameMusic).</summary>
-        public const string Song = "roam";
+        /// <summary>The song under it: the main theme from its top (GameMusic's "theme"; it carries on if the roll's longer).</summary>
+        public const string Song = "theme";
         /// <summary>The blur: which of the city texture's mip levels it's drawn from (half-size texture, so about 1/20).</summary>
         public const float BlurLevel = 3.7f;
         const float DriftDegrees = 1.6f, DriftHeight = 36f, DriftRise = 0.06f, DriftBack = 24f, DriftPitch = 3f;
