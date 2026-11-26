@@ -171,9 +171,45 @@ namespace RepoCity
             arrived = false;
         }
 
+        /// <summary>
+        /// Held at a spot of the kiosk's floor (its own frame), facing Repo Man: Vela at the counter's edge for the shift
+        /// (the user's Nov 26 amendments). She steps there and stays, not working; null lets her go back to her rounds.
+        /// </summary>
+        public Vector3? PoseAt
+        {
+            get => poseAt;
+            set { poseAt = value; arrived = false; }
+        }
+        Vector3? poseAt;
+        /// <summary>Standing on her posed spot.</summary>
+        public bool Posed => poseAt.HasValue && arrived;
+
         void Step()
         {
             var t = transform;
+            if (poseAt.HasValue)
+            {
+                var to0 = poseAt.Value - t.localPosition;
+                to0.y = 0f;
+                float dist0 = to0.magnitude;
+                if (!arrived && dist0 > 0.02f)
+                {
+                    t.localPosition += to0 / dist0 * Mathf.Min(dist0, WalkSpeed * Time.deltaTime);
+                    Character?.SetMotion(WalkSpeed * 0.6f, true);
+                }
+                else
+                {
+                    arrived = true;
+                    t.localPosition = poseAt.Value;
+                    Character?.SetMotion(0f, true);
+                }
+                if (player != null)
+                {
+                    var at0 = t.parent.InverseTransformPoint(player.position) - t.localPosition;
+                    Face(Mathf.Atan2(at0.x, at0.z) * Mathf.Rad2Deg);
+                }
+                return;
+            }
             var target = stations[station];
             var to = target - t.localPosition;
             to.y = 0f;

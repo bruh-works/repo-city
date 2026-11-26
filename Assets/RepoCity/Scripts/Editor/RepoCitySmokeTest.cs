@@ -112,6 +112,9 @@ namespace RepoCity.EditorTools
             {
                 inner.Clear();
                 steps = Trailer.Length > 0 ? TrailerSteps(Trailer) : Part.Length > 0 ? PartSteps(Part) : CameraOnly ? CameraSteps() : Steps();
+                // At Vela's shift (Dispatch), Shift is pressed for him as soon as it takes: the scene still plays. (The
+                // "shift" part checks the scene with its own presses.)
+                RunDirector.AutoShift = true;
                 wakeAt = 0;
                 wakeGame = 0f;
                 passed = failed = 0;
@@ -208,6 +211,8 @@ namespace RepoCity.EditorTools
             File.WriteAllText(ResultPath, report.ToString());
             steps = null;
             inner.Clear();
+            RunDirector.AutoShift = false;
+            RunDirector.RehearseTouch = 0f;
             CameraRide.PadFrameMs = 0;
             if (Trailer.Length > 0) TrailerCleanup();
             SessionState.SetBool(CameraFlag, false);
@@ -3613,6 +3618,158 @@ namespace RepoCity.EditorTools
             runs.TestHold = false;
         }
 
+        // Vela's shift at Dispatch (the user's Nov 26 amendments, items 1 and 3). On a fresh save, mission 1 (the first deploy
+        // ever: a handshake, all of it): the two-shot across the counter (side on, both waist up, no blur), her hand out and
+        // her ask, Shift not taking till she's asked; Esc ("not yet") back to the counter with nothing taken; then again, her
+        // waiting line after 12 s, his hand to hers, the glyphs, her countdown and the black, and mission 1 under way. Then,
+        // the story on: each other gesture rehearsed (palm to palm, a fist bump, a high five, mission 8's handshake), Shift
+        // taking as soon as her hand's out.
+        static IEnumerator ShiftSceneChecks(RepoCityGame game, PlayerController player)
+        {
+            var runs = game.Runs;
+            var session = runs.Session;
+            var k = runs.DispatchKiosk;
+            var keeper = k.Keeper;
+            var menu = UnityEngine.Object.FindAnyObjectByType<MainMenu>();
+            var gameHud = UnityEngine.Object.FindAnyObjectByType<GameHud>();
+            RunDirector.AutoShift = false;
+            yield return OpenDispatch(game, player);
+            var spot = player.transform.position;
+            runs.DispatchStory();
+            for (int i = 0; i < 60 && runs.ShiftScene != "ask"; i++) yield return 0.1f;
+            yield return 0.3f;
+            var cam = Camera.main;
+            bool takesEarly = runs.ShiftTakes;
+            Vector3 View(Vector3 at) => cam.WorldToViewportPoint(at);
+            bool InFrame(Vector3 v) => v.z > 0f && v.x > 0.03f && v.x < 0.97f && v.y > 0.03f && v.y < 0.97f;
+            var his = player.transform.position;
+            var hers = keeper.transform.position;
+            var blur = FocusBlur.Of(cam);
+            Check(runs.ShiftScene == "ask" && runs.ShiftGesture == RunDirector.Gesture.Handshake && runs.ShiftAsk == "vela.shift.ask.first" &&
+                  runs.ShiftCount == "vela.shift.go.count" && session.State == RunState.Hub && !takesEarly,
+                  $"stamped, mission 1 (the first deploy ever) is a handshake: \"{StoryLines.Get("vela.shift.ask.first")}\", counted down with " +
+                  $"\"{StoryLines.Get("vela.shift.go.count")}\"; Shift doesn't take till she's asked");
+            Check(Mathf.Abs(Vector3.Dot(cam.transform.forward, k.transform.right)) > 0.9f && InFrame(View(his + Vector3.up * 1.3f)) &&
+                  InFrame(View(hers + Vector3.up * 1.3f)) && InFrame(View(his + Vector3.up * 1.0f)) && InFrame(View(his + Vector3.up * 1.75f)) &&
+                  (blur == null || blur.Target == 0f) && player.character.Body.enabled && (his - spot).magnitude > 0.4f,
+                  $"the camera's side on across the counter, both of them in it waist up (his head at {View(his + Vector3.up * 1.75f).y:0.00} up the " +
+                  $"picture, his waist at {View(his + Vector3.up * 1.0f).y:0.00}), no blur; he's stepped up to the counter ({(his - spot).magnitude:0.00} m)");
+            Check(runs.HerHand.Weight > 0.9f && (runs.HerHand.Palm - runs.HerHand.Target).magnitude < 0.06f &&
+                  Vector3.Dot(runs.HerHand.PalmNow, runs.HerHand.PalmFacing.normalized) > 0.8f && runs.HisHand.Weight < 0.05f,
+                  $"her hand's out over the counter for a handshake (her palm {(runs.HerHand.Palm - runs.HerHand.Target).magnitude * 100f:0} cm " +
+                  $"from its spot, facing his way; her arm {runs.HerHand.Length:0.00} m, her shoulder {(runs.HerHand.Shoulder - runs.ShiftMeet).magnitude:0.00} m " +
+                  $"from where they meet, his {(runs.HisHand.Shoulder - runs.ShiftMeet).magnitude:0.00} m); his isn't yet");
+            for (int i = 0; i < 80 && !runs.ShiftTakes; i++) yield return 0.1f;
+            yield return 0.2f;
+            string prompt = gameHud.PromptText;
+            Check(runs.ShiftTakes && runs.Said.Contains("vela.shift.ask.first") && prompt.StartsWith("Shift  SHIFT TO TORONTO") && prompt.Contains("Esc not yet"),
+                  $"once she's asked, Shift takes: \"{prompt}\"");
+            GameViewShot("shift-ask.png");
+            yield return 0.4f;
+            runs.ShiftScenePress(back: true);
+            for (int i = 0; i < 40 && runs.ShiftScene != ""; i++) yield return 0.1f;
+            yield return 0.4f;
+            Check(runs.ShiftScene == "" && runs.Said.Contains("vela.shift.cancel") && runs.DispatchOpen && runs.CounterOpen && session.State == RunState.Hub &&
+                  (player.transform.position - spot).magnitude < 0.3f && !player.character.Body.enabled && !player.Posed && runs.HerHand.Weight == 0f,
+                  $"Esc: \"{StoryLines.Get("vela.shift.cancel")}\", her hand comes down, and he's at the counter again where he stood, nothing deployed");
+
+            // Again: she waits, then his hand to hers.
+            runs.DispatchStory();
+            for (int i = 0; i < 60 && !runs.ShiftTakes; i++) yield return 0.1f;
+            int waitsBefore = runs.Said.FindAll(id => id == "vela.shift.wait").Count;
+            for (int i = 0; i < 160 && runs.Said.FindAll(id => id == "vela.shift.wait").Count == waitsBefore; i++) yield return 0.1f;
+            yield return 2.0f;
+            int waits = runs.Said.FindAll(id => id == "vela.shift.wait").Count - waitsBefore;
+            Check(waits == 1 && runs.ShiftScene == "ask", $"left hanging {RunDirector.ShiftWait:0} s after her ask, she says so, once: \"{StoryLines.Get("vela.shift.wait")}\"");
+            runs.ShiftScenePress();
+            for (int i = 0; i < 30 && runs.HisHand.Weight < 0.98f; i++) yield return 0.05f;
+            yield return 0.15f;
+            float apart = (runs.HisHand.Palm - runs.HerHand.Palm).magnitude;
+            Check(runs.ShiftScene == "count" && runs.HisHand.Weight > 0.95f && apart < 0.08f && runs.Said.Contains("vela.shift.go.count") &&
+                  Vector3.Dot(runs.HisHand.PalmNow, runs.HerHand.PalmNow) < -0.5f,
+                  $"Shift: his hand to hers, palm to palm in a handshake ({apart * 100f:0} cm apart), and she counts it down: \"{StoryLines.Get("vela.shift.go.count")}\"");
+            GameViewShot("shift-handshake.png");
+            for (int i = 0; i < 60 && runs.ShiftScene != "gone"; i++) yield return 0.1f;
+            Check(runs.ShiftScene == "gone" && gameHud.Fade > 0.99f, "on her last word the screen glitches and goes black");
+            yield return WaitActive(session, player);
+            Check(session.State == RunState.Active && session.Mission?.id == "m1" && game.InRealCity && !player.Posed && runs.HerHand.Weight == 0f,
+                  "and he's in Toronto on mission 1");
+            // Home again (Return to Repo City), and the story on, with mission 1 done.
+            game.SetPaused(true);
+            yield return 0.3f;
+            menu.ReturnPressed();
+            yield return 0.3f;
+            menu.AnswerReturn(true);
+            for (int i = 0; i < 80 && (session.State != RunState.Hub || game.InRealCity || player.Frozen); i++) yield return 0.25f;
+            yield return 1.0f;
+            var d = runs.Store.Data;
+            MissionBook.Complete(d, MissionBook.Get("m1"));
+            d.extractions = Mathf.Max(d.extractions, 1);
+            runs.Store.Save();
+            runs.RefreshTerminals();
+
+            // Each other gesture, rehearsed: the touch held a moment, then backed out of.
+            RunDirector.RehearseTouch = 1.4f;
+            yield return OpenDispatch(game, player);
+            foreach (var (what, gesture, shot) in new[]
+            {
+                ("story", RunDirector.Gesture.Palm, "shift-palm.png"),
+                ("contract", RunDirector.Gesture.FistBump, "shift-fist.png"),
+                ("travel", RunDirector.Gesture.HighFive, "shift-five.png"),
+                ("m8", RunDirector.Gesture.Handshake, "shift-last.png"),
+            })
+            {
+                if (what == "m8")
+                {
+                    foreach (var m in MissionBook.All) if (m.id != "m8") MissionBook.Complete(d, m);
+                    runs.Store.Save();
+                }
+                if (what == "contract") runs.DispatchChoose("toronto");
+                else if (what == "travel") runs.DispatchTravel("sydney");
+                else runs.DispatchStory();
+                for (int i = 0; i < 60 && runs.ShiftScene != "ask"; i++) yield return 0.1f;
+                for (int i = 0; i < 20 && runs.HerHand.Weight < 0.92f; i++) yield return 0.05f;
+                bool takes = runs.ShiftTakes;
+                string ask = runs.ShiftAsk;
+                runs.ShiftScenePress();
+                // The closest the hands come in the touch (a bump and a slap spring back), and how they face then.
+                float gap = float.MaxValue, hisOff = 0f, herOff = 0f;
+                bool facing = false;
+                for (int i = 0; i < 40 && runs.ShiftScene != "back" && runs.ShiftScene != ""; i++)
+                {
+                    if (runs.HisHand.Weight > 0.95f)
+                    {
+                        float now = (runs.HisHand.Palm - runs.HerHand.Palm).magnitude;
+                        if (now < gap)
+                        {
+                            gap = now;
+                            hisOff = (runs.HisHand.Palm - runs.HisHand.Target).magnitude;
+                            herOff = (runs.HerHand.Palm - runs.HerHand.Target).magnitude;
+                            facing = gesture == RunDirector.Gesture.FistBump ? Vector3.Dot(runs.HisHand.FingersNow, runs.HerHand.FingersNow) < -0.8f
+                                                                              : Vector3.Dot(runs.HisHand.PalmNow, runs.HerHand.PalmNow) < -0.5f;
+                        }
+                    }
+                    if (i == 6) GameViewShot(shot);
+                    yield return 0.05f;
+                }
+                Check(runs.ShiftGesture == gesture && takes && ask.StartsWith(gesture == RunDirector.Gesture.Palm ? "vela.shift.ask.sync." :
+                          gesture == RunDirector.Gesture.FistBump ? "vela.shift.ask.fist." : gesture == RunDirector.Gesture.HighFive ? "vela.shift.ask.five." : "vela.shift.ask.last") &&
+                      gap < (gesture == RunDirector.Gesture.FistBump ? 0.15f : 0.06f) && facing,
+                      $"{what}: a {gesture} (\"{StoryLines.Get(ask)}\"), Shift taking as soon as her hand's out; at the touch the hands come within " +
+                      $"{gap * 100f:0} cm, " + (gesture == RunDirector.Gesture.FistBump ? "knuckles to knuckles (each palm 6 cm behind its fist's front)" : "palm to palm") +
+                      $" (his palm {hisOff * 100f:0} cm off its mark, hers {herOff * 100f:0} cm; the meeting point {runs.ShiftMeet.y - k.transform.position.y:0.00} m up, " +
+                      $"{(runs.HisHand.Shoulder - runs.ShiftMeet).magnitude:0.00} m from his shoulder and {(runs.HerHand.Shoulder - runs.ShiftMeet).magnitude:0.00} m from " +
+                      $"hers; arms {runs.HisHand.Length:0.00} and {runs.HerHand.Length:0.00} m)");
+                for (int i = 0; i < 60 && runs.ShiftScene != ""; i++) yield return 0.1f;
+                yield return 0.3f;
+            }
+            RunDirector.RehearseTouch = 0f;
+            Check(runs.DispatchOpen && session.State == RunState.Hub, "each rehearsal ends back at the counter, nothing deployed");
+            runs.DispatchClose();
+            for (int i = 0; i < 20 && (runs.DispatchOpen || player.Frozen); i++) yield return 0.25f;
+            RunDirector.AutoShift = true;
+        }
+
         // Into an uplink's ring, holding Shift with time at 4x, until the run is extracted and its report filed.
         static IEnumerator ExtractAt(RepoCityGame game, PlayerController player, RunDirector.Exit exit, bool checkHold = false)
         {
@@ -3879,6 +4036,7 @@ namespace RepoCity.EditorTools
                 }
             }
             else if (part == "entry") yield return EntryChecks(game, player, interiorField);
+            else if (part == "shift") yield return ShiftSceneChecks(game, player);
             else if (part == "push")
             {
                 // The push on a held Shift (the Nov 26 amendments): mission 1 on a fresh save, its crack fixed, then the ring.
@@ -5067,13 +5225,16 @@ namespace RepoCity.EditorTools
                 GameViewShot("dispatch-counter.png");
                 {
                     // Her voice (Sloane's, the user's pick): every one of her lines recorded (her 24 send-offs by mission and
-                    // city too, Nov 26), and her greeting playing now.
+                    // city too, Nov 26), and her greeting playing now. Her shift lines (Nov 26 amendments) wait for the
+                    // user's go-ahead on their recordings; until then they're words in her bubble.
                     var hers = new List<string>();
-                    foreach (var id in StoryLines.Ids) if (StoryLines.IsKeepers(id) == "Vela") hers.Add(id);
+                    var shiftWaiting = new List<string>();
+                    foreach (var id in StoryLines.Ids)
+                        if (StoryLines.IsKeepers(id) == "Vela") (id.StartsWith("vela.shift.") && !VoiceLines.Has(id) ? shiftWaiting : hers).Add(id);
                     var silent = hers.FindAll(id => !VoiceLines.Has(id));
                     Check(hers.Count >= 40 && silent.Count == 0 && runs.DispatchKiosk.Keeper.Speaking,
                           $"Vela speaks in her own voice: all {hers.Count} of her lines are recorded{(silent.Count > 0 ? $" (not: {string.Join(", ", silent)})" : "")}, " +
-                          "and her greeting is playing");
+                          $"and her greeting is playing{(shiftWaiting.Count > 0 ? $"; {shiftWaiting.Count} shift lines wait for their recordings" : "")}");
                 }
                 yield return 0.4f;
                 runs.CounterPress("open");

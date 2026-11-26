@@ -141,6 +141,7 @@ namespace RepoCity.Run
             dispatchChosen = null;
             dispatchMission = null;
             dispatchTravel = dispatchOver = dispatchAsked = false;
+            trackedBefore = null;
             contractPick = travelPick = leadPick = loadoutPick = 0;
             yield return CounterBegin(k);
             var next = MissionBook.Next(Store.Data);
@@ -149,29 +150,41 @@ namespace RepoCity.Run
             KeeperSay(DispatchGreeting());
             var introduced = new HashSet<int>();
             yield return null; // the E that opened it doesn't also open a thing
-            while (DispatchOpen && !DispatchSettled)
+            while (true)
             {
-                for (int i = 0; i < dispatchItems.Count; i++) dispatchItems[i].SetSelected(i == pick);
-                CounterPicked = dispatchItems[pick].Key;
-                if (pick < 4) Tab = (DispatchTab)pick;
-                hud.SetPrompt("A/D choose   E look closer   Esc leave");
-                var keys = ReadCounter(dispatchItems);
-                DispatchTestHooks(cities);
-                if (DispatchSettled) break;
-                if (testTab.HasValue) { pick = (int)testTab.Value; testTab = null; keys.open = true; }
-                if (testClose) { testClose = false; break; }
-                if (keys.hover >= 0 && (keys.moved || keys.click)) pick = keys.hover;
-                if (keys.side != 0) pick = Mathf.Clamp(pick + keys.side, 0, dispatchItems.Count - 1);
-                if (keys.back) break;
-                if (keys.open || (keys.click && keys.hover >= 0))
+                while (DispatchOpen && !DispatchSettled)
                 {
+                    for (int i = 0; i < dispatchItems.Count; i++) dispatchItems[i].SetSelected(i == pick);
+                    CounterPicked = dispatchItems[pick].Key;
                     if (pick < 4) Tab = (DispatchTab)pick;
-                    bool locked = pick > 0 && pick < 4 && !TabOpen((DispatchTab)pick);
-                    if (locked) KeeperSay("vela.locked");
-                    else if (introduced.Add(pick)) KeeperSay(pick == 0 ? "vela.story" : pick == 1 ? "vela.contracts" : pick == 2 ? "vela.travel" : pick == 3 ? "vela.leads" : "vela.loadout");
-                    yield return DispatchCloseUp(pick, cities, locked);
-                    RefreshDispatchTags();
+                    hud.SetPrompt("A/D choose   E look closer   Esc leave");
+                    var keys = ReadCounter(dispatchItems);
+                    DispatchTestHooks(cities);
+                    if (DispatchSettled) break;
+                    if (testTab.HasValue) { pick = (int)testTab.Value; testTab = null; keys.open = true; }
+                    if (testClose) { testClose = false; break; }
+                    if (keys.hover >= 0 && (keys.moved || keys.click)) pick = keys.hover;
+                    if (keys.side != 0) pick = Mathf.Clamp(pick + keys.side, 0, dispatchItems.Count - 1);
+                    if (keys.back) break;
+                    if (keys.open || (keys.click && keys.hover >= 0))
+                    {
+                        if (pick < 4) Tab = (DispatchTab)pick;
+                        bool locked = pick > 0 && pick < 4 && !TabOpen((DispatchTab)pick);
+                        if (locked) KeeperSay("vela.locked");
+                        else if (introduced.Add(pick)) KeeperSay(pick == 0 ? "vela.story" : pick == 1 ? "vela.contracts" : pick == 2 ? "vela.travel" : pick == 3 ? "vela.leads" : "vela.loadout");
+                        yield return DispatchCloseUp(pick, cities, locked);
+                        RefreshDispatchTags();
+                    }
+                    yield return null;
                 }
+                // Somewhere to go: Vela's shift (her hand over the counter, his to hers). "Not yet" undoes the choice, and
+                // he's at the counter again.
+                if (!DispatchOpen || !DispatchSettled || dispatchOver || dispatchChosen == null) break;
+                foreach (var item in dispatchItems) item.SetSelected(false);
+                bool shifted = false;
+                yield return ShiftOut(k, ok => shifted = ok);
+                if (shifted) break;
+                UndoDispatchChoice();
                 yield return null;
             }
             foreach (var item in dispatchItems) item.SetSelected(false);
@@ -242,8 +255,24 @@ namespace RepoCity.Run
             KeeperSay("vela.over");
         }
 
+        // Vela's "not yet" at the shift: nothing's settled after all (a lead followed goes back to the one followed before).
+        void UndoDispatchChoice()
+        {
+            dispatchChosen = null;
+            dispatchMission = null;
+            dispatchTravel = dispatchAsked = false;
+            if (trackedBefore != null)
+            {
+                Store.Data.tracked = trackedBefore;
+                Store.Save();
+                trackedBefore = null;
+            }
+        }
+        string trackedBefore;
+
         void FollowLead(SideDef lead, RealCityEntry[] cities)
         {
+            trackedBefore = Store.Data.tracked ?? "";
             Store.Data.tracked = lead.id;
             Store.Save();
             dispatchChosen = System.Array.Find(cities, c => c.slug == lead.city);
