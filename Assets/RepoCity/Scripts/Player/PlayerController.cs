@@ -67,9 +67,19 @@ namespace RepoCity
             controller.slopeLimit = 50f;
         }
 
+        /// <summary>How far off the floor the controller holds him (its skin): his body is drawn that much lower, so his
+        /// feet are on the ground (the Nov 26 playtest: he hovered 8 cm over every floor, plainest on coming into a lobby).</summary>
+        public float Skin => controller != null ? controller.skinWidth : 0.08f;
+
         public void Teleport(Vector3 position, Quaternion rotation)
         {
             controller.enabled = false;
+            // Set down at his resting height over the floor under the spot (its skin's width), as walking leaves him, not
+            // a few centimetres off it until he next moves.
+            Physics.SyncTransforms();
+            int mask = gameObject.layer != 0 ? ~(1 << gameObject.layer) : ~0;
+            if (Physics.Raycast(position + Vector3.up * 0.6f, Vector3.down, out var hit, 1.6f, mask, QueryTriggerInteraction.Ignore))
+                position.y = hit.point.y + Skin;
             transform.SetPositionAndRotation(position, rotation);
             velocity = Vector3.zero;
             planar = Vector3.zero;

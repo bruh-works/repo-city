@@ -153,7 +153,7 @@ namespace RepoCity.Run
             var k = ArchiveKiosk;
             // The sheet or the book, held up over the counter above the thing, square to his eye; Folio's bubble beside it.
             var toward = -item.transform.forward; // out of the kiosk, to him
-            var held = item.transform.position + Vector3.up * 0.36f;
+            var held = HeldOver(item, archiveItems);
             bool book = section == ArchiveBook.Report;
             // (a sheet is taller than the book: a step further back, aimed at its middle, so the bubble over it shows too)
             var from = held + toward * ((book ? 0.66f : 0.74f) * CloseUpFit) + Vector3.up * 0.04f;

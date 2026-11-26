@@ -82,6 +82,7 @@ namespace RepoCity.EditorTools
                         case "camslow": RepoCitySmokeTest.RunCamera(60); break; // Toronto's rides, frames held 0-60 ms longer; camtest.txt
                         case "webgl": RepoCityBuild.BuildWebGL(); break;   // Builds/WebGL; takes several minutes
                         case "where": Where(); break;                     // where.txt: how to walk to the repos with a real city
+                        case "floating": RepoCityFloating.Report(); break; // floating.txt: each real city's parts with nothing under them
                         case "glitch-shots": RepoCityMenu.SaveGlitchShots(); break; // Screenshots/glitch-editor-*.png
                         case "hazard-shots": RepoCityMenu.SaveHazardShots(); break; // Screenshots/hazard-*.png, figure-integrity-*.png
                         case "aerial": RepoCityMenu.SaveAerialMap(); break; // Screenshots/aerial-map.png

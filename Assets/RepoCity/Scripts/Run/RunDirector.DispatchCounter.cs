@@ -97,6 +97,22 @@ namespace RepoCity.Run
             dispatchItems[TrayItem].SetTag(p + k > 0 ? $"STASH\n{p + k} in it" : "STASH");
         }
 
+        /// <summary>
+        /// Vela's word as he leaves (the Nov 26 playtest: she said the same two things every time): a story mission's own
+        /// (vela.deploy.m1 to m8), a contract run's for its city (vela.deploy.&lt;city&gt;), a trip's for its city
+        /// (vela.travel.go.&lt;city&gt;, a lead's too). Her general one (vela.deploy, vela.travel.go) when that line, or its
+        /// recording, isn't there: she never says a line in silence. <paramref name="city"/> is the city's slug.
+        /// </summary>
+        public static string SendOff(bool travel, string city, MissionDef mission = null)
+        {
+            string general = travel ? "vela.travel.go" : "vela.deploy";
+            string id = !travel && mission != null ? $"{general}.{mission.id}" : $"{general}.{city}";
+            return StoryLines.Has(id) && (VoiceLines.Has(id) || !SendOffsNeedVoice) ? id : general;
+        }
+
+        /// <summary>For tests: off, a send-off with no recording yet is still picked (to check each city has its own).</summary>
+        public static bool SendOffsNeedVoice = true;
+
         /// <summary>Vela's word on coming to the counter, by how far the story's got.</summary>
         string DispatchGreeting()
         {
@@ -189,7 +205,7 @@ namespace RepoCity.Run
             {
                 dispatchChosen = System.Array.Find(cities, c => c.slug == dispatchChoice);
                 dispatchChoice = null;
-                if (dispatchChosen != null) KeeperSay("vela.deploy");
+                if (dispatchChosen != null) KeeperSay(SendOff(false, dispatchChosen.slug));
             }
             if (testStory)
             {
@@ -199,7 +215,7 @@ namespace RepoCity.Run
                 {
                     dispatchMission = next;
                     dispatchChosen = System.Array.Find(cities, c => c.slug == next.city);
-                    if (dispatchChosen != null) KeeperSay("vela.deploy");
+                    if (dispatchChosen != null) KeeperSay(SendOff(false, next.city, next));
                 }
                 else if (StoryDone) StartOverAsked();
             }
@@ -208,7 +224,7 @@ namespace RepoCity.Run
                 dispatchChosen = System.Array.Find(cities, c => c.slug == testTravel);
                 dispatchTravel = dispatchChosen != null;
                 testTravel = null;
-                if (dispatchTravel) KeeperSay("vela.travel.go");
+                if (dispatchTravel) KeeperSay(SendOff(true, dispatchChosen.slug));
             }
             if (testLead != null)
             {
@@ -232,7 +248,7 @@ namespace RepoCity.Run
             Store.Save();
             dispatchChosen = System.Array.Find(cities, c => c.slug == lead.city);
             dispatchTravel = dispatchChosen != null;
-            if (dispatchTravel) KeeperSay("vela.travel.go");
+            if (dispatchTravel) KeeperSay(SendOff(true, lead.city));
         }
 
         // One of Dispatch's things up close: its green screen held up over the counter, the focus blur on, until it's put
@@ -243,7 +259,7 @@ namespace RepoCity.Run
             CounterFocus = thing.Key;
             var k = DispatchKiosk;
             var toward = -thing.transform.forward;
-            var held = thing.transform.position + Vector3.up * 0.36f;
+            var held = HeldOver(thing, dispatchItems);
             var from = held + toward * (0.74f * CloseUpFit) + Vector3.up * 0.04f;
             dispatchSheet.Place(held, from);
             BubbleBesideThing(dispatchSheet.Rect);
@@ -281,7 +297,7 @@ namespace RepoCity.Run
                         {
                             dispatchMission = next;
                             dispatchChosen = System.Array.Find(cities, c => c.slug == next.city);
-                            if (dispatchChosen != null) KeeperSay("vela.deploy");
+                            if (dispatchChosen != null) KeeperSay(SendOff(false, next.city, next));
                         }
                         else if (StoryDone) StartOverAsked();
                     }
@@ -309,7 +325,7 @@ namespace RepoCity.Run
                     title = "Contracts";
                     body = sb.ToString();
                     prompt = "W/S choose   E deploy   Esc put it back";
-                    if (keys.open) { dispatchChosen = byContracts[contractPick]; KeeperSay("vela.deploy"); }
+                    if (keys.open) { dispatchChosen = byContracts[contractPick]; KeeperSay(SendOff(false, dispatchChosen.slug)); }
                 }
                 else if (item == 2)
                 {
@@ -321,7 +337,7 @@ namespace RepoCity.Run
                     title = "Travel";
                     body = sb.ToString();
                     prompt = "W/S choose   E travel   Esc put it back";
-                    if (keys.open) { dispatchChosen = byName[travelPick]; dispatchTravel = true; KeeperSay("vela.travel.go"); }
+                    if (keys.open) { dispatchChosen = byName[travelPick]; dispatchTravel = true; KeeperSay(SendOff(true, dispatchChosen.slug)); }
                 }
                 else if (item == 3)
                 {

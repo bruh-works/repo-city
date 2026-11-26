@@ -72,6 +72,21 @@ namespace RepoCity
             if (tag != null && tag.text != text) tag.text = text;
         }
 
+        /// <summary>How far it reaches from its middle the way of <paramref name="dir"/> (metres; its body's box, as turned).</summary>
+        public float Reach(Vector3 dir)
+        {
+            var mf = body != null ? body.GetComponent<MeshFilter>() : null;
+            if (mf == null || mf.sharedMesh == null) return 0f;
+            var b = mf.sharedMesh.bounds;
+            float far = 0f;
+            for (int i = 0; i < 8; i++)
+            {
+                var corner = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f));
+                far = Mathf.Max(far, Vector3.Dot(body.TransformPoint(corner) - transform.position, dir));
+            }
+            return far;
+        }
+
         /// <summary>Where the camera looks at it up close from, and what at (world): a little above and in front of it.</summary>
         public void CloseUp(out Vector3 from, out Vector3 at, float distance = 0.55f, float height = 0.35f)
         {

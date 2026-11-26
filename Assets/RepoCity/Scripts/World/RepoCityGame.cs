@@ -387,7 +387,10 @@ namespace RepoCity
             go.AddComponent<CharacterController>();
             player = go.AddComponent<PlayerController>();
             player.character = CodeCharacter.Create(go.transform, characterModel, characterController, codeSkin, codeParticles, repoManColor, modelYaw);
-            player.board = Hoverboard.Create(go, go.transform.Find("Code Body"), glowMaterial, codeParticles, repoManColor);
+            // His body (and the board under him) drawn down by the controller's skin, which holds him that far off every
+            // floor: his feet on the ground (Hoverboard.Raise puts them on the streets' surface outdoors).
+            player.board = Hoverboard.Create(go, go.transform.Find("Code Body"), glowMaterial, codeParticles, repoManColor, player.Skin);
+            player.board.Raise = StreetRaise;
             player.findInteraction = FindInteraction;
 
             var cam = Camera.main;
@@ -747,6 +750,7 @@ namespace RepoCity
             realCity.SetVisible(false);
             contributionMan.gameObject.SetActive(false);
             player.Teleport(interior.spawn, interior.spawnRotation);
+            if (player.board != null) player.board.Raise = 0f; // (on the lobby's floor from this frame)
             hud.SetTitle(repo.id);
 
             yield return FadeTo(0f, 0.35f);
@@ -957,10 +961,15 @@ namespace RepoCity
             hud.Fade = target;
         }
 
+        /// <summary>How far over the ground the streets are drawn (CityMeshes' roads 3 cm up, a real city's from 3 cm): outdoors
+        /// his feet are drawn on that surface, not in it (Hoverboard.Raise); inside, on a lobby's floor, none.</summary>
+        public const float StreetRaise = 0.03f;
+
         void Update()
         {
             city.Bugs?.Flush();
             if (hud == null || player == null) return;
+            if (player.board != null) player.board.Raise = interior != null ? 0f : StreetRaise;
             // Time played, for the Records: in the city, not paused.
             if (gameStarted && !paused && runs != null && runs.Store != null) runs.Store.Data.playSeconds += GameClock.UnscaledDelta;
 

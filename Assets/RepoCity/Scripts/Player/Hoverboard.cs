@@ -16,16 +16,28 @@ namespace RepoCity
 
         Transform board, body;
         Vector3 bodyPos;
+        // Where his feet are drawn against the player's position (the Nov 26 playtest: he hovered over floors). The
+        // controller holds him its skin's width off every floor, so he's drawn that much lower (Sink); and outdoors back up
+        // by Raise, the streets' surface over the ground they're drawn on (inside, on a lobby's floor, none). The board
+        // goes with him.
+        float sink;
         Quaternion bodyRot;
+        float bob;
+
+        /// <summary>How far up his feet are drawn over the ground he's held on (the streets' surface outdoors, 0 inside).</summary>
+        public float Raise { get; set; }
+        float Ground => Raise - sink;
         ParticleSystem trail;
         float bank, speed;
 
-        public static Hoverboard Create(GameObject player, Transform body, Material glow, Material particles, Color color)
+        public static Hoverboard Create(GameObject player, Transform body, Material glow, Material particles, Color color, float sink = 0f)
         {
             var hb = player.AddComponent<Hoverboard>();
             hb.body = body;
+            hb.sink = sink;
             hb.bodyPos = body.localPosition;
             hb.bodyRot = body.localRotation;
+            body.localPosition = hb.bodyPos + Vector3.up * hb.Ground;
 
             var kit = new MeshKit();
             var deck = new Color(0.086f, 0.106f, 0.133f).linear;
@@ -80,10 +92,11 @@ namespace RepoCity
         {
             Riding = riding;
             board.gameObject.SetActive(riding);
-            board.localPosition = new Vector3(0f, BoardHeight, 0f);
+            bob = 0f;
+            board.localPosition = new Vector3(0f, BoardHeight + Ground, 0f);
             board.localRotation = Quaternion.identity;
             // Stand side-on, up on the deck.
-            body.localPosition = riding ? bodyPos + Vector3.up * Lift : bodyPos;
+            body.localPosition = bodyPos + Vector3.up * (Ground + (riding ? Lift : 0f));
             body.localRotation = riding ? Quaternion.Euler(0f, 80f, 0f) * bodyRot : bodyRot;
         }
 
@@ -96,11 +109,11 @@ namespace RepoCity
 
         void LateUpdate()
         {
-            if (!Riding) return;
-            float bob = Mathf.Sin(Time.time * 3.1f) * 0.035f;
-            board.localPosition = new Vector3(0f, BoardHeight + bob, 0f);
+            if (!Riding) { body.localPosition = bodyPos + Vector3.up * Ground; return; }
+            bob = Mathf.Sin(Time.time * 3.1f) * 0.035f;
+            board.localPosition = new Vector3(0f, BoardHeight + Ground + bob, 0f);
             board.localRotation = Quaternion.Euler(0f, 0f, bank);
-            body.localPosition = bodyPos + Vector3.up * (Lift + bob);
+            body.localPosition = bodyPos + Vector3.up * (Ground + Lift + bob);
             if (trail != null)
             {
                 var emission = trail.emission;

@@ -2187,6 +2187,439 @@ namespace RepoCity.EditorTools
             yield return 0.5f;
         }
 
+        // Building parts the map left floating (the Nov 26 playtest: two towers in Hangzhou ended 20 m up, over nothing): in
+        // each of the eight cities as the game builds it, what was filled in under them, and that no tower is left standing
+        // on air (a part three times as tall as the gap under it or more, the kind the user saw); every repo tower's door still
+        // opens onto open ground; and in Hangzhou, the two towers reach the ground (a ray at 8 m meets their walls), with a
+        // picture of them from the street.
+        static IEnumerator TowerBaseChecks(RepoCityGame game, PlayerController player)
+        {
+            RealCity.KeepParts = true;
+            var real = game.Real;
+            var lines = new List<string>();
+            int built = 0, towersUp = 0, shut = 0, doors = 0;
+            string hangzhou = "not checked";
+            foreach (var entry in real.Index.cities)
+            {
+                game.StartCoroutine(game.Travel(entry));
+                yield return 0.3f;
+                for (int i = 0; i < 240 && (!game.InRealCity || player.Frozen || real.Manifest == null || real.Manifest.slug != entry.slug); i++) yield return 0.25f;
+                yield return 0.5f;
+                if (!game.InRealCity || real.Manifest == null || real.Manifest.slug != entry.slug || real.Parts == null) { lines.Add($"{entry.name}: not built"); continue; }
+                built++;
+                var still = RealSupport.Find(real.Parts, real.PartOutlines).FindAll(RealSupport.IsFloating);
+                var towers = still.FindAll(f => f.b.top - f.b.bottom >= 3f * f.gap && !(real.Support.kept.TryGetValue(f.b, out var why) && why == "by a door"));
+                towersUp += towers.Count;
+                int blocked = 0;
+                Physics.SyncTransforms();
+                for (int k = 0; k < real.Doors.Count; k++)
+                {
+                    var d = real.Doors[k];
+                    float clear = Mathf.Min(real.DoorClearance[k], 8f) - 0.5f;
+                    if (Physics.Raycast(d.position + Vector3.up * 1.2f + d.outward * 0.3f, d.outward, clear, 1, QueryTriggerInteraction.Ignore)) blocked++;
+                }
+                shut += blocked;
+                doors += real.Doors.Count;
+                lines.Add($"{entry.name}: {real.Support}; {still.Count} parts still off the ground over a gap, {towers.Count} of them towers" +
+                          (towers.Count > 0 ? " (" + string.Join(", ", towers.ConvertAll(f => $"({f.b.center.x:0},{f.b.center.y:0}) {f.b.bottom:0}-{f.b.top:0} m")) + ")" : "") +
+                          $"; {real.Doors.Count - blocked} of {real.Doors.Count} repo towers' doors open onto open ground");
+                if (entry.slug == "hangzhou") { yield return HangzhouTowers(real, player); hangzhou = hangzhouSaid; }
+                // Home again (trips start from Repo City).
+                int back = real.Doors.Count > 0 ? real.Doors[0].repoIndex : -1;
+                game.StartCoroutine(game.ShiftFromRepo(null, back));
+                for (int i = 0; i < 160 && (game.InRealCity || player.Frozen); i++) yield return 0.25f;
+                yield return 0.5f;
+            }
+            RealCity.KeepParts = false;
+            foreach (var l in lines) report.AppendLine("INFO  towers: " + l);
+            Check(built == 8 && towersUp == 0 && shut == 0,
+                  $"in all {built} cities, no tower stands on air any more (the map's floating parts filled in down to what's under them), and all {doors - shut} " +
+                  $"of {doors} repo towers' doors still open onto open ground{(towersUp > 0 ? $"; {towersUp} towers still up" : "")}");
+            Check(hangzhou.StartsWith("ok"), $"in Hangzhou, the two towers the user saw floating reach the ground: {hangzhou}");
+        }
+
+        // Hangzhou's two round towers (the playtest's picture: parts from 20 m up, their podiums only in the buildings'
+        // hidden outlines): a ray at 8 m from just outside each meets its wall; and a picture from the street between them.
+        static string hangzhouSaid = "";
+
+        static IEnumerator HangzhouTowers(RealCity real, PlayerController player)
+        {
+            var spots = new[] { new Vector2(36f, -533f), new Vector2(83f, -483f) };
+            var said = new List<string>();
+            bool ok = true;
+            foreach (var at in spots)
+            {
+                RealBuilding tower = null;
+                foreach (var b in real.Parts)
+                    if ((b.center - at).magnitude < 15f && b.top > 80f && (tower == null || b.top > tower.top)) tower = b;
+                if (tower == null) { ok = false; said.Add($"no tower at ({at.x:0},{at.y:0})"); continue; }
+                // Held up all the way down: no longer floating by the game's own measure (it stands on parts that stand on
+                // the ground), and solid at street level: a ray at 8 m from 80 m out meets a wall of what stands on the
+                // ground under it (its base, or itself), from one side or another.
+                bool held = !RealSupport.Find(real.Parts, real.PartOutlines).Exists(f => f.b == tower && RealSupport.IsFloating(f));
+                RealBuilding foot = tower.bottom < 1f ? tower : null;
+                foreach (var b in real.Parts)
+                    if (foot == null && b.bottom < 1f && b.top > 5f && RealSupport.Contains(b, tower.center)) foot = b;
+                bool hit = false;
+                if (foot != null)
+                {
+                    float reach = 0f;
+                    foreach (var v in foot.rings[0]) reach = Mathf.Max(reach, (v - tower.center).magnitude);
+                    var middle = RealCity.Origin + new Vector3(tower.center.x, 8f, tower.center.y);
+                    for (int k = 0; k < 8 && !hit; k++)
+                    {
+                        var dir = Quaternion.Euler(0f, k * 45f, 0f) * Vector3.forward;
+                        hit = Physics.Raycast(middle + dir * 80f, -dir, out var h, 80f, 1, QueryTriggerInteraction.Ignore) &&
+                              Vector3.Distance(h.point, middle) <= reach + 1f;
+                    }
+                }
+                ok &= held && hit;
+                said.Add($"the {tower.top:0} m tower at ({tower.center.x:0},{tower.center.y:0}) {(held ? "is held up all the way down" : "still floats")}" +
+                         (foot != null ? $" on the {foot.bottom:0}-{foot.top:0} m part under it, whose wall a ray at 8 m {(hit ? "meets" : "misses")}" : ", with nothing standing on the ground under it"));
+            }
+            // A picture from the street between them, looking up (as the playtest's).
+            var mid = (spots[0] + spots[1]) * 0.5f;
+            var across = new Vector2(spots[1].y - spots[0].y, -(spots[1].x - spots[0].x)).normalized;
+            var cam = Camera.main;
+            var rig = player.cameraRig;
+            if (cam != null)
+            {
+                if (rig != null) rig.enabled = false;
+                var eye = RealCity.Origin + new Vector3(mid.x + across.x * 95f, 3f, mid.y + across.y * 95f);
+                cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(RealCity.Origin + new Vector3(mid.x, 45f, mid.y) - eye));
+                yield return 0.4f;
+                GameViewShot("hangzhou-towers.png");
+                yield return 0.6f;
+                if (rig != null) { rig.enabled = true; rig.SnapBehind(); }
+            }
+            hangzhouSaid = (ok ? "ok: " : "") + string.Join("; ", said);
+        }
+
+        // One of Vela's send-offs by mission or city (not her general two).
+        static bool IsSendOff(string id) => id.StartsWith("vela.deploy.") || id.StartsWith("vela.travel.go.");
+
+        // Vela's send-offs (the Nov 26 playtest: she said the same two things every time): each story mission, each city's
+        // contract run and each city's trip has its own line, all different (mumbo sauce on mission 8, as the user asked);
+        // one not recorded yet gives way to her general one, which is; then a trip from her counter, in play.
+        static IEnumerator SendOffChecks(RepoCityGame game, PlayerController player)
+        {
+            var runs = game.Runs;
+            var cities = game.Real.Index.cities;
+            var ids = new List<string>();
+            RunDirector.SendOffsNeedVoice = false;
+            foreach (var m in MissionBook.All) ids.Add(RunDirector.SendOff(false, m.city, m));
+            foreach (var c in cities) ids.Add(RunDirector.SendOff(false, c.slug));
+            foreach (var c in cities) ids.Add(RunDirector.SendOff(true, c.slug));
+            var texts = new HashSet<string>(ids.ConvertAll(id => StoryLines.Get(id)));
+            bool own = ids.TrueForAll(id => IsSendOff(id)) && texts.Count == ids.Count && !texts.Contains(StoryLines.Get("vela.deploy")) &&
+                       !texts.Contains(StoryLines.Get("vela.travel.go"));
+            var m8 = MissionBook.Get("m8");
+            Check(MissionBook.All.Count == 8 && cities.Length == 8 && own && StoryLines.Get(RunDirector.SendOff(false, m8.city, m8)).Contains("mumbo sauce"),
+                  $"Vela has a send-off of her own for each of the 8 missions, each city's contracts and each city's trips ({texts.Count} different lines); " +
+                  $"mission 8's: \"{StoryLines.Get(RunDirector.SendOff(false, m8.city, m8))}\"");
+            RunDirector.SendOffsNeedVoice = true;
+            var unrecorded = ids.FindAll(id => !VoiceLines.Has(id));
+            var fallbacks = ids.ConvertAll(id => RunDirector.SendOff(id.StartsWith("vela.travel.go."), id.Substring(id.LastIndexOf('.') + 1),
+                                                                     id.StartsWith("vela.deploy.m") && id.Length == 14 ? MissionBook.Get(id.Substring(12)) : null));
+            bool fallsBack = true;
+            for (int i = 0; i < ids.Count; i++)
+                fallsBack &= VoiceLines.Has(ids[i]) ? fallbacks[i] == ids[i] : fallbacks[i] == (ids[i].StartsWith("vela.travel.go.") ? "vela.travel.go" : "vela.deploy");
+            Check(fallsBack && VoiceLines.Has("vela.deploy") && VoiceLines.Has("vela.travel.go"),
+                  $"each send-off she has a recording of is the one she says, and one without ({unrecorded.Count} of {ids.Count} for now) gives way to her " +
+                  "recorded general one: she never says a line in silence");
+            // In play, from her counter: a trip to Sydney.
+            RunDirector.SendOffsNeedVoice = false; // (her Sydney line whether or not it's recorded yet)
+            yield return OpenDispatch(game, player);
+            runs.DispatchTravel("sydney");
+            yield return 0.3f;
+            bool saidIt = runs.Said.Contains("vela.travel.go.sydney");
+            RunDirector.SendOffsNeedVoice = true;
+            for (int i = 0; i < 240 && (!game.InRealCity || player.Frozen); i++) yield return 0.25f;
+            Check(saidIt && game.InRealCity && game.Real.Manifest != null && game.Real.Manifest.slug == "sydney",
+                  $"E on Sydney at her Travel sheet: she sends him off with \"{StoryLines.Get("vela.travel.go.sydney")}\", and he's in Sydney");
+            int back = game.Real.Doors.Count > 0 ? game.Real.Doors[0].repoIndex : -1;
+            game.StartCoroutine(game.ShiftFromRepo(null, back));
+            for (int i = 0; i < 160 && (game.InRealCity || player.Frozen); i++) yield return 0.25f;
+            yield return 0.5f;
+        }
+
+        // Nothing drawn over a counter's sheet (the Nov 26 playtest: Dispatch's travel globe stood through the Travel sheet,
+        // over the last cities): at each of the four counters, every thing on it taken up close in turn, and rays from the
+        // camera over all of what opens (the sheet, or the Archive's book) against every mesh at the kiosk.
+        static IEnumerator SheetChecks(RepoCityGame game, PlayerController player)
+        {
+            var runs = game.Runs;
+            var counters = new (string name, Kiosk kiosk, Vector3 spot, Func<IReadOnlyList<CounterItem>> items, int from)[]
+            {
+                ("Dispatch", runs.DispatchKiosk, runs.DispatchSpot, () => runs.DispatchItems, 0),
+                ("the Archive", runs.ArchiveKiosk, runs.ArchiveSpot, () => runs.ArchiveItems, 0),
+                ("Upgrades", runs.UpgradeKiosk, runs.UpgradeSpot, () => runs.UpgradeItems, 0),
+                ("STREAKFALL", runs.ArcadeKiosk, game.Arcade != null ? game.Arcade.Spot : runs.ArcadeKiosk.Spot, () => runs.ArcadeItems, 1), // (PLAY opens the game)
+            };
+            foreach (var c in counters)
+            {
+                player.Teleport(c.spot + Vector3.up * 0.1f, Quaternion.LookRotation(-c.kiosk.Facing));
+                yield return 0.5f;
+                player.Current?.run?.Invoke();
+                for (int i = 0; i < 20 && !runs.CounterOpen; i++) yield return 0.1f;
+                yield return 0.8f;
+                if (runs.CounterFocus.Length > 0) { runs.CounterPress("back"); yield return 0.8f; } // (Dispatch opens its first thing itself)
+                var items = c.items();
+                int count = items != null ? items.Count : 0;
+                for (int i = 0; i < 6; i++) { runs.CounterPress("left"); yield return 0.12f; }
+                for (int i = 0; i < c.from; i++) { runs.CounterPress("right"); yield return 0.12f; }
+                var blocked = new List<string>();
+                int looked = 0;
+                for (int k = c.from; k < count; k++)
+                {
+                    runs.CounterPress("open");
+                    yield return 1.1f;
+                    var shown = OpenSheet(runs);
+                    if (shown != null)
+                    {
+                        looked++;
+                        var hits = SheetBlockers(shown, c.kiosk, player);
+                        if (hits.Count > 0) blocked.Add($"{runs.CounterFocus}: {string.Join(", ", hits)}");
+                        if (c.name == "Dispatch" && runs.CounterFocus == "travel") GameViewShot("sheet-dispatch-travel.png");
+                        if (c.name == "the Archive" && runs.CounterFocus == "relay") GameViewShot("sheet-archive-relay.png");
+                        yield return 0.3f; // (a shot lands a frame or two later: before the sheet's put back)
+                    }
+                    runs.CounterPress("back");
+                    yield return 0.8f;
+                    runs.CounterPress("right");
+                    yield return 0.15f;
+                }
+                Check(looked == count - c.from && blocked.Count == 0,
+                      $"at {c.name}'s counter, nothing is drawn over what opens: {looked} of its {count - c.from} things up close, each whole" +
+                      (blocked.Count > 0 ? $"; in front: {string.Join("; ", blocked)}" : ""));
+                runs.CounterPress("back");
+                for (int i = 0; i < 20 && runs.CounterOpen; i++) yield return 0.25f;
+                yield return 0.6f;
+            }
+        }
+
+        // The sheet or book open up close at whichever counter is open (null none).
+        static RectTransform OpenSheet(RunDirector runs)
+        {
+            if (runs.DispatchSheet != null && runs.DispatchSheet.Shown) return runs.DispatchSheet.Rect;
+            if (runs.ArchiveBookOpen != null && runs.ArchiveBookOpen.gameObject.activeInHierarchy) return runs.ArchiveBookOpen.Rect;
+            if (runs.ArchiveSheet != null && runs.ArchiveSheet.Shown) return runs.ArchiveSheet.Rect;
+            if (runs.UpgradeSheet != null && runs.UpgradeSheet.Shown) return runs.UpgradeSheet.Rect;
+            if (runs.ArcadeSheet != null && runs.ArcadeSheet.Shown) return runs.ArcadeSheet.Rect;
+            return null;
+        }
+
+        /// <summary>
+        /// What's drawn in front of a sheet held up close, as the camera sees it: rays from the camera through 9 x 11 points
+        /// spread over it, each against every mesh drawn at the kiosk (its booth, the things on its counter, the keeper's
+        /// body) and Repo Man's. The names of those a ray meets before the sheet; none, and the sheet shows whole.
+        /// </summary>
+        static List<string> SheetBlockers(RectTransform sheet, Kiosk kiosk, PlayerController player)
+        {
+            var found = new List<string>();
+            var cam = Camera.main;
+            if (cam == null || sheet == null) return found;
+            var meshes = new List<(string name, Vector3[] v, int[] t, Matrix4x4 toLocal)>();
+            var baked = new List<Mesh>();
+            void Add(Renderer r, Mesh mesh, Matrix4x4 toWorld)
+            {
+                if (mesh == null || !r.enabled || !r.gameObject.activeInHierarchy) return;
+                var at = r.transform;
+                string name = at.name;
+                for (var up = at.parent; up != null && up != kiosk.transform; up = up.parent) name = up.name + "/" + name;
+                meshes.Add((name, mesh.vertices, mesh.triangles, toWorld.inverse));
+            }
+            foreach (var r in kiosk.GetComponentsInChildren<MeshRenderer>())
+            {
+                var mf = r.GetComponent<MeshFilter>();
+                if (mf != null) Add(r, mf.sharedMesh, r.transform.localToWorldMatrix);
+            }
+            var skinned = new List<SkinnedMeshRenderer>(kiosk.GetComponentsInChildren<SkinnedMeshRenderer>());
+            if (player.character != null && player.character.Body != null) skinned.Add(player.character.Body);
+            foreach (var s in skinned)
+            {
+                var m = new Mesh();
+                s.BakeMesh(m, true);
+                baked.Add(m);
+                Add(s, m, Matrix4x4.TRS(s.transform.position, s.transform.rotation, Vector3.one));
+            }
+            var c = new Vector3[4];
+            sheet.GetWorldCorners(c); // bottom left, top left, top right, bottom right
+            var eye = cam.transform.position;
+            for (int i = 0; i < 9; i++)
+                for (int j = 0; j < 11; j++)
+                {
+                    float u = 0.02f + 0.96f * i / 8f, w = 0.02f + 0.96f * j / 10f;
+                    var p = Vector3.Lerp(Vector3.Lerp(c[0], c[3], u), Vector3.Lerp(c[1], c[2], u), w);
+                    foreach (var (name, v, t, toLocal) in meshes)
+                        if (!found.Contains(name) && SegmentHits(v, t, toLocal.MultiplyPoint3x4(eye), toLocal.MultiplyPoint3x4(p))) found.Add(name);
+                }
+            foreach (var m in baked) Object.DestroyImmediate(m);
+            return found;
+        }
+
+        // Whether a segment (its start, and its end just short of it) crosses any of a mesh's triangles.
+        static bool SegmentHits(Vector3[] v, int[] t, Vector3 from, Vector3 to)
+        {
+            var d = to - from;
+            float len = d.magnitude;
+            if (len < 1e-5f) return false;
+            float stop = 1f - 0.003f / len; // (a hair short of the sheet itself)
+            for (int k = 0; k + 2 < t.Length; k += 3)
+            {
+                Vector3 a = v[t[k]], e1 = v[t[k + 1]] - a, e2 = v[t[k + 2]] - a;
+                var pv = Vector3.Cross(d, e2);
+                float det = Vector3.Dot(e1, pv);
+                if (Mathf.Abs(det) < 1e-9f) continue;
+                float inv = 1f / det;
+                var tv = from - a;
+                float bu = Vector3.Dot(tv, pv) * inv;
+                if (bu < 0f || bu > 1f) continue;
+                var qv = Vector3.Cross(tv, e1);
+                float bv = Vector3.Dot(d, qv) * inv;
+                if (bv < 0f || bu + bv > 1f) continue;
+                float s = Vector3.Dot(e2, qv) * inv;
+                if (s > 0f && s < stop) return true;
+            }
+            return false;
+        }
+
+        // Going into buildings (the Nov 26 playtest: he hung in the air on coming in, then settled): three of Repo City's
+        // towers on foot and one from the board, then two of Toronto's the same ways, each a first visit. From the frame he's
+        // inside, his feet (his body as drawn) against the lobby's floor, frame by frame.
+        static IEnumerator EntryChecks(RepoCityGame game, PlayerController player, FieldInfo interiorField)
+        {
+            var doors = game.city.Doors;
+            var results = new List<string>();
+            float worst = 0f;
+            int entries = 0;
+            for (int k = 0; k < 4 && doors != null && doors.Count > 0; k++)
+            {
+                var door = doors[(k * doors.Count / 4 + 3) % doors.Count];
+                var probe = new EntryProbe();
+                yield return probe.Run(game, player, interiorField, door, ride: k == 3);
+                results.Add($"{game.city.City.repos[door.repoIndex].id} {(k == 3 ? "from the board" : "on foot")}: {probe}");
+                worst = Mathf.Max(worst, probe.Off);
+                entries += probe.Inside ? 1 : 0;
+                yield return LeaveTower(game, player, interiorField);
+                yield return 0.5f;
+            }
+            var toronto = System.Array.Find(game.Real.Index.cities, c => c.slug == "toronto");
+            game.StartCoroutine(game.Travel(toronto));
+            yield return 0.3f;
+            for (int i = 0; i < 240 && (!game.InRealCity || player.Frozen); i++) yield return 0.25f;
+            yield return 1.0f;
+            for (int k = 0; k < 2 && game.InRealCity && k < game.Real.Doors.Count; k++)
+            {
+                var door = game.Real.Doors[k];
+                var probe = new EntryProbe();
+                yield return probe.Run(game, player, interiorField, door, ride: k == 1);
+                results.Add($"Toronto, {game.city.City.repos[door.repoIndex].id} {(k == 1 ? "from the board" : "on foot")}: {probe}");
+                worst = Mathf.Max(worst, probe.Off);
+                entries += probe.Inside ? 1 : 0;
+                yield return LeaveTower(game, player, interiorField);
+                yield return 0.5f;
+            }
+            foreach (var r in results) report.AppendLine("INFO  entry: " + r);
+            Check(entries == 6 && worst <= EntryProbe.Standing,
+                  $"in through six doors (Repo City and Toronto, on foot and stepping off the board), his feet are on the floor: on the street (its surface, 3 cm up), from " +
+                  $"the first frame inside the lobby, and after a few steps (at most {worst * 100f:0.0} cm off it; within {EntryProbe.Standing * 100f:0} cm is standing)");
+        }
+
+        /// <summary>One way in through a door, as a player goes in: 1.4 m out from it, E; then his feet over the floor, from
+        /// the first frame inside for 1.5 s (as drawn: his body baked each frame, its lowest point).</summary>
+        class EntryProbe
+        {
+            /// <summary>His feet this near the floor (over or into it) are standing on it: the idle pose's own foot lift.</summary>
+            public const float Standing = 0.03f;
+            public bool Inside;
+            public float Highest = float.MinValue, Lowest = float.MaxValue, First, SettledAfter = -1f;
+            /// <summary>The farthest his feet were off the floor (over or under it) anywhere it measured.</summary>
+            public float Off => !Inside ? 1f : Mathf.Max(Mathf.Max(Highest, -Lowest), Mathf.Max(Mathf.Abs(Street - RepoCityGame.StreetRaise), Mathf.Abs(Walked)));
+            public int Frames, Airborne;
+            readonly StringBuilder trace = new StringBuilder();
+
+            public IEnumerator Run(RepoCityGame game, PlayerController player, FieldInfo interiorField, CityDoors.Door door, bool ride)
+            {
+                player.SetRiding(false);
+                var cc = player.GetComponent<CharacterController>();
+                var baked = new Mesh();
+                var body = player.character != null ? player.character.Body : null;
+                // Up to the door: on foot from 6 m out, or on the board from 14 m out, stepping off at the door (H, then E).
+                player.Teleport(door.position + door.outward * (ride ? 14f : 6f) + Vector3.up * 0.1f, Quaternion.LookRotation(-door.outward));
+                yield return 0.4f;
+                if (ride) { player.SetRiding(true); yield return 0.4f; }
+                player.TestDriving = true;
+                player.TestMove = new Vector2(0f, 1f);
+                double walk = EditorApplication.timeSinceStartup;
+                while (EditorApplication.timeSinceStartup - walk < 6.0 && Vector3.Distance(Flat(player.transform.position), Flat(door.position)) > 1.6f) yield return null;
+                player.TestMove = Vector2.zero;
+                yield return 0.4f;
+                player.TestDriving = false;
+                if (ride) { player.SetRiding(false); yield return null; }
+                Street = Feet(body, baked) - Ground(player.transform.position);
+                StreetY = player.transform.position.y - Ground(player.transform.position);
+                player.Current?.run?.Invoke();
+                for (int i = 0; i < 600 && interiorField.GetValue(game) == null; i++) yield return null;
+                var inside = interiorField.GetValue(game) as Interior;
+                Inside = inside != null;
+                if (!Inside) yield break;
+                float floor = inside.spawn.y - 0.05f;
+                double t0 = EditorApplication.timeSinceStartup;
+                while (EditorApplication.timeSinceStartup - t0 < 1.5)
+                {
+                    float feet = Feet(body, baked) - floor;
+                    if (Frames == 0) First = feet;
+                    Highest = Mathf.Max(Highest, feet);
+                    Lowest = Mathf.Min(Lowest, feet);
+                    if (!cc.isGrounded) Airborne++;
+                    if (Mathf.Abs(feet) > Standing) SettledAfter = -1f;
+                    else if (SettledAfter < 0f) SettledAfter = (float)(EditorApplication.timeSinceStartup - t0);
+                    if (Frames < 12 || Frames % 10 == 0)
+                        trace.Append($"{(EditorApplication.timeSinceStartup - t0) * 1000:0}ms {feet * 100f:0.0}cm{(cc.isGrounded ? "" : " air")} " +
+                                     $"y{(player.transform.position.y - floor) * 100f:0.0}; ");
+                    Frames++;
+                    yield return null;
+                }
+                for (int i = 0; i < 20 && player.Frozen; i++) yield return 0.1f;
+                // A few steps into the lobby, then standing again.
+                player.TestDriving = true;
+                player.TestMove = new Vector2(0f, 1f);
+                yield return 0.7f;
+                player.TestMove = Vector2.zero;
+                yield return 0.5f;
+                player.TestDriving = false;
+                Walked = Feet(body, baked) - floor;
+                WalkedY = player.transform.position.y - floor;
+                Object.DestroyImmediate(baked);
+            }
+
+            public float Street, StreetY, Walked, WalkedY;
+
+            static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
+
+            // The ground under a point (the top of whatever's under it).
+            static float Ground(Vector3 at) =>
+                Physics.Raycast(at + Vector3.up * 1.0f, Vector3.down, out var hit, 5f, ~(1 << 8), QueryTriggerInteraction.Ignore) ? hit.point.y : at.y;
+
+            // The lowest point of his body as drawn this frame (world height).
+            static float Feet(SkinnedMeshRenderer body, Mesh baked)
+            {
+                if (body == null) return 0f;
+                body.BakeMesh(baked, true);
+                var m = Matrix4x4.TRS(body.transform.position, body.transform.rotation, Vector3.one);
+                float low = float.MaxValue;
+                foreach (var v in baked.vertices) low = Mathf.Min(low, m.MultiplyPoint3x4(v).y);
+                return low;
+            }
+
+            public override string ToString() =>
+                !Inside ? "never got inside" :
+                $"on the street before: feet {Street * 100f:0.0} cm (him {StreetY * 100f:0.0}); inside, feet {First * 100f:0.0} cm over the floor at first, {Lowest * 100f:0.0} to {Highest * 100f:0.0} cm, " +
+                $"standing after {(SettledAfter < 0f ? "never" : $"{SettledAfter:0.00} s")}, after a few steps {Walked * 100f:0.0} cm (him {WalkedY * 100f:0.0}), " +
+                $"{Airborne} of {Frames} frames off the ground; {trace}";
+        }
+
         // STREAKFALL, the plaza's arcade machine: E at the cabinet plays it (the commits are the city's real open issues), a
         // full week ships into the year graph, SHIFT stashes once a drop, the quarter fills, and the best goes in the save.
         static IEnumerator Arcade(RepoCityGame game, PlayerController player)
@@ -3370,6 +3803,21 @@ namespace RepoCity.EditorTools
                           $"a passed-on Esc pauses the game as Esc does (paused {paused}), and another resumes it (paused {game.Paused})");
                 }
             }
+            else if (part == "entry") yield return EntryChecks(game, player, interiorField);
+            else if (part == "towers") yield return TowerBaseChecks(game, player);
+            else if (part == "sheets")
+            {
+                // Every counter with every tab open (missions 1 to 4 done), 1,000 more score, and something in the stash.
+                var d = game.Runs.Store.Data;
+                foreach (var id in new[] { "m1", "m2", "m3", "m4" }) MissionBook.Complete(d, MissionBook.Get(id));
+                d.extractions = 4;
+                d.score += 1000;
+                d.banked[(int)ItemKind.PatchModule] += 1;
+                game.Runs.Store.Save();
+                game.Runs.RefreshTerminals();
+                yield return SheetChecks(game, player);
+                yield return SendOffChecks(game, player);
+            }
             else if (part == "credits")
             {
                 // The end credits as the ending plays them (in play), to look at: all of it checked, three shots on the way,
@@ -4523,9 +4971,10 @@ namespace RepoCity.EditorTools
                       "Contracts and Travel on the counter for later");
                 GameViewShot("dispatch-counter.png");
                 {
-                    // Her voice (Sloane's, the user's pick): every one of her lines recorded, and her greeting playing now.
+                    // Her voice (Sloane's, the user's pick): every one of her lines recorded, and her greeting playing now. (Her
+                    // send-offs by mission and city wait for theirs: until one's recorded she says her general one, SendOffChecks.)
                     var hers = new List<string>();
-                    foreach (var id in StoryLines.Ids) if (StoryLines.IsKeepers(id) == "Vela") hers.Add(id);
+                    foreach (var id in StoryLines.Ids) if (StoryLines.IsKeepers(id) == "Vela" && !IsSendOff(id)) hers.Add(id);
                     var silent = hers.FindAll(id => !VoiceLines.Has(id));
                     Check(hers.Count >= 16 && silent.Count == 0 && runs.DispatchKiosk.Keeper.Speaking,
                           $"Vela speaks in her own voice: all {hers.Count} of her lines are recorded{(silent.Count > 0 ? $" (not: {string.Join(", ", silent)})" : "")}, " +

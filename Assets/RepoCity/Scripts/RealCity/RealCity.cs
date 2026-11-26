@@ -69,6 +69,13 @@ namespace RepoCity
         static int testRequests;
         /// <summary>The code skin (the characters' material): a landmark built to its own shape wears it.</summary>
         public Material CodeSkin { get; set; }
+        /// <summary>What the last build filled in under parts the map left floating (RealSupport.Ground).</summary>
+        public RealSupport.Report Support { get; private set; }
+        /// <summary>For tests: keep the last city's parts, its hidden outlines and its towers (off: they're let go).</summary>
+        public static bool KeepParts;
+        public List<RealBuilding> Parts { get; private set; }
+        public List<RealBuilding> PartOutlines { get; private set; }
+        public List<RealBuilding> Towers { get; private set; }
 
         GameObject root;
 
@@ -160,6 +167,13 @@ namespace RepoCity
             var towers = Adopt(manifest, city, proj, buildings, streets);
             var landmarks = RealLandmarks.Choose(pois, allNames, Origin);
             var shaped = Reshape(landmarks, buildings);
+            // Parts the map left floating (a tower on a podium mapped only as its outline: the Nov 26 playtest's Hangzhou),
+            // filled in down to what's under them; after the towers and their doors, so none of those moves.
+            Support = RealSupport.Ground(buildings, RealCityBuilder.Outlines, streets, towers);
+            Debug.Log($"Repo City: {manifest.name}'s floating parts: {Support}");
+            Parts = KeepParts ? buildings : null;
+            PartOutlines = KeepParts ? new List<RealBuilding>(RealCityBuilder.Outlines) : null;
+            Towers = KeepParts ? towers : null;
 
             root = new GameObject($"Real city: {manifest.name}");
             root.transform.position = Origin;

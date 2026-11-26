@@ -158,7 +158,7 @@ namespace RepoCity.Run
             CounterFocus = thing.Key;
             var k = ArcadeKiosk;
             var toward = -thing.transform.forward;
-            var held = thing.transform.position + Vector3.up * 0.36f;
+            var held = HeldOver(thing, arcadeItems);
             var from = held + toward * (0.74f * CloseUpFit) + Vector3.up * 0.04f;
             var sheet = index == 1 ? arcadeBoard : arcadeCard;
             sheet.Place(held, from);

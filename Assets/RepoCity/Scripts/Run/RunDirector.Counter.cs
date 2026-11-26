@@ -51,6 +51,23 @@ namespace RepoCity.Run
         static Vector3 BubbleSpot(Kiosk k) => k.transform.TransformPoint(new Vector3(-0.3f, 1.98f, 0.55f));
         public const float BubbleScaleCounter = 0.0011f, BubbleScaleClose = 0.00045f;
 
+        /// <summary>How far in front of the counter's things a sheet held up close stands (metres).</summary>
+        public const float SheetClear = 0.03f;
+
+        /// <summary>
+        /// Where a thing's sheet (or book) is held up close: over it, and out toward him past the front of every thing on
+        /// the counter, so none of them can show through what's open (the Nov 26 playtest: the travel globe stood through
+        /// its sheet, over the cities' list). The camera's place up close is measured from here, as before.
+        /// </summary>
+        static Vector3 HeldOver(CounterItem thing, IList<CounterItem> things)
+        {
+            var toward = -thing.transform.forward; // out of the kiosk, to him
+            float reach = 0f;
+            foreach (var t in things)
+                if (t != null) reach = Mathf.Max(reach, t.Reach(toward) + Vector3.Dot(t.transform.position - thing.transform.position, toward));
+            return thing.transform.position + Vector3.up * 0.36f + toward * (reach + SheetClear);
+        }
+
         /// <summary>How much farther a close-up's camera stands on a screen narrower than 16:9 (1 at 16:9 or wider).</summary>
         static float CloseUpFit => Camera.main != null ? Mathf.Max(1f, (16f / 9f) / Mathf.Max(0.3f, Camera.main.aspect)) : 1f;
 

@@ -23,6 +23,7 @@ namespace RepoCity
         public float shapeSize;   // the shape's own measure (Sydney Tower: its turret's radius)
         public float crownTop = -1f; // a tower's beam and label go over this height, at crownAt, not over its own roof
         public Vector2 crownAt;
+        public float filledFrom = -1f; // a part that floated, filled in down to its bottom (RealSupport): where the map had it start
     }
 
     public class RealLine { public Vector2[] points; public float width, lift; public int tile; }
@@ -424,20 +425,36 @@ namespace RepoCity
                         if (cut[i] || len < 0.05f) { along += len; continue; }
                         var d = (q - p) / len;
                         var normal = new Vector3(d.y, 0f, -d.x); // the right side: the solid is on the left of every edge
-                        float u0 = along / 3.2f, u1 = (along + len) / 3.2f, v0 = b.bottom / 3.4f, v1 = b.top / 3.4f;
+                        float u0 = along / 3.2f, u1 = (along + len) / 3.2f;
                         var ids = new Vector2(seed, b.top);
-                        int a0 = m.Add(new Vector3(p.x, b.bottom, p.y), normal, color, new Vector2(u0, v0), ids);
-                        int a1 = m.Add(new Vector3(q.x, b.bottom, q.y), normal, color, new Vector2(u1, v0), ids);
-                        int a2 = m.Add(new Vector3(q.x, b.top, q.y), normal, color, new Vector2(u1, v1), ids);
-                        int a3 = m.Add(new Vector3(p.x, b.top, p.y), normal, color, new Vector2(u0, v1), ids);
-                        m.Tri(a0, a1, a2, normal);
-                        m.Tri(a0, a2, a3, normal);
+                        // A part that floated, filled in (RealSupport): its walls from where the map had it start, and under
+                        // that, down to its new bottom, 4 cm in, so where a lower part's wall stands in the same plane that
+                        // one shows instead of the two fighting.
+                        float from = b.filledFrom > b.bottom + 0.01f ? b.filledFrom : b.bottom;
+                        if (from > b.bottom)
+                        {
+                            var inset = new Vector2(normal.x, normal.z) * 0.04f;
+                            Wall(m, p - inset, q - inset, b.bottom, from, normal, color, u0, u1, ids);
+                        }
+                        Wall(m, p, q, from, b.top, normal, color, u0, u1, ids);
                         along += len;
                     }
                 }
                 Flat(m, b.rings, b.top, color, new Vector2(seed, -1f), 6f);
             }
             return m.ToMesh(name);
+        }
+
+        // One wall of a building, from p to q (its solid on the left), between two heights; its windows' rows by height.
+        static void Wall(Buffers m, Vector2 p, Vector2 q, float bottom, float top, Vector3 normal, Color color, float u0, float u1, Vector2 ids)
+        {
+            float v0 = bottom / 3.4f, v1 = top / 3.4f;
+            int a0 = m.Add(new Vector3(p.x, bottom, p.y), normal, color, new Vector2(u0, v0), ids);
+            int a1 = m.Add(new Vector3(q.x, bottom, q.y), normal, color, new Vector2(u1, v0), ids);
+            int a2 = m.Add(new Vector3(q.x, top, q.y), normal, color, new Vector2(u1, v1), ids);
+            int a3 = m.Add(new Vector3(p.x, top, p.y), normal, color, new Vector2(u0, v1), ids);
+            m.Tri(a0, a1, a2, normal);
+            m.Tri(a0, a2, a3, normal);
         }
 
         /// <summary>Roads as flat ribbons for the Road shader (UV.x across, UV.y along in meters / 10).</summary>
