@@ -111,9 +111,9 @@ namespace RepoCity
             float r0 = s.Remaining;
             yield return new WaitForSecondsRealtime(1f);
             RunLog("DEPLOYED", $"{{\"run\":{s.RunId},\"state\":\"{s.State}\",\"length\":{F(s.Length)},\"clockMoved\":{(s.Remaining < r0 ? "true" : "false")},\"panel\":\"{Esc(game.RunHudText.Replace("\n", " / "))}\"}}");
-            // Toronto's own theme (the Nov 26 amendments): the browser fetches its calm and full arrangements from
-            // StreamingAssets/Music and decodes them, and the full one is up while the run's on. ("sounding" can be false in
-            // a headless tour: a browser holds sound till a click.)
+            // Toronto's own theme (the Nov 26 amendments): its calm and full arrangements (Resources/Music/Cities, AAC here)
+            // load and decode in the browser, and the full one is up while the run's on. ("sounding" can be false in a
+            // headless tour: a browser holds sound till a click.)
             var music = game.Music;
             for (float w = 0f; music != null && music.Playing != "city" && w < 12f; w += 0.25f) yield return new WaitForSecondsRealtime(0.25f);
             RunLog("MUSIC_CITY", $"{{\"playing\":\"{music?.Playing}\",\"city\":\"{music?.CitySlug}\",\"calm\":{F(music != null && music.CityCalm != null ? music.CityCalm.length : 0f)}," +

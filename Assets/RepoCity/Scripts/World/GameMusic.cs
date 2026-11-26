@@ -1,7 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Networking;
 
 namespace RepoCity
 {
@@ -34,8 +33,9 @@ namespace RepoCity
 
         // A city's own theme (the user's Nov 26 amendments): the calm and full arrangements of one song, the same length,
         // playing together on their own two sources, the full one up while a run's under way (Deploy to home), the calm
-        // one on Travel and leads. Loaded from StreamingAssets/Music with the city's download; till it's in (or where it
-        // can't load, as in a browser that can't decode Ogg), "roam" and "run" play as before.
+        // one on Travel and leads. Imported clips in Resources/Music/Cities (AAC in the web build, which every browser
+        // decodes: a web build can't decode an Ogg file it downloads itself), loaded as he leaves for the city and let go
+        // when the next city's are in; till they're in, "roam" and "run" play as before.
         readonly AudioSource[] city = new AudioSource[2]; // calm, full
         AudioSource stingSource;
         string citySlug = "", cityLoading = "", cityFailed = "";
@@ -132,32 +132,37 @@ namespace RepoCity
             var got = new AudioClip[2];
             for (int k = 0; k < 2; k++)
             {
-                string file = $"Music/{slug}.{(k == 0 ? "calm" : "full")}.ogg";
-                string url = Application.streamingAssetsPath + "/" + file;
-                if (!url.Contains("://")) url = new System.Uri(url).AbsoluteUri; // the editor and desktop: a file path
-                using (var req = UnityWebRequestMultimedia.GetAudioClip(url, AudioType.OGGVORBIS))
+                string path = $"Music/Cities/{slug}.{(k == 0 ? "calm" : "full")}";
+                var req = Resources.LoadAsync<AudioClip>(path);
+                yield return req;
+                got[k] = req.asset as AudioClip;
+                if (got[k] != null && got[k].loadState == AudioDataLoadState.Unloaded) got[k].LoadAudioData();
+                for (float t = 0f; got[k] != null && got[k].loadState == AudioDataLoadState.Loading && t < 20f; t += GameClock.UnscaledDelta) yield return null;
+                if (got[k] == null || got[k].loadState != AudioDataLoadState.Loaded)
                 {
-                    req.timeout = 30;
-                    yield return req.SendWebRequest();
-                    if (req.result == UnityWebRequest.Result.Success) got[k] = DownloadHandlerAudioClip.GetContent(req);
-                    if (got[k] != null)
-                        for (float t = 0f; got[k].loadState == AudioDataLoadState.Loading && t < 20f; t += GameClock.UnscaledDelta) yield return null;
-                    if (got[k] != null && got[k].loadState == AudioDataLoadState.Failed) { Destroy(got[k]); got[k] = null; }
-                    if (got[k] == null) Debug.LogWarning($"Repo City: no music for {slug} ({file}: {req.error}); roam and run play there");
+                    Debug.LogWarning($"Repo City: no music for {slug} (Resources/{path}: {(got[k] != null ? got[k].loadState.ToString() : "missing")}); roam and run play there");
+                    got[k] = null;
+                    break;
                 }
-                if (got[k] == null) break;
             }
-            if (cityLoading != slug) { foreach (var c in got) if (c != null) Destroy(c); yield break; } // (another city's since)
+            if (cityLoading != slug) { Release(got); yield break; } // (another city's since)
             cityLoading = "";
-            if (got[0] == null || got[1] == null) { cityFailed = slug; foreach (var c in got) if (c != null) Destroy(c); yield break; }
+            if (got[0] == null || got[1] == null) { cityFailed = slug; Release(got); yield break; }
             for (int k = 0; k < 2; k++)
             {
                 city[k].Stop();
-                if (city[k].clip != null) Destroy(city[k].clip);
+                if (city[k].clip != null && city[k].clip != got[k]) city[k].clip.UnloadAudioData(); // (the last city's)
                 city[k].clip = got[k];
             }
             citySlug = slug;
             cityLevel = 0f;
+        }
+
+        // Lets go of clips' decoded audio (they're assets: unloaded, never destroyed), but not the ones playing now.
+        void Release(AudioClip[] clips)
+        {
+            foreach (var c in clips)
+                if (c != null && c != city[0].clip && c != city[1].clip) c.UnloadAudioData();
         }
 
         // A city's theme on its two sources, in step, from the top, on the arrangement the moment wants.

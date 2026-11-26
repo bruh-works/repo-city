@@ -1,8 +1,9 @@
 // Renders Repo City's music with BeepBox's synth (beepbox/, johnnesky/beepbox @355e510, MIT):
 // - the loops in Assets/RepoCity/Resources/Music (44.1 kHz, 16-bit stereo WAV): hub, the main theme (cities.mjs: the
 //   title, the plaza, the credits); roam and run (songs.mjs), the fallback in a city whose own music hasn't loaded;
-// - each city's theme, calm and full (cities.mjs), as Ogg Vorbis in Assets/StreamingAssets/Music/<city>.<calm|full>.ogg,
-//   loaded with that city's download so the first load stays small (ffmpeg's libvorbis, quality 4);
+// - each city's theme, calm and full (cities.mjs), as Ogg Vorbis in Assets/RepoCity/Resources/Music/Cities/
+//   <city>.<calm|full>.ogg (ffmpeg's libvorbis, quality 4), imported like the rest (AAC in the web build: a web build
+//   can't decode an Ogg file it downloads itself, so they're no longer fetched from StreamingAssets);
 // - the stings in Assets/RepoCity/Resources/Music/Stings: shift.<city> (Vela's shift into that city), full.<city> (the
 //   push's SHIFT bar full there) and home (an extraction).
 //   node --experimental-transform-types --no-warnings make-music.mjs [name or prefix ...]   (none: all of them)
@@ -24,8 +25,8 @@ const { mainTheme, cityThemes, shiftSting, fullSting, homeSting } = await import
 
 // (REPO_MUSIC_OUT=<folder>: everything goes there instead, to listen before it goes in.)
 const assets = join(here, '../../Assets'), trial = process.env.REPO_MUSIC_OUT;
-const music = trial || join(assets, 'RepoCity/Resources/Music'), stings = trial || join(music, 'Stings'), streaming = trial || join(assets, 'StreamingAssets/Music');
-for (const d of [music, stings, streaming]) mkdirSync(d, { recursive: true });
+const music = trial || join(assets, 'RepoCity/Resources/Music'), stings = trial || join(music, 'Stings'), cities = trial || join(music, 'Cities');
+for (const d of [music, stings, cities]) mkdirSync(d, { recursive: true });
 const rate = 44100, targetRms = Math.pow(10, -19 / 20), ceiling = Math.pow(10, -1 / 20);
 
 const jobs = [
@@ -34,7 +35,7 @@ const jobs = [
   { name: 'run', make: songs.run, loop: true, out: join(music, 'run.wav') },
 ];
 for (const c of cityThemes)
-  for (const v of ['calm', 'full']) jobs.push({ name: `${c.slug}.${v}`, make: () => c.make(v === 'calm'), loop: true, out: join(streaming, `${c.slug}.${v}.ogg`) });
+  for (const v of ['calm', 'full']) jobs.push({ name: `${c.slug}.${v}`, make: () => c.make(v === 'calm'), loop: true, out: join(cities, `${c.slug}.${v}.ogg`) });
 for (const c of cityThemes) {
   jobs.push({ name: `shift.${c.slug}`, make: () => shiftSting(c), loop: false, out: join(stings, `shift.${c.slug}.wav`) });
   jobs.push({ name: `full.${c.slug}`, make: () => fullSting(c), loop: false, out: join(stings, `full.${c.slug}.wav`) });
