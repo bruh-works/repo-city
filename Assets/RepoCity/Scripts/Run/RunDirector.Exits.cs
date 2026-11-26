@@ -324,10 +324,40 @@ namespace RepoCity.Run
             return !game.Inside && Mathf.Abs(to.y) < 4f && new Vector2(to.x, to.z).sqrMagnitude <= Radius * Radius;
         }
 
+        // ---------- the push: hold SHIFT (the user's Nov 26 amendments) ----------
+
+        /// <summary>
+        /// The SHIFT bar, under the clock: up while he's in a ring he can push from, and through the push. How full it is
+        /// (0..1), whether it's full, and the push's seconds left (-1 before the push starts).
+        /// </summary>
+        public bool ShiftBarShown { get; private set; }
+        public float ShiftBarFill { get; private set; }
+        public bool ShiftBarFull { get; private set; }
+        public int ShiftBarSeconds { get; private set; } = -1;
+        /// <summary>Shift (or RT) is down for the push this frame (TestHold counts).</summary>
+        public bool ShiftDown { get; private set; }
+
+        /// <summary>Either Shift key or the right trigger: the push's key.</summary>
+        static bool ShiftKeyHeld()
+        {
+            var kb = Keyboard.current;
+            var pad = Gamepad.current;
+            return (kb != null && kb.shiftKey.isPressed) || (pad != null && pad.rightTrigger.isPressed);
+        }
+
+        // This push: the bar's full line said, when Shift was let go before it filled, and whether that line was said.
+        bool saidFull, saidLetGo;
+        float letGoAt = -1f;
+
         void UpdateExtraction()
         {
             Prompt = null;
             InRing = false;
+            ShiftBarShown = ShiftBarFull = false;
+            ShiftBarFill = 0f;
+            ShiftBarSeconds = -1;
+            ShiftDown = false;
+            if (game.Player != null) game.Player.ShiftTaken = false;
             if (!Session.ClockRunning || !Session.ExtractionOpen || exits.Count == 0) return;
             // The open rings pulse, and the one being pushed spins up.
             foreach (var e in exits)
@@ -339,15 +369,17 @@ namespace RepoCity.Run
             Exit here = null;
             foreach (var e in exits) if (Inside(e)) { here = e; break; }
             InRing = here != null;
-            var kb = Keyboard.current;
-            var pad = Gamepad.current;
-            bool mapOpen = game.Map != null && game.Map.IsOpen; // E typed in the map's search box isn't a hold
-            bool held = TestHold || (!mapOpen && ((kb != null && kb.eKey.isPressed) || (pad != null && pad.buttonWest.isPressed)));
+            bool mapOpen = game.Map != null && game.Map.IsOpen; // Shift typed in the map's search box isn't a hold
+            bool held = TestHold || (!mapOpen && ShiftKeyHeld());
+            bool hasKey = Session.Memory.CountOf(ItemKind.DependencyKey) > 0;
+            // In a ring he can push from, Shift and RT are the push's: no sprint, no boost.
+            bool pushable = here != null && here.open && (here.kind != ExitKind.Key || hasKey || Session.State == RunState.Extracting);
+            if (pushable && game.Player != null) game.Player.ShiftTaken = true;
+            ShiftDown = held && pushable;
 
             if (Session.State == RunState.Active)
             {
                 if (here == null || OfferOpen) return;
-                bool hasKey = Session.Memory.CountOf(ItemKind.DependencyKey) > 0;
                 if (here.kind == ExitKind.Key && !hasKey)
                 {
                     Prompt = StoryLines.Get("exit.key.locked");
@@ -361,13 +393,20 @@ namespace RepoCity.Run
                     return;
                 }
                 float seconds = Session.HoldFor(here.hold);
-                Prompt = Time.time < pushLockUntil ? "Push rejected. Start again in a moment." : $"Hold E  Extract: {seconds:0} seconds in the ring";
+                ShiftBarShown = true; // empty, waiting for Shift
+                Prompt = Time.time < pushLockUntil ? "Push rejected. Start again in a moment." : $"Hold Shift  Extract: {seconds:0} seconds in the ring";
                 if (held && Time.time >= pushLockUntil && !game.Busy && !game.Paused && !game.Player.Frozen)
                 {
                     pushing = here;
                     Session.ExtractStart(here.hold, here.kind == ExitKind.Key);
                     var mission = Session.Mission;
                     string push = mission != null && StoryLines.Has($"{mission.id}.push") ? $"{mission.id}.push" : "push.start";
+                    if (Session.State == RunState.Extracting)
+                    {
+                        saidFull = saidLetGo = false;
+                        letGoAt = -1f;
+                        if (game.Player.Riding) game.Player.SetRiding(false); // he steps off the board to push
+                    }
                     if (Session.State == RunState.Extracting && here.kind == ExitKind.Key) SayLine("exit.key.used", "Key's spent. The uplink's open.", 3f);
                     // The push is loud: every Overwriter in the Echo heads for the ring.
                     if (Session.State == RunState.Extracting && Squad.Agents.Count > 0)
@@ -380,10 +419,44 @@ namespace RepoCity.Run
                     game.Comm?.CutIf("ctx.extract");
                 }
             }
-            else if (Session.State == RunState.Extracting)
+            if (Session.State == RunState.Extracting)
             {
-                if (pushing == null || here != pushing || !held || !pushing.open) { Session.ExtractCancel(); return; }
-                Prompt = $"Extracting... {Mathf.CeilToInt(Session.HoldTarget - Session.Hold)} s   Stay in the ring and keep holding E";
+                // Stepping out of the ring (or the uplink closing) stops the push: the bar and the countdown start again.
+                if (pushing == null || here != pushing || !pushing.open) { Session.ExtractCancel(); return; }
+                var s = Session;
+                bool charging = held && !game.Busy && !game.Paused && !game.Player.Frozen;
+                bool wasCharged = s.Charged;
+                s.Charging(charging);
+                int left = Mathf.Max(0, Mathf.CeilToInt(s.HoldTarget - s.Hold - 0.0001f));
+                ShiftBarShown = true;
+                ShiftBarFill = s.ChargeTarget > 0f ? Mathf.Clamp01(s.Charge / s.ChargeTarget) : 1f;
+                ShiftBarFull = s.Charged;
+                ShiftBarSeconds = left;
+                if (s.Charged)
+                {
+                    Prompt = $"Extracting... {left} s   Shifted. Stay in the ring";
+                    if (!wasCharged && !saidFull)
+                    {
+                        saidFull = true;
+                        GameSounds.Play("shifted");
+                        game.Comm?.CutIf("push.letgo");
+                        Say("push.full", 3f, 0f, () => Session.State == RunState.Extracting);
+                    }
+                }
+                else
+                {
+                    Prompt = left == 0 ? "Extracting... 0 s   Hold Shift till the bar's full to finish the push"
+                           : charging ? $"Extracting... {left} s   Keep holding Shift till the bar's full"
+                           : $"Extracting... {left} s   Hold Shift: the bar isn't full yet";
+                    // Let go early: once a push, a moment after, he says to keep holding.
+                    if (charging) letGoAt = -1f;
+                    else if (letGoAt < 0f) letGoAt = Time.time;
+                    if (!charging && !saidLetGo && Time.time - letGoAt >= 0.6f)
+                    {
+                        saidLetGo = true;
+                        Say("push.letgo", 2.5f, 0f, () => Session.State == RunState.Extracting && !Session.Charged && !ShiftDown);
+                    }
+                }
             }
         }
 

@@ -1112,11 +1112,6 @@
    "text": null
   },
   {
-   "id": "m1.start.2",
-   "key": "m1_start_2",
-   "text": null
-  },
-  {
    "id": "m2.start",
    "key": "m2_start",
    "text": null
@@ -1237,11 +1232,6 @@
    "text": null
   },
   {
-   "id": "ctx.extract",
-   "key": "ctx_extract",
-   "text": null
-  },
-  {
    "id": "ctx.arcade",
    "key": "ctx_arcade",
    "text": null
@@ -1292,11 +1282,6 @@
    "text": null
   },
   {
-   "id": "hint.run.2.1",
-   "key": "hint_run_2_1",
-   "text": null
-  },
-  {
    "id": "hint.run.2.2",
    "key": "hint_run_2_2",
    "text": null
@@ -1319,11 +1304,6 @@
   {
    "id": "hint.m1.1.2",
    "key": "hint_m1_1_2",
-   "text": null
-  },
-  {
-   "id": "hint.m1.2.1",
-   "key": "hint_m1_2_1",
    "text": null
   },
   {

@@ -138,7 +138,8 @@ namespace RepoCity
                 { "Jump", "Space", "A" },
                 { "Hoverboard", "H", "Y" },
                 { "Enter, fix, pick up, listen", "E", "X" },
-                { "Extract, silence a mast", "Hold E", "Hold X" },
+                { "Extract (in the ring)", "Hold Shift", "Hold RT" },
+                { "Silence a mast", "Hold E", "Hold X" },
                 { "Revert pulse (missions)", "F", "RB" },
                 { "Patch Module (missions)", "R", "LB" },
                 { "Tool circle (when one's of use)", "Q, or click its middle", "LT" },
@@ -154,9 +155,9 @@ namespace RepoCity
             };
             for (int r = 0; r < rows.GetLength(0); r++)
                 for (int c = 0; c < 3; c++)
-                    Label(controls.transform, rows[r, c], 24, r == 0 ? Dim : (c == 0 ? Ink : Green), new Vector2(156 + c * 300, 292 - r * 28));
+                    Label(controls.transform, rows[r, c], 24, r == 0 ? Dim : (c == 0 ? Ink : Green), new Vector2(156 + c * 300, 292 - r * 27));
             Label(controls.transform, "Dispatch, the green kiosk in the middle of the plaza, sends you on missions. Fix or find what it asks,", 22, Dim, new Vector2(156, -322));
-            Label(controls.transform, "then hold E in an uplink's ring to extract. Free roam (a map table) has no clock.", 22, Dim, new Vector2(156, -352));
+            Label(controls.transform, "then hold Shift in an uplink's ring till its bar fills, and stay till the push ends. Free roam has no clock.", 22, Dim, new Vector2(156, -352));
             controlsBack = Button(controls.transform, "Back", new Vector2(156, -425), () => { if (controlsFromPause) ShowPause(); else ShowTitle(); });
 
             // Pause. Return to Repo City shows only during a run (LayoutPause).

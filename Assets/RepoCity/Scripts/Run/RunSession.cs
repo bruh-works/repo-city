@@ -156,7 +156,7 @@ namespace RepoCity.Run
             fsm.AddState(RunState.Hub);
             fsm.AddState(RunState.Deploying);
             fsm.AddState(RunState.Active, onLogic: _ => Tick(false));
-            fsm.AddState(RunState.Extracting, onEnter: _ => Hold = 0f, onLogic: _ => Tick(true), onExit: _ => Hold = 0f);
+            fsm.AddState(RunState.Extracting, onEnter: _ => Hold = Charge = 0f, onLogic: _ => Tick(true), onExit: _ => Hold = Charge = 0f);
             fsm.AddState(RunState.Success, onEnter: _ => { End = RunEnd.Extracted; Settle(); });
             fsm.AddState(RunState.Failed, onEnter: _ =>
             {
@@ -173,7 +173,7 @@ namespace RepoCity.Run
             // Failure is checked before success, so a tie on the same frame always ends the same way.
             fsm.AddTransition(new Transition<RunState>(RunState.Active, RunState.Failed, _ => Remaining <= 0f || IntegrityExact <= 0f));
             fsm.AddTransition(new Transition<RunState>(RunState.Extracting, RunState.Failed, _ => Remaining <= 0f || IntegrityExact <= 0f));
-            fsm.AddTransition(new Transition<RunState>(RunState.Extracting, RunState.Success, _ => Hold >= HoldTarget));
+            fsm.AddTransition(new Transition<RunState>(RunState.Extracting, RunState.Success, _ => Hold >= HoldTarget && Charged));
             Trig(RunTrigger.Abandon, RunState.Active, RunState.Failed);
             Trig(RunTrigger.Abandon, RunState.Extracting, RunState.Failed);
             Trig(RunTrigger.Returned, RunState.Success, RunState.Hub);
@@ -239,7 +239,7 @@ namespace RepoCity.Run
             NextLoadout.Clear();
             Store.Save();
             ExtractionOpen = false;
-            Hold = 0f;
+            Hold = Charge = 0f;
             Stage = 0;
             End = RunEnd.None;
             repairs.Clear();
@@ -298,6 +298,20 @@ namespace RepoCity.Run
 
         /// <summary>A push of this many seconds, after the hold upgrade (never under 4 s).</summary>
         public float HoldFor(float seconds) => Mathf.Max(4f, seconds - Upgrades.HoldCut(Store.Data));
+
+        /// <summary>
+        /// The push's SHIFT bar (the user's Nov 26 amendments): seconds of Shift (RT) held this push. It's full at a third
+        /// of the push (<see cref="ChargeTarget"/>), and letting go keeps what it has. The push ends once its countdown is
+        /// out and the bar is full: a countdown at zero waits for the bar.
+        /// </summary>
+        public float Charge { get; private set; }
+        public float ChargeTarget => HoldTarget / 3f;
+        public bool Charged => Charge >= ChargeTarget - 0.0001f;
+        /// <summary>Once a frame while pushing: the bar fills while Shift is held.</summary>
+        public void Charging(bool held)
+        {
+            if (held && State == RunState.Extracting) Charge = Mathf.Min(ChargeTarget, Charge + Time.deltaTime);
+        }
         public void ExtractCancel() => fsm.Trigger(RunTrigger.ExtractCancel);
 
         /// <summary>Shifting back without extracting: the run fails and its uncommitted work is lost.</summary>
@@ -368,7 +382,7 @@ namespace RepoCity.Run
                 Settle();
             }
             if (State != RunState.Hub) fsm.RequestStateChange(RunState.Hub, forceInstantly: true);
-            Hold = 0f;
+            Hold = Charge = 0f;
             ExtractionOpen = false;
             PendingOffer = null;
             Memory.Clear();
@@ -394,7 +408,7 @@ namespace RepoCity.Run
         void Tick(bool holding)
         {
             Remaining = Mathf.Max(0f, Remaining - Time.deltaTime);
-            if (holding) Hold += Time.deltaTime;
+            if (holding) Hold = Mathf.Min(HoldTarget, Hold + Time.deltaTime); // at zero it waits for the SHIFT bar
             int stage = 0;
             for (int i = StageStarts.Length - 1; i > 0; i--)
                 if (Elapsed >= StageStarts[i] * Length) { stage = i; break; }

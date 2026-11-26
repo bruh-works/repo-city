@@ -135,6 +135,94 @@ namespace RepoCity
             clockPlate.rectTransform.anchoredPosition = new Vector2(0f, y + 8f);
             clockLabel.rectTransform.anchoredPosition = new Vector2(0f, y);
             clock.rectTransform.anchoredPosition = new Vector2(0f, y - ClockLabelSize - 6f);
+            if (shiftPlate != null) shiftPlate.rectTransform.anchoredPosition = new Vector2(0f, ShiftPlateTop);
+        }
+
+        // ---------- the SHIFT bar (right under the clock, in an uplink's ring and through the push) ----------
+
+        /// <summary>The SHIFT bar's plate (reference pixels): as wide as the clock's, its gap under it, its padding, height
+        /// and bar.</summary>
+        public const float ShiftGap = 6f, ShiftPad = 12f, ShiftPlateHeight = 52f, ShiftBarThickness = 12f;
+        /// <summary>The bar's fill: the HUD's green, #39D353.</summary>
+        public static readonly Color ShiftGreen = new Color32(0x39, 0xD3, 0x53, 0xFF);
+        /// <summary>How long the full bar flashes (seconds).</summary>
+        public const float ShiftFlash = 0.9f;
+        Image shiftPlate, shiftFill;
+        Outline shiftEdge;
+        Text shiftLabel, shiftSeconds;
+        bool shiftOn, shiftWasFull;
+        float shiftFlashAt = -100f;
+        float ShiftPlateTop => clockTop + 8f - ClockPlateHeight - ShiftGap;
+        static readonly Color ShiftEdgeColor = new Color(0.4f, 0.6f, 1f, 0.28f);
+
+        /// <summary>
+        /// The SHIFT bar under the clock: "HOLD SHIFT" over a dim track that fills green while Shift is held, the push's
+        /// seconds left at its right (none before the push). Full, it flashes green and reads "SHIFTED".
+        /// </summary>
+        public void SetShiftBar(bool show, float fill, bool full, int seconds)
+        {
+            shiftOn = show;
+            bool on = show && InfoShown;
+            if (shiftPlate.gameObject.activeSelf != on) shiftPlate.gameObject.SetActive(on);
+            if (!show) { shiftWasFull = false; return; }
+            if (full && !shiftWasFull) shiftFlashAt = GameClock.UnscaledTime;
+            shiftWasFull = full;
+            float w = Mathf.Round((ClockPlateWidth - 2f * ShiftPad) * Mathf.Clamp01(full ? 1f : fill));
+            var frt = shiftFill.rectTransform;
+            if (!Mathf.Approximately(frt.sizeDelta.x, w)) frt.sizeDelta = new Vector2(w, ShiftBarThickness);
+            string label = full ? "<b>SHIFTED</b>" : "<b>HOLD SHIFT</b>";
+            if (shiftLabel.text != label) shiftLabel.text = label;
+            string secs = seconds >= 0 ? $"{seconds} s" : "";
+            if (shiftSeconds.text != secs) shiftSeconds.text = secs;
+            shiftLabel.color = full ? ShiftGreen : BoxInk;
+            ShiftFlashing(full);
+        }
+
+        // The full bar's flash: the fill and the plate's edge pulse bright green, then settle.
+        void ShiftFlashing(bool full)
+        {
+            float t = GameClock.UnscaledTime - shiftFlashAt;
+            bool flashing = full && t < ShiftFlash;
+            float pulse = flashing ? 0.5f + 0.5f * Mathf.Cos(t * Mathf.PI * 2f / 0.3f) : 0f;
+            shiftFill.color = Color.Lerp(ShiftGreen, new Color(0.85f, 1f, 0.88f), pulse);
+            shiftEdge.effectColor = full ? Color.Lerp(new Color(ShiftGreen.r, ShiftGreen.g, ShiftGreen.b, 0.55f), new Color(0.75f, 1f, 0.8f, 1f), pulse) : ShiftEdgeColor;
+            shiftEdge.effectDistance = flashing ? new Vector2(3f, -3f) : new Vector2(1.5f, -1.5f);
+        }
+
+        /// <summary>For tests: the SHIFT bar's plate on the screen (pixels from the bottom left), its words, and how full it's drawn.</summary>
+        public bool ShiftBarShown => shiftPlate.gameObject.activeSelf;
+        public Rect ShiftBarRect => shiftPlate.gameObject.activeSelf ? ScreenRect(shiftPlate.rectTransform) : Rect.zero;
+        public string ShiftBarText => Plain(shiftLabel.text + "   " + shiftSeconds.text).Trim();
+        public float ShiftBarDrawn => shiftFill.rectTransform.sizeDelta.x / (ClockPlateWidth - 2f * ShiftPad);
+        public Color ShiftBarColor => shiftFill.color;
+
+        void BuildShiftBar(Transform parent, Font font)
+        {
+            shiftPlate = Panel(parent, "SHIFT bar", new Color(BoxColor.r, BoxColor.g, BoxColor.b, 0.96f), new Vector2(0.5f, 1f));
+            var prt = shiftPlate.rectTransform;
+            prt.sizeDelta = new Vector2(ClockPlateWidth, ShiftPlateHeight);
+            prt.anchoredPosition = new Vector2(0f, ShiftPlateTop);
+            shiftEdge = shiftPlate.gameObject.AddComponent<Outline>();
+            shiftEdge.effectColor = ShiftEdgeColor;
+            shiftEdge.effectDistance = new Vector2(1.5f, -1.5f);
+            float inner = ClockPlateWidth - 2f * ShiftPad;
+            shiftLabel = BoxText(prt, font, 17, BoxInk);
+            shiftLabel.rectTransform.anchoredPosition = new Vector2(ShiftPad, -7f);
+            shiftLabel.rectTransform.sizeDelta = new Vector2(inner, 22f);
+            shiftSeconds = BoxText(prt, font, 17, new Color(0.75f, 0.85f, 1f, 0.9f));
+            var srt = shiftSeconds.rectTransform;
+            srt.anchorMin = srt.anchorMax = srt.pivot = new Vector2(1f, 1f);
+            srt.anchoredPosition = new Vector2(-ShiftPad, -7f);
+            srt.sizeDelta = new Vector2(inner, 22f);
+            shiftSeconds.alignment = TextAnchor.UpperRight;
+            var track = Panel(prt, "Track", new Color(0f, 0f, 0f, 0.6f), new Vector2(0f, 0f)); // the HUD's dim track
+            var trt = track.rectTransform;
+            trt.anchoredPosition = new Vector2(ShiftPad, 10f);
+            trt.sizeDelta = new Vector2(inner, ShiftBarThickness);
+            shiftFill = Panel(trt, "Fill", ShiftGreen, new Vector2(0f, 0.5f));
+            shiftFill.rectTransform.anchorMin = shiftFill.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+            shiftFill.rectTransform.sizeDelta = new Vector2(0f, ShiftBarThickness);
+            shiftPlate.gameObject.SetActive(false);
         }
 
         // ---------- the bars (bottom left) ----------
@@ -339,6 +427,7 @@ namespace RepoCity
             hud.location = MakeText(go.transform, font, 32, TextAnchor.LowerRight, new Vector2(1f, 0f), new Vector2(-30, 54), new Color(0.75f, 1f, 0.8f));
             hud.BuildRunBox(go.transform, font);
             hud.BuildClock(go.transform, font);
+            hud.BuildShiftBar(go.transform, font);
             hud.BuildBars(go.transform, font);
             hud.Wheel = ToolWheel.Create(go.transform, font);
 
@@ -529,6 +618,8 @@ namespace RepoCity
             clock.enabled = clockLabel.enabled = clockPlate.enabled = visible && clock.text.Length > 0;
             bool barsVisible = visible && barsOn;
             if (bars.gameObject.activeSelf != barsVisible) bars.gameObject.SetActive(barsVisible);
+            bool shiftVisible = visible && shiftOn;
+            if (shiftPlate.gameObject.activeSelf != shiftVisible) shiftPlate.gameObject.SetActive(shiftVisible);
             if (Wheel != null) Wheel.gameObject.SetActive(visible);
         }
 

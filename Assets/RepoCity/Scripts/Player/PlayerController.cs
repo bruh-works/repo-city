@@ -37,6 +37,10 @@ namespace RepoCity
         /// <summary>H was pressed while too heavy to board (the run director says why, then clears it).</summary>
         public bool BoardRefused { get; set; }
         public bool Frozen { get; set; }
+        /// <summary>Shift and RT are the push's here (he's in an open uplink's ring): they don't sprint or boost.</summary>
+        public bool ShiftTaken { get; set; }
+        /// <summary>Sprint (the board's boost) is down this frame, for tests.</summary>
+        public bool Sprinting { get; private set; }
 
         /// <summary>Asked every frame for the nearest interactable; set by the game.</summary>
         public System.Func<Vector3, Interaction> findInteraction;
@@ -105,7 +109,7 @@ namespace RepoCity
             if (kb != null)
             {
                 input += new Vector2((kb.dKey.isPressed ? 1 : 0) - (kb.aKey.isPressed ? 1 : 0), (kb.wKey.isPressed ? 1 : 0) - (kb.sKey.isPressed ? 1 : 0));
-                sprint |= kb.leftShiftKey.isPressed;
+                sprint |= kb.leftShiftKey.isPressed && !ShiftTaken;
                 walk |= kb.leftCtrlKey.isPressed;
                 jump |= kb.spaceKey.wasPressedThisFrame;
                 interact |= kb.eKey.wasPressedThisFrame;
@@ -114,12 +118,13 @@ namespace RepoCity
             if (pad != null)
             {
                 input += pad.leftStick.ReadValue();
-                sprint |= pad.leftStickButton.isPressed || pad.rightTrigger.isPressed;
+                sprint |= pad.leftStickButton.isPressed || (pad.rightTrigger.isPressed && !ShiftTaken);
                 jump |= pad.buttonSouth.wasPressedThisFrame;
                 interact |= pad.buttonWest.wasPressedThisFrame;
                 toggleBoard |= pad.buttonNorth.wasPressedThisFrame;
             }
-            if (TestDriving) { input = TestMove; sprint = TestBoost; walk = false; jump = false; interact = false; toggleBoard = false; }
+            if (TestDriving) { input = TestMove; sprint = TestBoost && !ShiftTaken; walk = false; jump = false; interact = false; toggleBoard = false; }
+            Sprinting = sprint;
             input = Vector2.ClampMagnitude(input, 1f);
             if (Frozen) { input = Vector2.zero; jump = false; interact = false; toggleBoard = false; }
 

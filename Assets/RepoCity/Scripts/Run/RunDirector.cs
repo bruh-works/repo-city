@@ -37,7 +37,7 @@ namespace RepoCity.Run
         /// <summary>The Replace / Leave choice is up.</summary>
         public bool OfferOpen { get; private set; }
         public string ScreenText => CounterOpen ? CounterText : hud != null ? hud.ScreenText : "";
-        /// <summary>For tests: act as if E is held down.</summary>
+        /// <summary>For tests: act as if the push's Shift (RT) is held down in an uplink's ring.</summary>
         public bool TestHold { get; set; }
 
         /// <summary>The Dispatch terminal's city menu is up.</summary>
@@ -431,8 +431,10 @@ namespace RepoCity.Run
             hud.SetScreen("");
             hud.SetRunBox("", "", Calm);
             hud.SetClock("", "", Color.white);
+            hud.SetShiftBar(false, 0f, false, -1);
             hud.SetBars(false, 1f, 0, "", null, 1f, RunSession.FullIntegrity, false);
             hud.Wheel?.Close(false);
+            if (game.Player != null) game.Player.ShiftTaken = false;
             ResetGuide();
         }
 
@@ -1222,6 +1224,7 @@ namespace RepoCity.Run
                 TutorialHint();
                 hud.SetRunBox("", "", Calm);
                 hud.SetClock("", "", Color.white);
+                hud.SetShiftBar(false, 0f, false, -1);
                 hud.SetBars(false, 1f, 0, "", null, 1f, RunSession.FullIntegrity, mapShown);
                 return;
             }
@@ -1244,6 +1247,7 @@ namespace RepoCity.Run
                 if (hubTip.Length > 0) body = body.Length > 0 ? $"{body}\n{hubTip}" : hubTip;
                 hud.SetRunBox(header, body, Squad.Incident ? Warning : Calm);
                 hud.SetClock("", "", Color.white);
+                hud.SetShiftBar(false, 0f, false, -1);
                 hud.SetBars(false, 1f, 0, "", null, 1f, RunSession.FullIntegrity, mapShown);
                 return;
             }
@@ -1261,6 +1265,7 @@ namespace RepoCity.Run
                           (Squad.Chasing > 0 ? $"\n{Spotted}" : "") + (tip.Length > 0 ? "\n" + tip : ""), color);
             hud.SetClock(Clock(s.Remaining), "TIME LEFT TO EXTRACT",
                          s.Remaining <= 60f ? Danger : s.Remaining <= 180f || s.Stage >= 2 ? Warning : ClockInk);
+            hud.SetShiftBar(ShiftBarShown, ShiftBarFill, ShiftBarFull, ShiftBarSeconds);
             hud.SetBars(true, s.Remaining / Mathf.Max(1f, s.Length), s.Stage, RunSession.StageNames[s.Stage], RunSession.StageFractions,
                         s.IntegrityExact / Mathf.Max(1f, s.MaxIntegrity), s.Integrity, mapShown);
         }

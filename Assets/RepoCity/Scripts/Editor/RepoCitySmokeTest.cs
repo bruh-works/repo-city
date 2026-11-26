@@ -3536,7 +3536,84 @@ namespace RepoCity.EditorTools
             yield return LeaveTower(game, player, interiorField);
         }
 
-        // Into an uplink's ring, holding E with time at 4x, until the run is extracted and its report filed.
+        // The push (the user's Nov 26 amendments), at this run's open uplink: Shift (RT) in the ring starts it; holding it fills
+        // the SHIFT bar right under the clock in a third of the push, letting go keeps what it has, and once it's full he only
+        // has to stay in the ring till the countdown's out (which waits at zero for a bar that isn't full). Time runs 4x; it
+        // leaves the run extracted, time back at 1x and Shift let go.
+        static IEnumerator ShiftPushChecks(RepoCityGame game, PlayerController player)
+        {
+            var runs = game.Runs;
+            var session = runs.Session;
+            var ring = runs.ExtractionPoint;
+            var shiftHud = UnityEngine.Object.FindAnyObjectByType<GameHud>();
+            player.Teleport(ring + Vector3.up * 0.1f, Quaternion.identity);
+            yield return 0.5f;
+            Rect clockPlate = shiftHud.ClockPlateRect, shiftBar = shiftHud.ShiftBarRect;
+            Check(runs.Prompt != null && runs.Prompt.StartsWith("Hold Shift  Extract") && game.ActiveWaypoint?.label == "Extraction point" &&
+                  shiftHud.ShiftBarShown && shiftHud.ShiftBarText == "HOLD SHIFT" && shiftHud.ShiftBarDrawn == 0f &&
+                  shiftBar.yMax <= clockPlate.yMin + 0.5f && clockPlate.yMin - shiftBar.yMax < 20f &&
+                  Mathf.Abs(shiftBar.center.x - clockPlate.center.x) < 2f && Mathf.Abs(shiftBar.width - clockPlate.width) < 2f,
+                  $"in the ring the prompt reads \"{runs.Prompt}\", the extraction waypoint stays put, and the SHIFT bar is up right under the " +
+                  $"clock, as wide as it and empty (\"{shiftHud.ShiftBarText}\", {clockPlate.yMin - shiftBar.yMax:0} px under it)");
+            player.TestDriving = true;
+            player.TestMove = Vector2.zero;
+            player.TestBoost = true;
+            yield return 0.15f;
+            bool sprintInRing = player.Sprinting;
+            player.TestBoost = false;
+            player.TestDriving = false;
+            Check(player.ShiftTaken && !sprintInRing && session.State == RunState.Active,
+                  "in an open ring Shift (RT) is the push's: it doesn't sprint or boost there");
+            GameViewShot("run-ring.png");
+            yield return 0.6f;
+            int shiftedSounds = GameSounds.Count("shifted");
+            runs.TestHold = true;
+            Time.timeScale = 4f;
+            yield return 0.6f;
+            float charge1 = session.Charge, hold1 = session.Hold;
+            float drawn1 = shiftHud.ShiftBarDrawn;
+            string barText1 = shiftHud.ShiftBarText;
+            Check(session.State == RunState.Extracting && hold1 > 0.5f && charge1 > 0.5f && !session.Charged &&
+                  Mathf.Abs(session.ChargeTarget - session.HoldTarget / 3f) < 0.01f && drawn1 > 0.05f && drawn1 < 1f &&
+                  barText1.StartsWith("HOLD SHIFT") && barText1.EndsWith(" s") && runs.Prompt.Contains("Keep holding Shift"),
+                  $"holding Shift starts the push ({hold1:0.0} s of {session.HoldTarget:0}) and fills the SHIFT bar ({charge1:0.0} s of the " +
+                  $"{session.ChargeTarget:0.0} that fill it, a third of the push): \"{barText1}\", \"{runs.Prompt}\"");
+            GameViewShot("run-shift-bar.png");
+            runs.TestHold = false;
+            yield return 0.8f;
+            Check(session.State == RunState.Extracting && Mathf.Abs(session.Charge - charge1) < 0.3f && session.Hold > hold1 + 1f &&
+                  runs.Prompt.Contains("Hold Shift") && runs.Said.Contains("push.letgo"),
+                  $"letting go keeps the bar ({session.Charge:0.0} s) while the countdown runs on ({session.Hold:0.0} s), and he says to keep " +
+                  $"holding: \"{StoryLines.Get("push.letgo")}\" (the prompt: \"{runs.Prompt}\")");
+            // The countdown out with the bar short: it waits at zero.
+            for (int i = 0; i < 100 && session.State == RunState.Extracting && session.Hold < session.HoldTarget; i++) yield return 0.1f;
+            yield return 0.4f;
+            Check(session.State == RunState.Extracting && session.Hold >= session.HoldTarget - 0.001f && !session.Charged &&
+                  runs.Prompt.StartsWith("Extracting... 0 s") && shiftHud.ShiftBarText.EndsWith("0 s"),
+                  $"with the bar short, the countdown waits at zero: \"{runs.Prompt}\" (the bar: \"{shiftHud.ShiftBarText}\")");
+            player.Teleport(ring + new Vector3(RunDirector.Radius + 6f, 0.1f, 0f), Quaternion.identity);
+            yield return 0.4f;
+            Check(session.State == RunState.Active && session.Hold == 0f && session.Charge == 0f && !shiftHud.ShiftBarShown && !player.ShiftTaken,
+                  "stepping out of the ring stops the push: the bar and the countdown both start again, and out there Shift sprints again");
+            // A whole push: hold till the bar's full, then let go and stay.
+            player.Teleport(ring + Vector3.up * 0.1f, Quaternion.identity);
+            runs.TestHold = true;
+            for (int i = 0; i < 80 && !session.Charged && session.State != RunState.Success && session.State != RunState.Hub; i++) yield return 0.05f;
+            yield return 0.1f;
+            runs.TestHold = false;
+            float holdAtFull = session.Hold;
+            Check(session.State == RunState.Extracting && session.Charged && holdAtFull < session.HoldTarget * 0.5f &&
+                  shiftHud.ShiftBarText.StartsWith("SHIFTED") && shiftHud.ShiftBarDrawn > 0.99f && runs.Said.Contains("push.full") &&
+                  GameSounds.Count("shifted") > shiftedSounds && runs.Prompt.Contains("Stay in the ring"),
+                  $"held for a third of the push, the bar is full ({holdAtFull:0.0} s in): \"{shiftHud.ShiftBarText}\", a sound, and his " +
+                  $"\"{StoryLines.Get("push.full")}\"");
+            GameViewShot("run-shifted.png");
+            for (int i = 0; i < 120 && session.State != RunState.Success && session.State != RunState.Hub; i++) yield return 0.1f;
+            Time.timeScale = 1f;
+            runs.TestHold = false;
+        }
+
+        // Into an uplink's ring, holding Shift with time at 4x, until the run is extracted and its report filed.
         static IEnumerator ExtractAt(RepoCityGame game, PlayerController player, RunDirector.Exit exit, bool checkHold = false)
         {
             var runs = game.Runs;
@@ -3802,6 +3879,24 @@ namespace RepoCity.EditorTools
                 }
             }
             else if (part == "entry") yield return EntryChecks(game, player, interiorField);
+            else if (part == "push")
+            {
+                // The push on a held Shift (the Nov 26 amendments): mission 1 on a fresh save, its crack fixed, then the ring.
+                var runs = game.Runs;
+                yield return OpenDispatch(game, player);
+                runs.DispatchStory();
+                yield return WaitActive(runs.Session, player);
+                yield return 1.0f;
+                yield return FixFirstContract(game, player, interiorField);
+                for (int i = 0; i < 20 && !runs.MarkerShown; i++) yield return 0.25f;
+                Check(runs.MarkerShown && runs.Session.Mission?.id == "m1", "mission 1's crack is fixed and its uplink is open");
+                if (runs.MarkerShown)
+                {
+                    yield return ShiftPushChecks(game, player);
+                    yield return WaitReport(runs);
+                    Check(runs.Session.End == RunEnd.Extracted && runs.Store.Data.missionsDone.Contains("m1"), "and the push takes him home: mission 1 extracted");
+                }
+            }
             else if (part == "towers") yield return TowerBaseChecks(game, player);
             else if (part == "sheets")
             {
@@ -4932,8 +5027,10 @@ namespace RepoCity.EditorTools
                     foreach (var id in StoryLines.Ids) if (StoryLines.IsHis(id) && !VoiceLines.Has(id)) unvoiced.Add(id);
                     // The lines written Nov 24 (his short briefs, hints and word on what's near) wait for the go-ahead on
                     // their recordings; until then they type out without his voice.
+                    // (And the Nov 26 amendments' new and reworded ones: the push on Shift's.)
                     static bool Waiting(string id) => id.StartsWith("hint.") || id.StartsWith("ctx.") || id.StartsWith("lm.") || id.StartsWith("run.") ||
-                                                      id == "hub.bugs" || id == "m5.end" || id.EndsWith(".start") || id.EndsWith(".start.2");
+                                                      id == "hub.bugs" || id == "m5.end" || id.EndsWith(".start") || id.EndsWith(".start.2") ||
+                                                      id == "push.full" || id == "push.letgo";
                     var waiting = unvoiced.FindAll(Waiting);
                     unvoiced.RemoveAll(Waiting);
                     int clips = 0, badClips = 0;
@@ -5164,27 +5261,13 @@ namespace RepoCity.EditorTools
                     }
                 }
 
-                // The extraction: 20 seconds holding E in the ring (time runs 4x for this part of the test), then the commit.
+                // The extraction (the user's Nov 26 amendments): Shift (RT) in the ring starts the push; holding it fills the SHIFT
+                // bar right under the clock in a third of the push, letting go keeps what it has, and once it's full he only has to
+                // stay in the ring till the countdown's out (which waits at zero for a bar that isn't full). Then the commit. Time
+                // runs 4x for this part of the test.
                 if (runs.MarkerShown)
                 {
-                    var ring = runs.ExtractionPoint;
-                    player.Teleport(ring + Vector3.up * 0.1f, Quaternion.identity);
-                    yield return 0.5f;
-                    Check(runs.Prompt != null && runs.Prompt.StartsWith("Hold E") && game.ActiveWaypoint?.label == "Extraction point",
-                          $"in the ring the prompt reads \"{runs.Prompt}\", and the extraction waypoint stays put");
-                    GameViewShot("run-ring.png");
-                    yield return 0.6f;
-                    runs.TestHold = true;
-                    Time.timeScale = 4f;
-                    yield return 0.6f;
-                    Check(session.State == RunState.Extracting && session.Hold > 0.5f, $"holding E starts the extraction ({session.Hold:0.0} s of 20)");
-                    player.Teleport(ring + new Vector3(RunDirector.Radius + 6f, 0.1f, 0f), Quaternion.identity);
-                    yield return 0.4f;
-                    Check(session.State == RunState.Active && session.Hold == 0f, "stepping out of the ring cancels it");
-                    player.Teleport(ring + Vector3.up * 0.1f, Quaternion.identity);
-                    for (int i = 0; i < 120 && session.State != RunState.Success && session.State != RunState.Hub; i++) yield return 0.1f;
-                    Time.timeScale = 1f;
-                    runs.TestHold = false;
+                    yield return ShiftPushChecks(game, player);
                     for (int i = 0; i < 60 && !Filed(runs); i++) yield return 0.25f;
                     var homeOffset = player.transform.position - game.PlazaSpawn;
                     homeOffset.y = 0f;
