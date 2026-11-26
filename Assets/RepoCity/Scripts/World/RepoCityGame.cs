@@ -275,9 +275,8 @@ namespace RepoCity
             BeginPlay();
             yield return FadeTo(0f, 0.5f);
             busy = false;
-            // A new player gets the tutorial's hints instead (RunDirector.Tutorial.cs): to Dispatch first.
-            if (runs.Store.Data.missionsDone.Count > 0)
-                runs.Speak("hub.bugs", 4f); // he's out finding bugs; red beacons mark them
+            // (A new player gets the tutorial's hints, to Dispatch first; one with progress, Contribution Man's word on the
+            // next mission and maybe a nudge: RunDirector.Progress.cs.)
         }
 
         void BeginPlay()

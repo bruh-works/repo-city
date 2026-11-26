@@ -260,6 +260,7 @@ namespace RepoCity.Run
         // The run is under way: a red beacon on each contract's tower, and the waypoint on the nearest one.
         void OnRunStarted(ref RunStarted e)
         {
+            reportAtRun = ArchiveBook.In(Store.Data, ArchiveBook.Report).Count; // (a page found this run is news in the push)
             RemoveBeacons();
             RemoveExits();
             ClearPages();
@@ -458,6 +459,8 @@ namespace RepoCity.Run
             UpdateWeight();
             UpdateRoam();
             UpdateGuide();
+            UpdateArrival();
+            UpdatePushHome();
         }
 
         // The weight rule: over 6 units he's slow and can't ride. Said once a run, when it first bites.

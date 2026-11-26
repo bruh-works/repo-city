@@ -1,5 +1,5 @@
 {
- "source": "story/Mission script.md (batch 1), written in the planning session; batch 2 (missions 5-8, side content, the rest of the report) added Nov 22, 2026 from story/Mission script batch 2.md. Its (twist) lines are here but stay off until \"twist\" is true: the user's call. The tut.* lines are the tutorial's, and the m3.help.* and pipes.help.* lines Contribution Man's help at the merge and link consoles, with puzzle.nohint for the no-hint bonus (Nov 23, 2026), written in the build session; the *.start, m5.end, run.*, hub.bugs, ctx.*, hint.* and lm.* lines are his short start and end briefs, his hints when stuck and his word on what's near (Nov 24, 2026), written in the build session; upgrade.intro.short and upgrade.afford (mission 2's word on the Upgrade terminal when the score doesn't cover a patch yet, and when it first does) and m1.debrief's \"Welcome back to Repo City\" are from the Nov 24 playtest fixes; return.1 to return.5 (his five lines for Return to Repo City, one at random, never the same twice in a row) are from the Nov 24 second batch, written in the build session, as are the kiosk wording of upgrade.intro, upgrade.intro.short, upgrade.afford and ctx.upgrade (the Upgrade terminal became a kiosk in the middle of the plaza); the vela.deploy.<mission or city> and vela.travel.go.<city> lines (Vela's send-offs by mission and city, her general two kept for when one isn't recorded) are from the Nov 26 playtest, written in the planning session; the push on a held Shift (tut.ring, ctx.extract, hint.m1.2.1, hint.run.2.1, m1.obj.3 and m1.start.2 reworded, push.full and push.letgo new) is from the user's Nov 26 amendments (story/Shift amendments 2026-11-26.md); Vela's vela.shift.* lines (her ask, her countdown, waiting and not yet, at the shift across Dispatch's counter) are from the user's Nov 26 amendments",
+ "source": "story/Mission script.md (batch 1), written in the planning session; batch 2 (missions 5-8, side content, the rest of the report) added Nov 22, 2026 from story/Mission script batch 2.md. Its (twist) lines are here but stay off until \"twist\" is true: the user's call. The tut.* lines are the tutorial's, and the m3.help.* and pipes.help.* lines Contribution Man's help at the merge and link consoles, with puzzle.nohint for the no-hint bonus (Nov 23, 2026), written in the build session; the *.start, m5.end, run.*, hub.bugs, ctx.*, hint.* and lm.* lines are his short start and end briefs, his hints when stuck and his word on what's near (Nov 24, 2026), written in the build session; upgrade.intro.short and upgrade.afford (mission 2's word on the Upgrade terminal when the score doesn't cover a patch yet, and when it first does) and m1.debrief's \"Welcome back to Repo City\" are from the Nov 24 playtest fixes; return.1 to return.5 (his five lines for Return to Repo City, one at random, never the same twice in a row) are from the Nov 24 second batch, written in the build session, as are the kiosk wording of upgrade.intro, upgrade.intro.short, upgrade.afford and ctx.upgrade (the Upgrade terminal became a kiosk in the middle of the plaza); the vela.deploy.<mission or city> and vela.travel.go.<city> lines (Vela's send-offs by mission and city, her general two kept for when one isn't recorded) are from the Nov 26 playtest, written in the planning session; the push on a held Shift (tut.ring, ctx.extract, hint.m1.2.1, hint.run.2.1, m1.obj.3 and m1.start.2 reworded, push.full and push.letgo new) is from the user's Nov 26 amendments (story/Shift amendments 2026-11-26.md); Vela's vela.shift.* lines (her ask, her countdown, waiting and not yet, at the shift across Dispatch's counter) are from the user's Nov 26 amendments; his p.* (the next mission, on arriving), x.* (\"when we're home\", in a push) and n.* (the nudges: a reminder per lead, a city cleared, and the rest) lines are from the user's Nov 26 amendments",
  "twist": false,
  "lines": [
   {
@@ -2349,6 +2349,206 @@
   {
    "id": "combo.bye",
    "text": "Come back and beat it."
+  },
+  {
+   "id": "p.next.m2",
+   "text": "Toronto's patched. Palo Alto's next, and there are patrols, so we go quietly."
+  },
+  {
+   "id": "p.next.m3",
+   "text": "San Francisco's next. There's a merge console in that tower. Bring your patience."
+  },
+  {
+   "id": "p.next.m4",
+   "text": "New York's next. The signal's bad there, so we'll be reading street signs."
+  },
+  {
+   "id": "p.next.m5",
+   "text": "Hangzhou's next. A relay to reconnect, and every link has to hold."
+  },
+  {
+   "id": "p.next.m6",
+   "text": "Dubai's next. Storms in the streets, and a mast to silence."
+  },
+  {
+   "id": "p.next.m7",
+   "text": "Sydney's next. It's quiet there. That's what worries me."
+  },
+  {
+   "id": "p.next.m8",
+   "text": "Washington. Page fourteen. Everything we've done leads there."
+  },
+  {
+   "id": "p.done",
+   "text": "The story's told. The Echoes still crack, and some ghosts are still waiting. Plenty to do."
+  },
+  {
+   "id": "x.page",
+   "text": "You found a page this run. Folio will have it filed by the time we're home."
+  },
+  {
+   "id": "x.upgrade",
+   "text": "Bank this and you can afford a patch. Rivet's at the Upgrade kiosk."
+  },
+  {
+   "id": "x.side.never",
+   "text": "When we're home, take a lead. No clock, no contract. You'd like the ghosts."
+  },
+  {
+   "id": "x.side.here.1",
+   "text": "This city's still got a lead open. Come back on Travel sometime, without the clock."
+  },
+  {
+   "id": "x.side.here.2",
+   "text": "Somebody in this city is still waiting on us. Travel back when you're off the clock."
+  },
+  {
+   "id": "x.arcade",
+   "text": "When we're back, play a round of STREAKFALL. You've earned it."
+  },
+  {
+   "id": "x.story",
+   "text": "Once this is banked, the next mission's waiting at Dispatch."
+  },
+  {
+   "id": "x.all",
+   "text": "Nothing left on the board but contracts and high scores. Not bad at all."
+  },
+  {
+   "id": "n.side.never.1",
+   "text": "You haven't taken a lead yet. Dispatch's Leads sheet has ghosts, rumors and Grounded masts. No clock on any of them."
+  },
+  {
+   "id": "n.side.never.2",
+   "text": "Leads are how you find out what really happened here. Pick one at Dispatch when you've got time."
+  },
+  {
+   "id": "n.side.all",
+   "text": "Every lead's closed and every ghost's been heard. I've never seen the board this clean."
+  },
+  {
+   "id": "n.shards",
+   "text": "Every mast we've silenced had a shard of mine under it. There are more masts out there."
+  },
+  {
+   "id": "n.arcade.never",
+   "text": "You still haven't played STREAKFALL. Combo's starting to take it personally."
+  },
+  {
+   "id": "n.arcade.best",
+   "text": "Your STREAKFALL best is still up on the marquee. Combo says it won't last."
+  },
+  {
+   "id": "n.archive.unread",
+   "text": "Folio's filed something you haven't read yet. The Archive's on the plaza."
+  },
+  {
+   "id": "n.stash",
+   "text": "There's something in your stash. Take it on a run. That's what it's for."
+  },
+  {
+   "id": "n.travel.never",
+   "text": "You've never just walked a city. Travel, at Dispatch: no clock, no Overwriters. Just look."
+  },
+  {
+   "id": "n.contracts.never",
+   "text": "Contracts pay. If you want score for the Upgrade kiosk, Dispatch has plenty."
+  },
+  {
+   "id": "n.s1",
+   "text": "There's still a ghost by the market in Toronto, waiting on a porch light. Nobody's walked with her yet."
+  },
+  {
+   "id": "n.s2",
+   "text": "Toronto's Relay is still talking about a building that went quiet overnight. Three packets and we'd know."
+  },
+  {
+   "id": "n.s3",
+   "text": "The ghost on the Stanford campus still hasn't finished his count. He could use a hand."
+  },
+  {
+   "id": "n.s4",
+   "text": "The Grounded are still on the stadium speakers in Palo Alto. Somebody should cut them off."
+  },
+  {
+   "id": "n.s5",
+   "text": "The guide at the cable car turntable in San Francisco is still giving tours. Nobody's taken hers yet."
+  },
+  {
+   "id": "n.s6",
+   "text": "Someone in San Francisco is still selling Looms that \"work for anyone.\" The Relay knows who."
+  },
+  {
+   "id": "n.s7",
+   "text": "That old lightship in New York is still flashing for the Grounded. Put it out when you can."
+  },
+  {
+   "id": "n.s8",
+   "text": "The ghost by the university in New York is still checking his list. It's missing a name."
+  },
+  {
+   "id": "n.s9",
+   "text": "A ghost at Hangzhou's planning hall is still holding something together. Go and see what."
+  },
+  {
+   "id": "n.s10",
+   "text": "Hangzhou's Relay is buzzing about page 14. Three packets, and we'll see who's lying."
+  },
+  {
+   "id": "n.s11",
+   "text": "The fountain in Dubai is still dancing to the Grounded. Cut the music."
+  },
+  {
+   "id": "n.s12",
+   "text": "There's a ghost in Dubai still counting windows and coming up one short."
+  },
+  {
+   "id": "n.s13",
+   "text": "Someone in Sydney is still humming to herself. Go for a walk with her. There's no hurry."
+  },
+  {
+   "id": "n.s14",
+   "text": "The Relay in Sydney is still carrying packets about the Weaver. Three, and we'd know more."
+  },
+  {
+   "id": "n.s15",
+   "text": "That countdown on the old post office tower in Washington is still ticking. Stop it."
+  },
+  {
+   "id": "n.s16",
+   "text": "The ghost by Old City Hall in Washington still has a delivery to finish."
+  },
+  {
+   "id": "n.clear.toronto",
+   "text": "You've closed every lead in Toronto."
+  },
+  {
+   "id": "n.clear.palo-alto",
+   "text": "Palo Alto's done. Every lead closed."
+  },
+  {
+   "id": "n.clear.san-francisco",
+   "text": "San Francisco's leads are all closed. Nice work."
+  },
+  {
+   "id": "n.clear.new-york-city",
+   "text": "Every lead in New York's closed."
+  },
+  {
+   "id": "n.clear.hangzhou",
+   "text": "Hangzhou's leads are all done."
+  },
+  {
+   "id": "n.clear.dubai",
+   "text": "You've closed every lead in Dubai."
+  },
+  {
+   "id": "n.clear.sydney",
+   "text": "Sydney's leads are all closed. Quietly, too."
+  },
+  {
+   "id": "n.clear.washington-dc",
+   "text": "Washington's leads are all closed."
   }
  ]
 }

@@ -213,6 +213,8 @@ namespace RepoCity.EditorTools
             inner.Clear();
             RunDirector.AutoShift = false;
             RunDirector.RehearseTouch = 0f;
+            RunDirector.NudgeChance = 2f / 3f;
+            RunDirector.HomeChance = 0.5f;
             CameraRide.PadFrameMs = 0;
             if (Trailer.Length > 0) TrailerCleanup();
             SessionState.SetBool(CameraFlag, false);
@@ -3770,6 +3772,110 @@ namespace RepoCity.EditorTools
             RunDirector.AutoShift = true;
         }
 
+        // Contribution Man on how far you've got (the user's Nov 26 amendments, items 5 and 6). On the plaza after loading in:
+        // nothing before mission 1 (the tutorial shows the way), then the next mission's line and a nudge (a lead's reminder,
+        // one he's been to first; not the same one again within three); an affordable upgrade always nudged; the story done.
+        // In a push: what he'd say once the bar's full, case by case (never a lead, this city's lead open, this city's leads
+        // all closed and another's open, STREAKFALL never played), and one said for real once the bar fills.
+        static IEnumerator ProgressChecks(RepoCityGame game, PlayerController player, FieldInfo interiorField)
+        {
+            var runs = game.Runs;
+            var session = runs.Session;
+            var d = runs.Store.Data;
+            RunDirector.NudgeChance = 1f;
+            RunDirector.HomeChance = 1f;
+            // An arrival, and (when there's something to say) his line and then the nudge after it.
+            IEnumerator Arrive(bool lines = true)
+            {
+                int before = runs.Arrivals;
+                runs.TestArrive();
+                for (int i = 0; i < 40 && runs.Arrivals == before; i++) yield return 0.1f;
+                if (!lines) { yield return 4f; yield break; }
+                for (int i = 0; i < 60 && runs.ArrivalStage.Length == 0; i++) yield return 0.1f;
+                for (int i = 0; i < 200 && runs.ArrivalNudge.Length == 0; i++) yield return 0.1f;
+                yield return 0.5f;
+            }
+            yield return Arrive(false);
+            Check(runs.ArrivalStage == "" && runs.ArrivalNudge == "", "a new save's arrival: no word on the next mission and no nudge (the tutorial shows the way to Dispatch)");
+
+            MissionBook.Complete(d, MissionBook.Get("m1"));
+            d.extractions = 1;
+            runs.Store.Save();
+            runs.RefreshTerminals();
+            runs.TestForgetNudges();
+            yield return Arrive();
+            string first = runs.ArrivalNudge;
+            Check(runs.ArrivalStage == "p.next.m2" && first == "n.s1" && runs.Said.Contains("p.next.m2") && runs.Said.Contains("n.s1"),
+                  $"after mission 1: \"{StoryLines.Get("p.next.m2")}\", then a nudge about a lead in a city he's been to: \"{StoryLines.Get(first)}\"");
+            GameViewShot("progress-arrival.png");
+            yield return 0.3f;
+            yield return Arrive();
+            Check(runs.ArrivalStage == "p.next.m2" && runs.ArrivalNudge.Length > 0 && runs.ArrivalNudge != first,
+                  $"arriving again, the nudge isn't the same one: {runs.ArrivalNudge}");
+
+            foreach (var id in new[] { "m2", "m3" }) MissionBook.Complete(d, MissionBook.Get(id));
+            d.extractions = 3;
+            d.score += 5000;
+            runs.Store.Save();
+            runs.RefreshTerminals();
+            runs.TestForgetNudges();
+            RunDirector.NudgeChance = 0f; // (an affordable upgrade is nudged anyway)
+            yield return Arrive();
+            Check(runs.ArrivalStage == "p.next.m4" && runs.ArrivalNudge == "upgrade.afford",
+                  $"after mission 3 with score to spend, the next mission's line and always the upgrade: \"{StoryLines.Get("upgrade.afford")}\"");
+            d.spent = d.score; // (spent: no upgrade affordable)
+            runs.Store.Save();
+            runs.TestForgetNudges();
+            string never = runs.TestNudge();
+            Check(never == "n.side.never.1", $"after mission 2 with no lead taken and some open, the nudge is \"{StoryLines.Get("n.side.never.1")}\" ({never})");
+
+            // In a push in Toronto (a contract run): what he'd say once the bar's full, case by case.
+            RunDirector.NudgeChance = 1f;
+            yield return OpenDispatch(game, player);
+            runs.DispatchChoose("toronto");
+            yield return WaitActive(session, player);
+            runs.Squad.Clear();
+            runs.Squad.enabled = false;
+            yield return 1.0f;
+            runs.TestForgetNudges();
+            string neverHome = runs.TestHomeLine();
+            d.sidesDone.Add("s3");
+            string here = runs.TestHomeLine();
+            d.sidesDone.Clear();
+            d.sidesDone.AddRange(new[] { "s1", "s2" });
+            string cleared = runs.TestHomeLine();
+            d.sidesDone.Clear();
+            foreach (var s in WorldBook.Sides) d.sidesDone.Add(s.id);
+            string arcade = runs.TestHomeLine();
+            d.sidesDone.Clear();
+            Check(neverHome == "x.side.never" && here == "x.side.here.1" && cleared.StartsWith("n.clear.toronto + n.s") && arcade == "x.arcade",
+                  $"in a push in Toronto he'd say: never a lead done \"{neverHome}\"; a lead open here \"{here}\"; Toronto's closed and another's open " +
+                  $"\"{cleared}\"; every lead closed and STREAKFALL never played \"{arcade}\"");
+            // And for real: the bar full, his "when we're home".
+            yield return FixFirstContract(game, player, interiorField);
+            for (int i = 0; i < 20 && !runs.MarkerShown; i++) yield return 0.25f;
+            if (runs.MarkerShown)
+            {
+                player.Teleport(runs.ExtractionPoint + Vector3.up * 0.1f, Quaternion.identity);
+                yield return 0.5f;
+                runs.TestHold = true;
+                Time.timeScale = 2f;
+                for (int i = 0; i < 80 && !session.Charged && session.State != RunState.Success; i++) yield return 0.1f;
+                runs.TestHold = false;
+                for (int i = 0; i < 60 && runs.PushHome.Length == 0 && session.State == RunState.Extracting; i++) yield return 0.1f;
+                string said = runs.PushHome;
+                Check(said == "x.side.never" && runs.Said.Contains("x.side.never"),
+                      $"with the bar full, he says it while the push runs out: \"{StoryLines.Get("x.side.never")}\" ({said})");
+                GameViewShot("progress-push.png");
+                for (int i = 0; i < 120 && session.State != RunState.Success && session.State != RunState.Hub; i++) yield return 0.1f;
+                Time.timeScale = 1f;
+                yield return WaitReport(runs);
+            }
+            else Check(false, "the contract's fix opens an uplink");
+            RunDirector.NudgeChance = 2f / 3f;
+            RunDirector.HomeChance = 0.5f;
+        }
+
         // Into an uplink's ring, holding Shift with time at 4x, until the run is extracted and its report filed.
         static IEnumerator ExtractAt(RepoCityGame game, PlayerController player, RunDirector.Exit exit, bool checkHold = false)
         {
@@ -4037,6 +4143,7 @@ namespace RepoCity.EditorTools
             }
             else if (part == "entry") yield return EntryChecks(game, player, interiorField);
             else if (part == "shift") yield return ShiftSceneChecks(game, player);
+            else if (part == "progress") yield return ProgressChecks(game, player, interiorField);
             else if (part == "push")
             {
                 // The push on a held Shift (the Nov 26 amendments): mission 1 on a fresh save, its crack fixed, then the ring.
@@ -5185,10 +5292,10 @@ namespace RepoCity.EditorTools
                     foreach (var id in StoryLines.Ids) if (StoryLines.IsHis(id) && !VoiceLines.Has(id)) unvoiced.Add(id);
                     // The lines written Nov 24 (his short briefs, hints and word on what's near) wait for the go-ahead on
                     // their recordings; until then they type out without his voice.
-                    // (And the Nov 26 amendments' new and reworded ones: the push on Shift's.)
+                    // (And the Nov 26 amendments' new and reworded ones: the push on Shift's, and his word on progress.)
                     static bool Waiting(string id) => id.StartsWith("hint.") || id.StartsWith("ctx.") || id.StartsWith("lm.") || id.StartsWith("run.") ||
                                                       id == "hub.bugs" || id == "m5.end" || id.EndsWith(".start") || id.EndsWith(".start.2") ||
-                                                      id == "push.full" || id == "push.letgo";
+                                                      id == "push.full" || id == "push.letgo" || id.StartsWith("p.") || id.StartsWith("x.") || id.StartsWith("n.");
                     var waiting = unvoiced.FindAll(Waiting);
                     unvoiced.RemoveAll(Waiting);
                     int clips = 0, badClips = 0;
