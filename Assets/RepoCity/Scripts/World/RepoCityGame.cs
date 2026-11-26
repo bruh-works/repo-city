@@ -68,6 +68,8 @@ namespace RepoCity
         public Run.RunDirector Runs => runs;
         /// <summary>Repo Man is in the middle of something (a door, a shift, a fix, the elevator panel).</summary>
         public bool Busy => busy;
+        /// <summary>What the last trip to a real city said when it couldn't get there ("" it got there).</summary>
+        public string ShiftFailure { get; private set; } = "";
         public bool Inside => interior != null;
         /// <summary>The music (the hub's, free roam's or a run's loop).</summary>
         public GameMusic Music => music;
@@ -556,6 +558,7 @@ namespace RepoCity
             bool deploying = to != null && dispatched && runs.Session.Deploy(to.name, mission);
             if (to != null)
             {
+                ShiftFailure = "";
                 hud.SetTitle($"Shifting to {to.name}...");
                 yield return realCity.Build(to.slug, city, realFacadeMaterial, city.roadMaterial, groundMaterial, glowMaterial);
             }
@@ -610,7 +613,16 @@ namespace RepoCity
             }
             // Free roam: a Logbook entry for the visit, and his word on the city (or the lead being followed here).
             if (toReal) runs.BeginVisit(realCity.Manifest.name, realCity.Manifest.slug, realCity.Doors.Count, cameOut);
-            else if (to != null) hud.Toast($"{to.name} isn't ready yet. Back in Repo City.", 6f);
+            else if (to != null)
+            {
+                // Say what happened: a map that wouldn't download (the connection, or the page's server) isn't a city the
+                // game doesn't have. From Dispatch, the mission didn't start (no time was lost: the run was cancelled).
+                bool lost = realCity.FailedDownload.Length > 0;
+                ShiftFailure = lost
+                    ? $"Couldn't download {to.name}'s map. Check your connection{(dispatched ? ". The mission hasn't started." : " and try again.")}"
+                    : $"{to.name} isn't ready yet.{(dispatched ? " The mission hasn't started." : "")} Back in Repo City.";
+                hud.Toast(ShiftFailure, 8f);
+            }
             else runs.EndVisit();
         }
 

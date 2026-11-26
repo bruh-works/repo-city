@@ -2128,6 +2128,59 @@ namespace RepoCity.EditorTools
                   "both are in the save when it loads again, and leaving gives him his own view back");
         }
 
+        // A real city's map that won't download (the page's server stopped, the connection dropped): each request is tried
+        // a few times; nothing is built (no city with holes); no run starts; and the trip says so plainly, and from Dispatch
+        // that the mission hasn't started. Once downloads work again, the same city loads.
+        static IEnumerator DownloadFailureChecks(RepoCityGame game, PlayerController player)
+        {
+            var runs = game.Runs;
+            var real = game.Real;
+            var store = runs.Store;
+            var entry = Array.Find(real.Index.cities, c => c.slug == "sydney") ?? real.Index.cities[0];
+            if (game.InRealCity) yield break;
+            // A deploy (a contract run) whose city's manifest won't come.
+            int failsBefore = RealCity.FetchFailures, historyBefore = store.Data.history.Count, patchesBefore = store.Data.banked[(int)ItemKind.PatchModule];
+            RealCity.TestFailCity = entry.slug;
+            RealCity.TestFailFrom = 0;
+            runs.Session.NextLoadout.Clear();
+            if (patchesBefore > 0) runs.Session.NextLoadout.Add(ItemKind.PatchModule);
+            game.StartCoroutine(game.Deploy(entry));
+            yield return 0.3f;
+            for (int i = 0; i < 160 && (game.Busy || player.Frozen); i++) yield return 0.25f;
+            yield return 0.3f;
+            Check(RealCity.FetchFailures - failsBefore == RealCity.FetchTries && !game.InRealCity && !real.Built && !runs.Session.InRun &&
+                  store.Data.activeRunId == 0 && store.Data.history.Count == historyBefore && store.Data.banked[(int)ItemKind.PatchModule] == patchesBefore &&
+                  game.ShiftFailure.StartsWith($"Couldn't download {entry.name}'s map") && game.ShiftFailure.Contains("The mission hasn't started") &&
+                  game.ShiftFailure.Length <= GameHud.NoticeLength,
+                  $"a deploy to {entry.name} whose map won't download: tried {RealCity.FetchFailures - failsBefore} times, nothing built, no run " +
+                  $"(the loadout back in the stash, nothing in the Ledger), and he's told: \"{game.ShiftFailure}\"");
+            GameViewShot("download-failed.png");
+            // Free roam, a tile partway through won't come: still nothing built, and no mission sentence.
+            failsBefore = RealCity.FetchFailures;
+            RealCity.TestFailFrom = 3;
+            yield return 1.0f;
+            game.StartCoroutine(game.Travel(entry));
+            yield return 0.3f;
+            for (int i = 0; i < 160 && (game.Busy || player.Frozen); i++) yield return 0.25f;
+            yield return 0.3f;
+            Check(RealCity.FetchFailures - failsBefore == RealCity.FetchTries && !game.InRealCity && !real.Built && real.FailedDownload.EndsWith(".pbf") &&
+                  game.ShiftFailure.StartsWith($"Couldn't download {entry.name}'s map") && !game.ShiftFailure.Contains("mission"),
+                  $"free roam to {entry.name} with a tile that won't download (its manifest and two tiles came): nothing built, not a city with " +
+                  $"holes; \"{game.ShiftFailure}\"");
+            // Downloads working again: the same city loads.
+            RealCity.TestFailCity = "";
+            yield return 1.0f;
+            game.StartCoroutine(game.Travel(entry));
+            yield return 0.3f;
+            for (int i = 0; i < 240 && (!game.InRealCity || player.Frozen); i++) yield return 0.25f;
+            Check(game.InRealCity && real.Built && real.Manifest != null && real.Manifest.slug == entry.slug && real.Doors.Count > 0 && game.ShiftFailure.Length == 0,
+                  $"downloads working again, {entry.name} loads: {real.BuildingCount:N0} buildings, {real.Doors.Count} towers");
+            int back = real.Doors.Count > 0 ? real.Doors[0].repoIndex : -1;
+            game.StartCoroutine(game.ShiftFromRepo(null, back));
+            for (int i = 0; i < 160 && (game.InRealCity || player.Frozen); i++) yield return 0.25f;
+            yield return 0.5f;
+        }
+
         // STREAKFALL, the plaza's arcade machine: E at the cabinet plays it (the commits are the city's real open issues), a
         // full week ships into the year graph, SHIFT stashes once a drop, the quarter fills, and the best goes in the save.
         static IEnumerator Arcade(RepoCityGame game, PlayerController player)
@@ -3166,6 +3219,17 @@ namespace RepoCity.EditorTools
                 for (int i = 0; i < 20 && (runs.DispatchOpen || player.Frozen); i++) yield return 0.25f;
                 yield return 0.5f;
                 Check(!runs.DispatchOpen && !runs.CounterOpen && !player.Frozen && blur.Amount < 0.05f, "Esc leaves Dispatch's counter: his own view again");
+            }
+            else if (part == "downloads")
+            {
+                // A city's downloads failing on purpose, on a fresh save after mission 1 (Dispatch's contracts open).
+                var d = game.Runs.Store.Data;
+                MissionBook.Complete(d, MissionBook.Get("m1"));
+                d.extractions = 1;
+                d.banked[(int)ItemKind.PatchModule] += 1;
+                game.Runs.Store.Save();
+                game.Runs.RefreshTerminals();
+                yield return DownloadFailureChecks(game, player);
             }
             else if (part == "upgrades")
             {
@@ -4764,6 +4828,9 @@ namespace RepoCity.EditorTools
                 yield return Arcade(game, player);
                 Check(CommBox.OverlapFrames == 0, $"his voice and a kiosk keeper's never played at once, all test long ({CommBox.OverlapFrames} frames)");
                 Check(runs.KeeperSpokeAway == 0, $"no keeper spoke before standing at the counter, all test long ({runs.KeeperSpokeAway})");
+
+                // A city's map that won't download: retried, nothing built, no run, said plainly; then it loads.
+                yield return DownloadFailureChecks(game, player);
 
                 // The board camera: riding Repo City's ring road and two dense real cities' streets.
                 yield return CameraChecks(game, player);

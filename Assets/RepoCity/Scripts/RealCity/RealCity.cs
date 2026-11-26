@@ -53,6 +53,20 @@ namespace RepoCity
         /// <summary>The ground the baked tiles cover, in world X and Z (the map pans within it).</summary>
         public Rect Area { get; private set; }
         public bool Built => root != null;
+        /// <summary>What the last build couldn't download, after its tries ("" none): the trip then builds nothing.</summary>
+        public string FailedDownload { get; private set; } = "";
+
+        /// <summary>A download's tries, the wait before each retry (seconds, times the try), and its timeout (seconds).</summary>
+        public const int FetchTries = 3;
+        public const float RetryWait = 0.6f;
+        public const int FetchTimeout = 15;
+        /// <summary>For tests: requests that failed (every try counted), and how many in all.</summary>
+        public static int FetchFailures { get; private set; }
+        /// <summary>For tests: this city's downloads fail on purpose (its slug; "" none), from this request of its on (0: the
+        /// manifest; n: its manifest and n-1 tiles come, then the rest don't).</summary>
+        public static string TestFailCity = "";
+        public static int TestFailFrom;
+        static int testRequests;
         /// <summary>The code skin (the characters' material): a landmark built to its own shape wears it.</summary>
         public Material CodeSkin { get; set; }
 
@@ -90,14 +104,25 @@ namespace RepoCity
         {
             if (root != null && Manifest != null && Manifest.slug == slug) yield break;
             if (root != null) { Destroy(root); root = null; }
+            FailedDownload = "";
+            testRequests = 0;
             Doors.Clear();
             DoorClearance.Clear();
 
             RealCityManifest manifest = null;
+            bool got = false;
             yield return Fetch($"RealCities/{slug}/manifest.json", bytes =>
             {
-                if (bytes != null) manifest = JsonUtility.FromJson<RealCityManifest>(Encoding.UTF8.GetString(bytes));
+                got = bytes != null;
+                if (got) manifest = JsonUtility.FromJson<RealCityManifest>(Encoding.UTF8.GetString(bytes));
             });
+            if (!got)
+            {
+                FailedDownload = $"RealCities/{slug}/manifest.json";
+                Manifest = null;
+                Debug.LogWarning($"Repo City: couldn't download {FailedDownload} after {FetchTries} tries: nothing built");
+                yield break;
+            }
             if (manifest == null) { Debug.LogError($"Repo City: real city '{slug}' isn't baked (Tools/bake/realcity.mjs)"); yield break; }
             Manifest = manifest;
 
@@ -115,8 +140,17 @@ namespace RepoCity
             for (int t = 0; t < tiles; t++)
             {
                 byte[] data = null;
-                yield return Fetch($"RealCities/{slug}/{manifest.zoom}_{manifest.tileX[t]}_{manifest.tileY[t]}.pbf", b => data = b);
-                if (data == null) { Debug.LogWarning($"Repo City: tile {t} of {slug} is missing"); continue; }
+                string tilePath = $"RealCities/{slug}/{manifest.zoom}_{manifest.tileX[t]}_{manifest.tileY[t]}.pbf";
+                yield return Fetch(tilePath, b => data = b);
+                if (data == null)
+                {
+                    // A city with a hole in it (maybe a contract's tower missing) is worse than none: nothing is built.
+                    FailedDownload = tilePath;
+                    Manifest = null;
+                    RealCityBuilder.Outlines.Clear();
+                    Debug.LogWarning($"Repo City: couldn't download {tilePath} after {FetchTries} tries: nothing built");
+                    yield break;
+                }
                 try { RealCityBuilder.Read(data, t, manifest.tileX[t], manifest.tileY[t], proj, buildings, streets, areas, streetNames, pois, allNames); }
                 catch (Exception e) { Debug.LogWarning($"Repo City: tile {t} of {slug} didn't read: {e.Message}"); }
                 yield return null;
@@ -724,15 +758,26 @@ namespace RepoCity
             return best;
         }
 
+        // A file of the build's (the web build: a download from its server): tried a few times, each with a timeout so a
+        // stalled one can't hold a trip behind the black fade; null if every try failed.
         static IEnumerator Fetch(string relative, Action<byte[]> done)
         {
             string path = Application.streamingAssetsPath + "/" + relative;
             if (!path.Contains("://")) path = new Uri(path).AbsoluteUri; // the editor and desktop: a file path
-            using (var req = UnityWebRequest.Get(path))
+            bool failOnPurpose = TestFailCity.Length > 0 && relative.StartsWith($"RealCities/{TestFailCity}/") && ++testRequests > TestFailFrom;
+            for (int attempt = 1; attempt <= FetchTries; attempt++)
             {
-                yield return req.SendWebRequest();
-                done(req.result == UnityWebRequest.Result.Success ? req.downloadHandler.data : null);
+                using (var req = UnityWebRequest.Get(failOnPurpose ? path + ".unreachable" : path))
+                {
+                    req.timeout = FetchTimeout;
+                    yield return req.SendWebRequest();
+                    if (req.result == UnityWebRequest.Result.Success) { done(req.downloadHandler.data); yield break; }
+                    FetchFailures++;
+                    Debug.LogWarning($"Repo City: download {attempt} of {FetchTries} failed: {relative} ({req.error})");
+                }
+                if (attempt < FetchTries) yield return new WaitForSecondsRealtime(RetryWait * attempt);
             }
+            done(null);
         }
     }
 }
