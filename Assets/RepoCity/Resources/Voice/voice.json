@@ -2050,6 +2050,351 @@
    "id": "vela.travel.go.washington-dc",
    "key": "vela_travel_go_washington-dc",
    "text": null
+  },
+  {
+   "id": "vela.shift.ask.first",
+   "key": "vela_shift_ask_first",
+   "text": null
+  },
+  {
+   "id": "vela.shift.ask.sync.1",
+   "key": "vela_shift_ask_sync_1",
+   "text": null
+  },
+  {
+   "id": "vela.shift.ask.sync.2",
+   "key": "vela_shift_ask_sync_2",
+   "text": null
+  },
+  {
+   "id": "vela.shift.ask.last",
+   "key": "vela_shift_ask_last",
+   "text": null
+  },
+  {
+   "id": "vela.shift.ask.fist.1",
+   "key": "vela_shift_ask_fist_1",
+   "text": null
+  },
+  {
+   "id": "vela.shift.ask.fist.2",
+   "key": "vela_shift_ask_fist_2",
+   "text": null
+  },
+  {
+   "id": "vela.shift.ask.five.1",
+   "key": "vela_shift_ask_five_1",
+   "text": null
+  },
+  {
+   "id": "vela.shift.ask.five.2",
+   "key": "vela_shift_ask_five_2",
+   "text": null
+  },
+  {
+   "id": "vela.shift.go.count",
+   "key": "vela_shift_go_count",
+   "text": null
+  },
+  {
+   "id": "vela.shift.go.now",
+   "key": "vela_shift_go_now",
+   "text": null
+  },
+  {
+   "id": "vela.shift.go.hold",
+   "key": "vela_shift_go_hold",
+   "text": null
+  },
+  {
+   "id": "vela.shift.wait",
+   "key": "vela_shift_wait",
+   "text": null
+  },
+  {
+   "id": "vela.shift.cancel",
+   "key": "vela_shift_cancel",
+   "text": null
+  },
+  {
+   "id": "ctx.extract",
+   "key": "ctx_extract",
+   "text": null
+  },
+  {
+   "id": "hint.m1.2.1",
+   "key": "hint_m1_2_1",
+   "text": null
+  },
+  {
+   "id": "hint.run.2.1",
+   "key": "hint_run_2_1",
+   "text": null
+  },
+  {
+   "id": "m1.start.2",
+   "key": "m1_start_2",
+   "text": null
+  },
+  {
+   "id": "push.full",
+   "key": "push_full",
+   "text": null
+  },
+  {
+   "id": "push.letgo",
+   "key": "push_letgo",
+   "text": null
+  },
+  {
+   "id": "p.next.m2",
+   "key": "p_next_m2",
+   "text": null
+  },
+  {
+   "id": "p.next.m3",
+   "key": "p_next_m3",
+   "text": null
+  },
+  {
+   "id": "p.next.m4",
+   "key": "p_next_m4",
+   "text": null
+  },
+  {
+   "id": "p.next.m5",
+   "key": "p_next_m5",
+   "text": null
+  },
+  {
+   "id": "p.next.m6",
+   "key": "p_next_m6",
+   "text": null
+  },
+  {
+   "id": "p.next.m7",
+   "key": "p_next_m7",
+   "text": null
+  },
+  {
+   "id": "p.next.m8",
+   "key": "p_next_m8",
+   "text": null
+  },
+  {
+   "id": "p.done",
+   "key": "p_done",
+   "text": null
+  },
+  {
+   "id": "x.page",
+   "key": "x_page",
+   "text": null
+  },
+  {
+   "id": "x.upgrade",
+   "key": "x_upgrade",
+   "text": null
+  },
+  {
+   "id": "x.side.never",
+   "key": "x_side_never",
+   "text": null
+  },
+  {
+   "id": "x.side.here.1",
+   "key": "x_side_here_1",
+   "text": null
+  },
+  {
+   "id": "x.side.here.2",
+   "key": "x_side_here_2",
+   "text": null
+  },
+  {
+   "id": "x.arcade",
+   "key": "x_arcade",
+   "text": null
+  },
+  {
+   "id": "x.story",
+   "key": "x_story",
+   "text": null
+  },
+  {
+   "id": "x.all",
+   "key": "x_all",
+   "text": null
+  },
+  {
+   "id": "n.side.never.1",
+   "key": "n_side_never_1",
+   "text": null
+  },
+  {
+   "id": "n.side.never.2",
+   "key": "n_side_never_2",
+   "text": null
+  },
+  {
+   "id": "n.side.all",
+   "key": "n_side_all",
+   "text": null
+  },
+  {
+   "id": "n.shards",
+   "key": "n_shards",
+   "text": null
+  },
+  {
+   "id": "n.arcade.never",
+   "key": "n_arcade_never",
+   "text": null
+  },
+  {
+   "id": "n.arcade.best",
+   "key": "n_arcade_best",
+   "text": null
+  },
+  {
+   "id": "n.archive.unread",
+   "key": "n_archive_unread",
+   "text": null
+  },
+  {
+   "id": "n.stash",
+   "key": "n_stash",
+   "text": null
+  },
+  {
+   "id": "n.travel.never",
+   "key": "n_travel_never",
+   "text": null
+  },
+  {
+   "id": "n.contracts.never",
+   "key": "n_contracts_never",
+   "text": null
+  },
+  {
+   "id": "n.s1",
+   "key": "n_s1",
+   "text": null
+  },
+  {
+   "id": "n.s2",
+   "key": "n_s2",
+   "text": null
+  },
+  {
+   "id": "n.s3",
+   "key": "n_s3",
+   "text": null
+  },
+  {
+   "id": "n.s4",
+   "key": "n_s4",
+   "text": null
+  },
+  {
+   "id": "n.s5",
+   "key": "n_s5",
+   "text": null
+  },
+  {
+   "id": "n.s6",
+   "key": "n_s6",
+   "text": null
+  },
+  {
+   "id": "n.s7",
+   "key": "n_s7",
+   "text": null
+  },
+  {
+   "id": "n.s8",
+   "key": "n_s8",
+   "text": null
+  },
+  {
+   "id": "n.s9",
+   "key": "n_s9",
+   "text": null
+  },
+  {
+   "id": "n.s10",
+   "key": "n_s10",
+   "text": null
+  },
+  {
+   "id": "n.s11",
+   "key": "n_s11",
+   "text": null
+  },
+  {
+   "id": "n.s12",
+   "key": "n_s12",
+   "text": null
+  },
+  {
+   "id": "n.s13",
+   "key": "n_s13",
+   "text": null
+  },
+  {
+   "id": "n.s14",
+   "key": "n_s14",
+   "text": null
+  },
+  {
+   "id": "n.s15",
+   "key": "n_s15",
+   "text": null
+  },
+  {
+   "id": "n.s16",
+   "key": "n_s16",
+   "text": null
+  },
+  {
+   "id": "n.clear.toronto",
+   "key": "n_clear_toronto",
+   "text": null
+  },
+  {
+   "id": "n.clear.palo-alto",
+   "key": "n_clear_palo-alto",
+   "text": null
+  },
+  {
+   "id": "n.clear.san-francisco",
+   "key": "n_clear_san-francisco",
+   "text": null
+  },
+  {
+   "id": "n.clear.new-york-city",
+   "key": "n_clear_new-york-city",
+   "text": null
+  },
+  {
+   "id": "n.clear.hangzhou",
+   "key": "n_clear_hangzhou",
+   "text": null
+  },
+  {
+   "id": "n.clear.dubai",
+   "key": "n_clear_dubai",
+   "text": null
+  },
+  {
+   "id": "n.clear.sydney",
+   "key": "n_clear_sydney",
+   "text": null
+  },
+  {
+   "id": "n.clear.washington-dc",
+   "key": "n_clear_washington-dc",
+   "text": null
   }
  ]
 }
