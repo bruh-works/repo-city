@@ -11,10 +11,15 @@ namespace RepoCity
     /// Travel and leads, its full one through a run, cross-fading in time), or "roam" and "run" (Resources/Music) until
     /// it's loaded or where it can't be. Two sources crossfade over two seconds when the place changes. The stings (the
     /// shift, the SHIFT bar, coming home) play over it. The pause menu turns it all off and on (remembered on this device).
+    ///
+    /// The opening film: quiet while it plays, until its last shot arrives in Repo City (OpeningFilm.MusicOn). The hub
+    /// loop starts there, from its beginning and at the level of play, coming up in a third of a second under the film's
+    /// own sound (which has no music there). When the film turns into play it's that same loop on that same source,
+    /// already at its level: nothing is restarted, faded out or faded in.
     /// </summary>
     public class GameMusic : MonoBehaviour
     {
-        public const float Volume = 0.3f, TitleLevel = 0.6f, FadeSeconds = 2f;
+        public const float Volume = 0.3f, TitleLevel = 0.6f, FadeSeconds = 2f, FilmFadeSeconds = 0.35f;
         /// <summary>How far the music dips under Contribution Man's voice (1 = not at all; CommBox sets it).</summary>
         public static float Duck { get; set; } = 1f;
         /// <summary>A loop that plays instead of the place's own while it's set: the end credits' song (CreditsRoll).</summary>
@@ -182,7 +187,7 @@ namespace RepoCity
 
         string Want()
         {
-            if (game == null || OpeningFilm.Active || !On) return "";
+            if (game == null || (OpeningFilm.Active && !OpeningFilm.MusicOn) || !On) return "";
             if (Override != null) return Override;
             if (!game.Started) return "hub";
             if (CityReady) return "city"; // (on its own two sources: UpdateCity)
@@ -207,8 +212,10 @@ namespace RepoCity
                     if (clip != null) s.Play();
                 }
             }
-            float level = playing.Length == 0 ? 0f : Volume * (Override == null && game != null && !game.Started ? TitleLevel : 1f) * Duck;
-            float step = GameClock.UnscaledDelta / FadeSeconds * Volume;
+            // Quieter on the title screen; under the film's last shot it's already the level of play.
+            bool title = Override == null && game != null && !game.Started && !OpeningFilm.MusicOn;
+            float level = playing.Length == 0 ? 0f : Volume * (title ? TitleLevel : 1f) * Duck;
+            float step = GameClock.UnscaledDelta / (OpeningFilm.MusicOn ? FilmFadeSeconds : FadeSeconds) * Volume;
             for (int i = 0; i < sources.Length; i++)
             {
                 var s = sources[i];

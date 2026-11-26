@@ -303,6 +303,11 @@ namespace RepoCity.EditorTools
             Cursor.visible = false;
             var runs = game.Runs;
 
+            // "trailer opening": the opening film's last shot instead (RepoCityOpeningShot.cs), on a new game's save.
+            // "trailer opening-check": the film watched to its end, and how it turns into play.
+            if (which == "opening") { yield return OpeningShot(game, player); yield break; }
+            if (which == "opening-check") { yield return OpeningCheck(game, player); yield break; }
+
             // 12. The title screen, the game's first sight (for the end card).
             yield return 2.5f;
             if (Want("12"))

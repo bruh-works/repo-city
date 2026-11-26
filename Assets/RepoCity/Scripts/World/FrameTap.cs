@@ -27,6 +27,9 @@ namespace RepoCity
         public Action BeforeRender;
         /// <summary>Each frame once it's written, with its number in the shot (from 0).</summary>
         public Action<int> AfterFrame;
+        /// <summary>The frames exactly as the screen shows them (the opening film's last shot, which must match play).
+        /// Off, they keep the lifted look the trailer's footage was recorded with.</summary>
+        public bool AsShown;
 
         string path, lastError = "";
         int width, height;
@@ -89,10 +92,13 @@ namespace RepoCity
         void Grab()
         {
             var shot = ScreenCapture.CaptureScreenshotAsTexture();
-            if (rt == null || rt.width != width || rt.height != height)
+            if (rt == null || rt.width != width || rt.height != height || rt.sRGB == AsShown)
             {
                 if (rt != null) rt.Release();
-                rt = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                // The screenshot's bytes are already the screen's (sRGB). Copied into an sRGB target they're encoded a
+                // second time: blacks lift to slate and the greens go pastel (the Nov 25 trailer footage has that look).
+                // AsShown copies them as they are, so the file is the picture the player sees.
+                rt = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32, AsShown ? RenderTextureReadWrite.Linear : RenderTextureReadWrite.sRGB);
                 readback = new Texture2D(width, height, TextureFormat.RGBA32, false);
                 buffer = new byte[width * height * 4];
             }

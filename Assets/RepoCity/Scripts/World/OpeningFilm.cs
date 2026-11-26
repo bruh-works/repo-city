@@ -11,20 +11,49 @@ using UnityEngine.Video;
 namespace RepoCity
 {
     /// <summary>
-    /// The opening film on New Game (the planning folder's cinematic/opening; its build sheet's Delivery section): 45 s
-    /// of 1080p H.264, played by a VideoPlayer in URL mode from StreamingAssets/Video (WebGL can only play a URL), its
+    /// The opening film on New Game (the planning folder's cinematic/opening; its build sheet's Delivery section):
+    /// 1080p H.264, played by a VideoPlayer in URL mode from StreamingAssets/Video (WebGL can only play a URL), its
     /// sound straight to the speakers, and its subtitles (the .srt next to it; they aren't burned in) drawn under the
     /// picture. Any key, click or button skips it; a hint in the corner says so after a moment. If the film can't load
-    /// in a few seconds, the game just starts. The film is AI-generated on Higgsfield except the Hum and two motion-
-    /// graphics shots, and the credits say so (the build sheet's AI disclosure).
+    /// in a few seconds, the game just starts. The film is AI-generated on Higgsfield except the Hum, the motion-
+    /// graphics shots and its last shot, and the credits say so (the build sheet's AI disclosure).
+    ///
+    /// The film turns into the game (v2, Nov 26). Its last shot, RepoCityGame.ArrivalStandSeconds long, is the game's
+    /// own picture: down out of the sky over Repo City to the walking camera's own place behind Repo Man, so its last
+    /// frame is the first picture of play (OpeningArrival; Editor/RepoCityOpeningShot.cs filmed it for the file).
+    /// - Picture: that shot opens on a frame that is all green. From there the film stops showing its video and the
+    ///   game draws the shot itself under the film's sound, on the film's clock (the arrival call, each frame), with
+    ///   the film's green thinning away over it and COMPILING... drawn while he compiles. When the film ends, play
+    ///   begins (the arrive call): the camera is already there, so only the HUD comes up. No black, no dissolve, the
+    ///   whole window whatever its shape, and the game's own colors: a video frame can't match those (Unity's player
+    ///   darkens a film's shadows, and a browser's turns anything under about 12 of 255 black; measured Nov 26).
+    /// - Music: the film's own sound has no music over that shot. The game starts its hub loop there (MusicOn; see
+    ///   GameMusic) at the level of play, and it's the same loop still playing when play begins: nothing fades out or in.
+    /// Skipped before that shot, or if it can't load, the film fades to black and the game comes up from black, as
+    /// before; skipped during it, play begins at once. Played with no arrival call (tests, the benchmark), the video
+    /// shows its own last shot; with only the arrive call, it holds its last frame and dissolves into the game.
     /// </summary>
     public class OpeningFilm : MonoBehaviour
     {
-        public const string FilmPath = "Video/opening_shift_v1.mp4", SubtitlePath = "Video/opening_shift_v1.srt";
-        const float PrepareSeconds = 8f, FadeSeconds = 0.6f;
+        public const string FilmPath = "Video/opening_shift_v2.mp4", SubtitlePath = "Video/opening_shift_v2.srt";
+        const float PrepareSeconds = 8f, FadeSeconds = 0.6f, DissolveSeconds = 0.45f, FlashSeconds = 0.45f;
+        static readonly Color Green = new Color32(0x39, 0xd3, 0x53, 0xff); // the film's own flash, and COMPILING...
+        /// <summary>The film's length as cut (cinematic/opening/src/assemble_v2.py prints it): 20 shots, the last of
+        /// them RepoCityGame.ArrivalStandSeconds long, so it arrives in Repo City at 48.7 s.</summary>
+        public const double FilmSeconds = 55.2;
 
-        /// <summary>The film is up (the music stays quiet meanwhile).</summary>
+        /// <summary>The film is up (the music stays quiet until its last shot).</summary>
         public static bool Active { get; private set; }
+        /// <summary>The film has reached Repo City: the hub loop plays under its last shot and on into play.</summary>
+        public static bool MusicOn { get; private set; }
+        /// <summary>For tests: the film's time when its last shot begins (the music's cue), once it's known.</summary>
+        public double ArrivalAt { get; private set; } = double.MaxValue;
+        /// <summary>For tests: the picture stands as tall as the window (the last shot, when the video shows it).</summary>
+        public bool FillsHeight => fit != null && fit.aspectMode == AspectRatioFitter.AspectMode.HeightControlsWidth;
+        /// <summary>For tests: the game is drawing the last shot itself (the video is off the screen).</summary>
+        public bool Live { get; private set; }
+        /// <summary>For tests: how far the film's green has thinned over the game's picture (1 all green, 0 gone).</summary>
+        public float FlashShown => flash != null && flash.enabled ? flash.color.a : 0f;
         /// <summary>For tests: the film playing now, if any, and how the last one ended.</summary>
         public static OpeningFilm Current { get; private set; }
         public static string LastOutcome { get; private set; } = "";
@@ -46,26 +75,36 @@ namespace RepoCity
         VideoPlayer player;
         RenderTexture texture;
         CanvasGroup group;
-        Text subtitle, hint;
+        Text subtitle, hint, compiling;
+        Image backdrop, flash;
         RawImage picture;
         AspectRatioFitter fit;
         bool skipRequested, ended;
 
-        /// <summary>Plays the film over everything, then removes itself. Yields until it's over.</summary>
-        public static IEnumerator Play()
+        /// <summary>
+        /// Plays the film over everything, then removes itself. Yields until it's over.
+        /// <paramref name="arrival"/>: from the green flash that opens the last shot the film takes its video off the
+        /// screen and calls this every frame with the seconds into that shot; the game draws the shot (OpeningArrival).
+        /// <paramref name="arrive"/>: called when the film ends (or is skipped during that shot); the game begins play.
+        /// Without arrival, a film watched to its end holds its last frame, calls arrive, and dissolves into the game;
+        /// without either, it fades to black.
+        /// </summary>
+        public static IEnumerator Play(System.Action arrive = null, System.Action<float> arrival = null)
         {
             var go = new GameObject("Opening film");
             var film = go.AddComponent<OpeningFilm>();
             Current = film;
             Active = true;
-            yield return film.Run();
+            MusicOn = false;
+            yield return film.Run(arrive, arrival);
             LastOutcome = film.Outcome;
             Active = false;
+            MusicOn = false;
             Current = null;
             Destroy(go);
         }
 
-        IEnumerator Run()
+        IEnumerator Run(System.Action arrive, System.Action<float> arrival)
         {
             Build();
             yield return LoadSubtitles();
@@ -104,11 +143,80 @@ namespace RepoCity
                 if (since > 1f && !hint.enabled) hint.enabled = true;
                 if (since > 0.5f && (skipRequested || SkipPressed())) { Outcome = "skipped"; break; }
                 if (player.length > 0 && player.time >= player.length - 0.05) break;
+                // Its last shot begins that shot's length before its end (a player that can't say how long its
+                // film is, as a browser's sometimes can't at first, gets the length the film was cut to).
+                if (ArrivalAt == double.MaxValue && (player.length > 0 || since > 1f))
+                    ArrivalAt = (player.length > 0 ? player.length : FilmSeconds) - RepoCityGame.ArrivalStandSeconds;
+                if (!MusicOn && player.time >= ArrivalAt) Arrived(arrival != null);
+                if (Live) DrawnLive((float)(player.time - ArrivalAt), arrival);
                 ShowSubtitle(player.time);
                 yield return null;
             }
-            if (Outcome == "") Outcome = "watched";
-            yield return Close();
+            bool watched = Outcome == "";
+            if (watched) Outcome = "watched";
+            if (Live && arrive != null)
+            {
+                // The game has been drawing the last shot itself: play begins, and the film is simply gone.
+                arrive();
+                group.alpha = 0f;
+                player.Stop();
+                if (texture != null) { texture.Release(); Destroy(texture); }
+            }
+            else if (watched && arrive != null) yield return Dissolve(arrive);
+            else yield return Close();
+        }
+
+        // The last shot begins, on a frame that is all green, and the hub loop starts under it (GameMusic).
+        // Drawn by the game: the video and the black behind it come off the screen, and the film's own green stays up
+        // to thin away over the game's picture. Shown by the video (no arrival call): the picture stands as tall as the
+        // window from here (on a window narrower than the film its sides run off the edges), as the game's camera does.
+        void Arrived(bool drawnByTheGame)
+        {
+            MusicOn = true;
+            if (drawnByTheGame)
+            {
+                Live = true;
+                backdrop.enabled = false;
+                picture.enabled = false;
+                flash.color = Green;
+                flash.enabled = true;
+                return;
+            }
+            Stretch(picture.rectTransform); // the window's full height again (a narrow window had it letterboxed)
+            fit.aspectMode = AspectRatioFitter.AspectMode.HeightControlsWidth;
+        }
+
+        // A frame of the last shot, drawn by the game: the game is told how far in the film is, the green thins over
+        // 0.45 s (as it does in the film's own frames), and COMPILING... shows while he compiles.
+        void DrawnLive(float seconds, System.Action<float> arrival)
+        {
+            arrival(Mathf.Clamp(seconds, 0f, RepoCityGame.ArrivalStandSeconds));
+            flash.color = new Color(Green.r, Green.g, Green.b, Mathf.Clamp01(1f - seconds / FlashSeconds));
+            float shown = Mathf.Clamp01((seconds - OpeningArrival.CompileFrom - 0.1f) / 0.3f) *
+                          Mathf.Clamp01((OpeningArrival.CompileTo - 0.1f - seconds) / 0.35f);
+            compiling.color = new Color(Green.r, Green.g, Green.b, shown);
+        }
+
+        // Watched to its end: its last frame stays up while the game takes that frame's pose and begins play under
+        // it, then the film (its black with it) thins away over the same picture.
+        IEnumerator Dissolve(System.Action arrive)
+        {
+            if (!MusicOn) Arrived(false);
+            player.Pause();
+            subtitle.text = "";
+            hint.enabled = false;
+            arrive();
+            yield return null; // the game has drawn its first picture under the film's last
+            yield return null;
+            for (float t = 0f; t < DissolveSeconds; t += GameClock.UnscaledDelta)
+            {
+                float k = t / DissolveSeconds;
+                group.alpha = 1f - k * k * (3f - 2f * k);
+                yield return null;
+            }
+            group.alpha = 0f;
+            player.Stop();
+            if (texture != null) { texture.Release(); Destroy(texture); }
         }
 
         IEnumerator Close()
@@ -198,7 +306,8 @@ namespace RepoCity
             var black = new GameObject("Black", typeof(RectTransform), typeof(Image));
             black.transform.SetParent(transform, false);
             Stretch(black.GetComponent<RectTransform>());
-            black.GetComponent<Image>().color = Color.black;
+            backdrop = black.GetComponent<Image>();
+            backdrop.color = Color.black;
 
             var pic = new GameObject("Picture", typeof(RectTransform), typeof(RawImage), typeof(AspectRatioFitter));
             pic.transform.SetParent(transform, false);
@@ -209,7 +318,19 @@ namespace RepoCity
             fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
             fit.aspectRatio = 16f / 9f;
 
+            // the film's own green over the game's picture, for the last shot drawn by the game
+            var green = new GameObject("Flash", typeof(RectTransform), typeof(Image));
+            green.transform.SetParent(transform, false);
+            Stretch(green.GetComponent<RectTransform>());
+            flash = green.GetComponent<Image>();
+            flash.color = Green;
+            flash.raycastTarget = false;
+            flash.enabled = false;
+
             subtitle = MakeText("Subtitle", 40, TextAnchor.LowerCenter, new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(1600f, 160f));
+            compiling = MakeText("Compiling", 38, TextAnchor.LowerCenter, new Vector2(0.5f, 0f), new Vector2(0f, 58f), new Vector2(800f, 60f));
+            compiling.text = "COMPILING...";
+            compiling.color = new Color(Green.r, Green.g, Green.b, 0f);
             hint = MakeText("Skip", 24, TextAnchor.LowerRight, new Vector2(1f, 0f), new Vector2(-40f, 24f), new Vector2(600f, 40f));
             hint.text = "Any key  Skip";
             hint.color = new Color(1f, 1f, 1f, 0.55f);
@@ -243,7 +364,7 @@ namespace RepoCity
 
         void OnDestroy()
         {
-            if (Current == this) { Current = null; Active = false; }
+            if (Current == this) { Current = null; Active = false; MusicOn = false; }
         }
     }
 }

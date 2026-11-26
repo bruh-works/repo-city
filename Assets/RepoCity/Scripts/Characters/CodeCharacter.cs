@@ -16,10 +16,55 @@ namespace RepoCity
         static readonly int ActionId = Animator.StringToHash("Action");
         static readonly int DoActionId = Animator.StringToHash("DoAction");
 
+        static readonly int IntegrityId = Shader.PropertyToID("_Integrity");
+        static readonly int UpAxisId = Shader.PropertyToID("_UpAxis");
+        static readonly int DamageColorId = Shader.PropertyToID("_DamageColor");
+
         public Animator Animator { get; private set; }
         public SkinnedMeshRenderer Body { get; private set; }
         ParticleSystem trail;
         float baseRate;
+        bool compiling;
+        Vector4 restUpAxis;
+        Color restDamageColor;
+
+        /// <summary>
+        /// Compiling in, for the opening film's last shot (OpeningArrival): 0 nothing of him yet, 1 whole. It's the
+        /// skin's own decompile cut run the other way. That cut only reaches his chest (a run ends there), so while he
+        /// compiles his height is measured at half scale: at 0 the cut is over his head, and it comes down to his feet
+        /// as he fills in. The cut's edge and the new code are mint, not the red of damage, and his digits pour off
+        /// him thickest halfway. At 1 the skin is put back exactly as it was. Call it after Update (the run's
+        /// Integrity look and his walking both set these every frame).
+        /// </summary>
+        public void Compile(float amount)
+        {
+            var skin = Body != null ? Body.sharedMaterial : null;
+            if (skin == null || !skin.HasProperty(UpAxisId)) return;
+            if (amount >= 1f)
+            {
+                if (!compiling) return;
+                compiling = false;
+                skin.SetVector(UpAxisId, restUpAxis);
+                skin.SetColor(DamageColorId, restDamageColor);
+                skin.SetFloat(IntegrityId, 1f);
+                return;
+            }
+            if (!compiling)
+            {
+                compiling = true;
+                restUpAxis = skin.GetVector(UpAxisId);
+                restDamageColor = skin.GetColor(DamageColorId);
+            }
+            float k = Mathf.Clamp01(amount);
+            skin.SetVector(UpAxisId, restUpAxis * 0.5f);
+            skin.SetColor(DamageColorId, new Color(0.7f, 3.0f, 1.3f, 1f));
+            skin.SetFloat(IntegrityId, k);
+            if (trail != null)
+            {
+                var emission = trail.emission;
+                emission.rateOverTime = baseRate + 520f * Mathf.Sin(Mathf.PI * k);
+            }
+        }
 
         /// <summary>Spawns the model as a child of <paramref name="parent"/> and dresses it in code.</summary>
         public static CodeCharacter Create(Transform parent, GameObject modelPrefab, RuntimeAnimatorController controller,
@@ -154,6 +199,18 @@ namespace RepoCity
             if (Animator == null) return;
             Animator.SetInteger(ActionId, (int)action);
             Animator.SetTrigger(DoActionId);
+        }
+
+        /// <summary>Standing still, as he is this many seconds into that pose: the opening film ends on it and play
+        /// begins on it, so the two pictures are the same one (RepoCityGame.PoseArrival).</summary>
+        public void Rewind(float seconds = 0f)
+        {
+            if (Animator == null) return;
+            Animator.SetFloat(SpeedId, 0f);
+            Animator.SetBool(GroundedId, true);
+            var state = Animator.GetCurrentAnimatorStateInfo(0);
+            Animator.Play(state.fullPathHash, 0, state.length > 0.01f ? seconds / state.length : 0f);
+            Animator.Update(0f);
         }
     }
 }

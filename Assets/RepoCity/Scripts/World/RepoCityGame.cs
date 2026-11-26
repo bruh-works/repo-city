@@ -204,7 +204,7 @@ namespace RepoCity
             menu.onResume = () => SetPaused(false);
             menu.logbookSource = () => runs.Logbook;
             menu.recordsSource = () => runs.Records;
-            menu.hasProgress = () => { var d = runs.Store.Data; return d.nextRunId > 1 || d.missionsDone.Count > 0; };
+            menu.hasProgress = () => HasProgress;
             menu.onStartOver = () => StartOver();
             menu.onBackToTitle = BackToTitle;
             menu.canReturn = () => runs.Session.ClockRunning && inRealCity;
@@ -228,6 +228,7 @@ namespace RepoCity
         void EnterTitle()
         {
             gameStarted = false;
+            if (arriving != null) { arriving.End(); arriving = null; } // (a film's last shot cut short: he's whole again)
             player.SetRiding(false);
             player.Frozen = true;
             if (player.cameraRig != null) player.cameraRig.enabled = false;
@@ -263,7 +264,18 @@ namespace RepoCity
         public void StartGame(bool instant = false)
         {
             if (gameStarted || busy) return;
-            if (instant) BeginPlay(); else StartCoroutine(NewGame());
+            if (instant) { BeginPlay(); PlayBegan?.Invoke(); } else StartCoroutine(NewGame());
+        }
+
+        /// <summary>The player has control on the plaza: a watched film has turned into play, a skipped one's black
+        /// has cleared, a save was continued, or the game was started at once (tests, the benchmark).</summary>
+        public event System.Action PlayBegan;
+
+        /// <summary>There's a save to continue: a run played or a mission done. The title offers Continue, and
+        /// continuing goes straight to the plaza, with no film.</summary>
+        public bool HasProgress
+        {
+            get { var d = runs.Store.Data; return d.nextRunId > 1 || d.missionsDone.Count > 0; }
         }
 
         IEnumerator NewGame()
@@ -271,10 +283,21 @@ namespace RepoCity
             busy = true;
             menu.Hide();
             yield return FadeTo(1f, 0.4f);
-            yield return OpeningFilm.Play(); // the opening film (any key skips it), then the city
-            BeginPlay();
-            yield return FadeTo(0f, 0.5f);
+            // The opening film (any key skips it) is for a new game. Continue, which is this same call over a save with
+            // progress, goes straight to the plaza from black; New Game over such a save has erased it first (StartOver),
+            // so it gets the film again.
+            // The film's last shot is the game's own picture: from the green flash that opens it the film calls Arriving
+            // every frame and the game draws the shot (OpeningArrival, in LateUpdate), down out of the sky to where the
+            // walking camera stands. When the film ends it calls Arrive and play begins on that same picture: no black,
+            // nothing to match. Skipped before that shot (or if the film can't load), the city comes up from black.
+            if (!HasProgress) yield return OpeningFilm.Play(Arrive, Arriving);
+            if (!gameStarted)
+            {
+                BeginPlay();
+                yield return FadeTo(0f, 0.5f);
+            }
             busy = false;
+            PlayBegan?.Invoke();
             // (A new player gets the tutorial's hints, to Dispatch first; one with progress, Contribution Man's word on the
             // next mission and maybe a nudge: RunDirector.Progress.cs.)
         }
@@ -287,6 +310,63 @@ namespace RepoCity
             hud.ShowInfo(true);
             if (player.cameraRig != null) { player.cameraRig.enabled = true; player.cameraRig.SnapBehind(); }
             player.Frozen = false;
+        }
+
+        /// <summary>
+        /// The picture the opening film ends on, which is the first picture of play: Repo Man on his spot on the plaza
+        /// facing the kiosks, Contribution Man on his, both standing from the first frame of that pose (or as they are
+        /// <paramref name="standing"/> seconds into it). The film's last shot starts from here, drawn by the game
+        /// (Arriving) and filmed for the file (Editor/RepoCityOpeningShot.cs).
+        /// </summary>
+        public void PoseArrival(float standing = 0f)
+        {
+            player.SetRiding(false);
+            player.Teleport(PlayerStart, Quaternion.identity);
+            if (player.character != null) player.character.Rewind(standing);
+            if (contributionMan != null)
+            {
+                contributionMan.transform.SetPositionAndRotation(ContributionManStart, Quaternion.Euler(0f, 200f, 0f));
+                contributionMan.transform.localScale = Vector3.one;
+                contributionMan.Rewind(standing);
+            }
+        }
+
+        /// <summary>How long the two of them have stood in that pose when the film ends: the length of its last shot,
+        /// which begins as they take it (Editor/RepoCityOpeningShot.cs). Play picks their standing up from there.</summary>
+        public const float ArrivalStandSeconds = 6.5f;
+
+        OpeningArrival arriving;   // the film's last shot, while the game draws it
+        float arrivingSeconds;
+
+        /// <summary>For tests: the game is drawing the film's last shot, and how far into it; and the black over the
+        /// picture (0 none, 1 all black).</summary>
+        public bool ArrivingNow => arriving != null;
+        public float ArrivingSeconds => arriving != null ? arrivingSeconds : -1f;
+        public float HudFade => hud != null ? hud.Fade : 0f;
+
+        // The film is this many seconds into its last shot (OpeningFilm calls it every frame from the green flash on).
+        // The first call sets the scene: the two of them take their pose, and the black the film was played over is
+        // lifted (the film's own green covers that frame). LateUpdate draws the shot.
+        void Arriving(float seconds)
+        {
+            if (arriving == null && !gameStarted)
+            {
+                PoseArrival();
+                hud.Fade = 0f;
+                arriving = new OpeningArrival(Camera.main, player.cameraRig, player.transform, player.character);
+            }
+            arrivingSeconds = seconds;
+        }
+
+        // The film is over. If the game drew its last shot, the camera stands where the walking camera will and the two
+        // of them have stood ArrivalStandSeconds: play simply begins. If the film showed that shot itself (its last
+        // frame is still up, OpeningFilm.Dissolve), the city takes that frame's pose first.
+        void Arrive()
+        {
+            if (arriving != null) { arriving.End(); arriving = null; }
+            else PoseArrival(ArrivalStandSeconds);
+            BeginPlay();
+            hud.Fade = 0f;
         }
 
         /// <summary>Esc or Start: stops time and opens the pause menu (Resume, Controls, Back to Title).</summary>
@@ -366,6 +446,8 @@ namespace RepoCity
         void LateUpdate()
         {
             if (gameStarted || player == null) return;
+            // (the film's last shot instead, while the game draws it: the camera on its way down, him compiling)
+            if (arriving != null) { arriving.Apply(arrivingSeconds); return; }
             var cam = Camera.main;
             if (cam == null) return;
             float a = GameClock.UnscaledTime * 0.03f, r = city.settings.plazaRadius * 0.8f;

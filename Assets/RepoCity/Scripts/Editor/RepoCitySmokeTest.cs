@@ -2053,7 +2053,7 @@ namespace RepoCity.EditorTools
             for (int i = 0; i < 20 && OpeningFilm.Active; i++) yield return 0.25f;
             OpeningFilm.Silent = false;
             // An editor in the background holds the video at its first frame; the browser plays it (?runtest's FILM step).
-            Check(started && cues == 8 && quiet && !OpeningFilm.Active && OpeningFilm.LastOutcome == "skipped",
+            Check(started && cues == 9 && quiet && !OpeningFilm.Active && OpeningFilm.LastOutcome == "skipped",
                   $"the opening film loads from StreamingAssets in URL mode with its {cues} subtitles, the music waits, and a key skips it " +
                   $"({state}, {at:0.0} s in{(sub.Length > 0 ? ", showing \"" + sub.Replace('\n', ' ') + "\"" : "")})");
             yield return 2.5f;
