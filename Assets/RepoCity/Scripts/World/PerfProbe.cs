@@ -198,6 +198,7 @@ namespace RepoCity
             yield return ArcadeTest(game);
             yield return HubTest(game);
             yield return ArchiveCounterTest(game);
+            yield return CreditsTest(game);
             RunLog("DONE", "{}");
             benchRunning = false;
         }
@@ -692,6 +693,27 @@ namespace RepoCity
                               $"\"counterFrames\":{counter.Json()},\"blurFrames\":{close.Json()}}}");
             runs.ArchiveClose();
             yield return new WaitForSecondsRealtime(1.5f);
+        }
+
+        // 12. The end credits (Nov 26), in the browser: the frame rate while they roll over the blurred city (their own
+        // camera at half size, the main view resting), measured once they're rolling; then Esc's way out (Skip).
+        IEnumerator CreditsTest(RepoCityGame game)
+        {
+            game.StartCoroutine(CreditsRoll.Play(game));
+            yield return new WaitForSecondsRealtime(5.5f); // past the fade in and the REPO CITY card's hold
+            var roll = CreditsRoll.Current;
+            var window = new FrameWindow();
+            yield return window.Measure(6f);
+            RunLog("CREDITS", $"{{\"rolling\":{B(roll != null)},\"blurred\":{B(roll != null && roll.Blurred)},\"resting\":{B(roll != null && roll.MainResting)}," +
+                              $"\"lines\":{(roll != null ? roll.All.Count : 0)},\"names\":{(roll != null ? roll.Names.Count : 0)}," +
+                              $"\"scroll\":{F(roll != null ? roll.Scroll : 0f)},\"of\":{F(roll != null ? roll.Length : 0f)},\"song\":\"{GameMusic.Override}\"," +
+                              $"\"target\":\"{(roll != null && roll.CityCamera != null && roll.CityCamera.targetTexture != null ? roll.CityCamera.targetTexture.width + "x" + roll.CityCamera.targetTexture.height : "")}\"," +
+                              $"\"frames\":{window.Json()}}}");
+            roll?.Skip();
+            float t0 = Time.realtimeSinceStartup;
+            while (CreditsRoll.Active && Time.realtimeSinceStartup - t0 < 5f) yield return null;
+            var main = Camera.main;
+            RunLog("CREDITS_DONE", $"{{\"over\":{B(!CreditsRoll.Active)},\"mainBack\":{B(main != null && main.cullingMask != 0)},\"song\":\"{GameMusic.Override}\"}}");
         }
 
         // Frame times over a few seconds: the average, the 95th percentile, the worst, and the garbage collector's runs.

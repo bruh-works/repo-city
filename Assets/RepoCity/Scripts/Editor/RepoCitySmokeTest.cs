@@ -1951,10 +1951,16 @@ namespace RepoCity.EditorTools
                   $"published: saved as ending: published, the Ledger's commit reads \"{last8?.message}\", and the ending plays: his three lines in his comm box, the packets on the screen");
             GameViewShot("m8-ending.png");
             runs.DismissScreen();
-            yield return 0.5f;
-            Check(runs.ScreenText.Contains("REPO CITY") && runs.ScreenText.Contains("johnnesky/beepbox") && runs.ScreenText.Contains("Higgsfield"),
-                  "then the credits, with the music and the opening film's AI disclosure");
-            runs.DismissScreen();
+            for (int i = 0; i < 20 && !CreditsRoll.Active; i++) yield return 0.1f;
+            yield return 2.0f; // (their fade in)
+            var endRoll = CreditsRoll.Current;
+            bool endRolling = endRoll != null && endRoll.Blurred && endRoll.MainResting && GameMusic.Override == CreditsRoll.Song &&
+                              RollHas(endRoll.Names, "JOHNNESKY/BEEPBOX") && RollHas(endRoll.Names, "HIGGSFIELD") && RollHas(endRoll.Details, "AI disclosure");
+            Check(endRolling, $"then the end credits roll over Repo City, out of focus, to their own song (\"{GameMusic.Override}\"), with the music's credit " +
+                              $"and the opening film's and the voices' AI disclosure (rolling {endRoll != null}, blurred {endRoll != null && endRoll.Blurred})");
+            GameViewShot("m8-credits.png");
+            runs.DismissScreen(); // skips them, as Esc does
+            for (int i = 0; i < 20 && CreditsRoll.Active; i++) yield return 0.1f;
             for (int i = 0; i < 12 && (runs.ScreenOpen || player.Frozen); i++) yield return 0.25f;
             Check(runs.Said.Contains("end.after") && ArchiveBook.Tag(store.Data, "rumor.loose.4") == "rumor.loose.4.debunked",
                   $"\"{StoryLines.Get("end.after")}\"; the Rollover packet's tag now reads \"{StoryLines.Get("rumor.loose.4.debunked")}\"");
@@ -3119,6 +3125,120 @@ namespace RepoCity.EditorTools
         }
 
         // One part on a fresh save: mission 8 (with missions 1-7 marked done), the new pieces, or the arcade.
+        // The end credits from the title (Nov 26, CreditsRoll): what's in them (CreditsContentChecks), the city blurred
+        // behind by their own camera while the main view rests, their own song, a steady roll; then Esc goes back to the
+        // title with the main view, the cursor, Repo Man and the music as they were.
+        static IEnumerator TitleCreditsChecks(RepoCityGame game, PlayerController player, MainMenu menu)
+        {
+            var main = Camera.main;
+            int mask = main != null ? main.cullingMask : -1;
+            bool cursor = UnityEngine.Cursor.visible;
+            menu.CreditsPressed();
+            for (int i = 0; i < 20 && !CreditsRoll.Active; i++) yield return 0.1f;
+            yield return 2.0f; // (their fade in)
+            var roll = CreditsRoll.Current;
+            Check(roll != null && !menu.IsOpen, "the title's Credits plays the end credits");
+            if (roll == null) yield break;
+            CreditsContentChecks(roll);
+            var rt = roll.CityCamera != null ? roll.CityCamera.targetTexture : null;
+            bool hidden = player.character == null || player.character.Body == null || !player.character.Body.enabled;
+            Check(roll.Blurred && roll.MainResting && main != null && main.cullingMask == 0 && GameMusic.Override == CreditsRoll.Song && hidden &&
+                  rt != null && rt.width == Mathf.Max(64, Screen.width / 2),
+                  $"behind them, Repo City out of focus: drawn at half size ({(rt != null ? rt.width : 0)}x{(rt != null ? rt.height : 0)}) by their own camera " +
+                  $"and blurred, the main view resting and Repo Man hidden; their own song (\"{GameMusic.Override}\")");
+            GameViewShot("credits-open.png");
+            yield return 6.0f;
+            float scrolled = roll.Scroll;
+            GameViewShot("credits-rolling.png");
+            Check(scrolled > 150f && scrolled < 800f && scrolled < roll.Length,
+                  $"they roll up at a steady pace: {scrolled:0} of {roll.Length:0} units, 8 s in (after the fade and the REPO CITY card's hold)");
+            var web = GameObject.Find(WebPage.ObjectName)?.GetComponent<WebPage>();
+            if (web != null) web.BrowserEscape(); else roll.Skip();
+            for (int i = 0; i < 25 && CreditsRoll.Active; i++) yield return 0.1f;
+            yield return 0.3f;
+            bool shown = player.character == null || player.character.Body == null || player.character.Body.enabled;
+            Check(!CreditsRoll.Active && menu.IsOpen && main != null && main.cullingMask == mask && GameMusic.Override == null &&
+                  UnityEngine.Cursor.visible == cursor && shown,
+                  "Esc skips them, back to the title: the main view, the cursor, Repo Man and the music as they were");
+        }
+
+        // What's in the end credits: all of CREDITS.md (the game's copy equals it): every section; every credit's words,
+        // license and everything it links; names in capitals a fifth larger than the role titles; the maker's credit
+        // first, with no account name anywhere; REPO CITY at both ends; every line centered.
+        static void CreditsContentChecks(CreditsRoll roll)
+        {
+            string md = File.Exists("CREDITS.md") ? File.ReadAllText("CREDITS.md").Replace("\r\n", "\n") : "";
+            var copy = Resources.Load<TextAsset>("Credits");
+            Check(md.Length > 0 && copy != null && copy.text.Replace("\r\n", "\n") == md,
+                  "the game's copy of the credits (Resources/Credits.txt) is CREDITS.md as it stands");
+            var shown = new List<string>();
+            foreach (var t in roll.All) shown.Add(t.text);
+            var link = new System.Text.RegularExpressions.Regex(@"\[([^\]]+)\]\(([^)]+)\)");
+            var separator = new System.Text.RegularExpressions.Regex(@"^\|(\s*:?-{3,}:?\s*\|)+$");
+            var lines = md.Split('\n');
+            int credits = 0, sections = 0;
+            var missing = new List<string>();
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i].Trim();
+                if (line.StartsWith("## "))
+                {
+                    sections++;
+                    if (!shown.Contains(CreditsRoll.Clean(line.Substring(3)).ToUpperInvariant())) missing.Add(line);
+                    continue;
+                }
+                bool header = i + 1 < lines.Length && separator.IsMatch(lines[i + 1].Trim());
+                bool row = line.StartsWith("|") && !separator.IsMatch(line) && !header;
+                bool item = line.StartsWith("- ");
+                if (!row && !item) continue;
+                credits++;
+                var cells = new List<string>();
+                if (row) foreach (var c in line.Trim().Trim('|').Split('|')) cells.Add(c.Trim());
+                else cells.Add(line.Substring(2));
+                var words = new List<string>();
+                if (row)
+                {
+                    words.Add(CreditsRoll.Clean(cells[0]));
+                    if (cells.Count > 2) words.Add(CreditsRoll.Clean(cells[2]));
+                }
+                foreach (System.Text.RegularExpressions.Match m in link.Matches(row ? cells[1] : cells[0])) words.Add(m.Groups[1].Value.Replace("`", ""));
+                foreach (var w in words)
+                {
+                    if (w.Length == 0) continue;
+                    bool found = false;
+                    foreach (var s in shown) if (s.Contains(w) || s.Contains(w.ToUpperInvariant())) { found = true; break; }
+                    if (!found) missing.Add(w);
+                }
+            }
+            Check(missing.Count == 0 && credits >= 40 && roll.Heads.Count == sections,
+                  $"every credit in CREDITS.md is in them ({credits} credits in {sections} sections: their words, licenses and everything linked)" +
+                  (missing.Count > 0 ? $"; MISSING: {string.Join(" | ", missing)}" : ""));
+            bool caps = roll.Names.Count > 0, sizes = roll.Roles.Count > 0, centered = true;
+            foreach (var t in roll.Names)
+            {
+                if (t.text != t.text.ToUpperInvariant()) caps = false;
+                if (t != roll.Maker && t.fontSize != CreditsRoll.NameSize) sizes = false;
+            }
+            foreach (var t in roll.Roles) if (t.fontSize != CreditsRoll.TitleSize) sizes = false;
+            foreach (var t in roll.All) if (t.alignment != TextAnchor.UpperCenter) centered = false;
+            float ratio = CreditsRoll.NameSize / (float)CreditsRoll.TitleSize;
+            Check(caps && sizes && ratio > 1.15f && ratio < 1.25f && roll.Roles.Count > 30,
+                  $"names in capitals, {ratio:0.00} times the size of the role titles, which are in mixed case ({roll.Names.Count} names, {roll.Roles.Count} role titles)");
+            bool lines3 = shown.Exists(s => s.Contains("Every building is a real public repo")) && shown.Exists(s => s.Contains("Made with Unity 6 for GitHub Game Off 2026")) &&
+                          shown.Exists(s => s.Contains("THIRD_PARTY_NOTICES"));
+            Check(roll.MakerTitle != null && roll.MakerTitle.text == "A game by" && roll.Maker != null && roll.Maker.text == "BLAZE & BONGY JR" &&
+                  roll.OpeningCard.text == "REPO CITY" && roll.ClosingCard.text == "REPO CITY" && centered && lines3 &&
+                  !shown.Exists(s => System.Array.Exists(System.IO.File.Exists("UserSettings/RepoCity.private-names.txt") ? System.IO.File.ReadAllLines("UserSettings/RepoCity.private-names.txt") : new string[0], n => n.Trim().Length > 0 && s.ToLowerInvariant().Contains(n.Trim().ToLowerInvariant()))),
+                  "they open and close on a REPO CITY card; the first credit is \"A game by\" over BLAZE & BONGY JR (no account name anywhere); " +
+                  "the real-repos, Unity and license-texts lines are there; every line centered");
+        }
+
+        static bool RollHas(List<UnityEngine.UI.Text> lines, string words)
+        {
+            foreach (var t in lines) if (t.text.Contains(words)) return true;
+            return false;
+        }
+
         static IEnumerator PartSteps(string part)
         {
             Application.runInBackground = true;
@@ -3248,6 +3368,32 @@ namespace RepoCity.EditorTools
                     yield return 0.6f;
                     Check(!before && paused && !game.Paused && Camera.main != null && Camera.main.enabled,
                           $"a passed-on Esc pauses the game as Esc does (paused {paused}), and another resumes it (paused {game.Paused})");
+                }
+            }
+            else if (part == "credits")
+            {
+                // The end credits as the ending plays them (in play), to look at: all of it checked, three shots on the way,
+                // then Esc.
+                var main = Camera.main;
+                int mask = main != null ? main.cullingMask : -1;
+                game.StartCoroutine(CreditsRoll.Play(game));
+                yield return 2.0f;
+                var roll = CreditsRoll.Current;
+                Check(roll != null && roll.Blurred && roll.MainResting, "the end credits roll over the city, out of focus");
+                if (roll != null)
+                {
+                    CreditsContentChecks(roll);
+                    GameViewShot("credits-1.png");
+                    yield return 6f;
+                    GameViewShot("credits-2.png");
+                    yield return 20f;
+                    GameViewShot("credits-3.png");
+                    var web = GameObject.Find(WebPage.ObjectName)?.GetComponent<WebPage>();
+                    if (web != null) web.BrowserEscape(); else roll.Skip();
+                    for (int i = 0; i < 25 && CreditsRoll.Active; i++) yield return 0.1f;
+                    yield return 0.3f;
+                    Check(!CreditsRoll.Active && main != null && main.cullingMask == mask && GameMusic.Override == null && Camera.main == main,
+                          "Esc skips them; the main view and the music are as they were");
                 }
             }
             else if (part == "upgrades")
@@ -3659,25 +3805,9 @@ namespace RepoCity.EditorTools
             yield return 1.0f;
             GameViewShot("play-title.png");
             yield return 0.6f;
-            // The Credits screen names everything third-party that ships, the run packages included.
-            typeof(MainMenu).GetMethod("ShowCredits", BindingFlags.NonPublic | BindingFlags.Instance)?.Invoke(mainMenu, null);
-            yield return 0.5f;
-            bool creditsList = false;
-            foreach (var t in Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None))
-                if (t.isActiveAndEnabled && t.text.Contains("UnityHFSM") && t.text.Contains("KinoGlitchURP")) creditsList = true;
-            bool creditsShield = false, creditsSearch = false, creditsMerge = false;
-            foreach (var t in Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None))
-            {
-                if (t.isActiveAndEnabled && t.text.Contains("shaders-stylised-shield") && t.text.Contains("dissolve-urp")) creditsShield = true;
-                if (t.isActiveAndEnabled && t.text.Contains("lib_fts") && t.text.Contains("Fastenshtein")) creditsSearch = true;
-                if (t.isActiveAndEnabled && t.text.Contains("Firnox/LightsOut") && t.text.Contains("Simon Tatham")) creditsMerge = true;
-            }
-            Check(creditsList && creditsShield && creditsSearch && creditsMerge,
-                  "the Credits screen lists the run packages (UnityHFSM, GenericEventBus, LitMotion, KinoGlitchURP), the hazards' shaders (daniel-ilett) " +
-                  "the map search (lib_fts, Fastenshtein) and the merge console's design (Firnox/LightsOut)");
-            GameViewShot("play-credits.png");
-            yield return 0.6f;
-            mainMenu.ShowTitle();
+            // The title's Credits: the end credits roll over the city, out of focus, with all of CREDITS.md (the run
+            // packages, the hazards' shaders, the map search and the consoles' designs among them); Esc goes back.
+            yield return TitleCreditsChecks(game, player, mainMenu);
             yield return 0.3f;
             game.StartGame();
             // New Game plays the opening film first; any key skips it (the test skips it once it's playing).

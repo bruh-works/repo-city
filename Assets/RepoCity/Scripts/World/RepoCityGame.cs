@@ -210,6 +210,7 @@ namespace RepoCity
             menu.canReturn = () => runs.Session.ClockRunning && inRealCity;
             menu.onReturnToCity = ReturnToCity;
             menu.onQuit = Quit;
+            menu.onCredits = () => StartCoroutine(TitleCredits());
             EnterTitle();
         }
 
@@ -244,6 +245,18 @@ namespace RepoCity
             if (gameStarted) BackToTitle(); // a fresh city, the run reset
             runs.StartOver();
             StartGame(instant);
+        }
+
+        /// <summary>The title's Credits: the end credits roll over the city (CreditsRoll), then the title again. Esc or B
+        /// skips them.</summary>
+        IEnumerator TitleCredits()
+        {
+            if (busy || gameStarted || CreditsRoll.Active) yield break;
+            busy = true;
+            menu.Hide();
+            yield return CreditsRoll.Play(this);
+            busy = false;
+            if (!gameStarted) menu.ShowTitle();
         }
 
         /// <summary>New Game: from the title screen into the city. Tests and the benchmark pass instant = true.</summary>
@@ -960,7 +973,8 @@ namespace RepoCity
             bool mapKey = (kb != null && (kb.mKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame)) || (pad != null && pad.selectButton.wasPressedThisFrame);
             bool mapOpen = map != null && map.IsOpen;
             bool logKey = kb != null && kb.lKey.wasPressedThisFrame; // the Logbook (Dispatch has L for its loadout)
-            if (mapOpen)
+            if (CreditsRoll.Active) { } // the end credits take Esc and B for themselves (they skip), and nothing opens over them
+            else if (mapOpen)
             {
                 // The map takes Esc, Start and B for itself: they close it.
                 if (esc || mapKey || (pad != null && (pad.buttonEast.wasPressedThisFrame || pad.startButton.wasPressedThisFrame)) || !gameStarted || busy || interior != null)
@@ -1013,7 +1027,7 @@ namespace RepoCity
             // The compass shows outdoors during play (not in menus, on the map, inside buildings or through a fade);
             // the title moves down out of its way.
             bool compassOn = compass != null && gameStarted && !paused && interior == null && hud.Fade < 0.05f && !(map != null && map.IsOpen) &&
-                             !runs.CounterOpen; // (not at a kiosk's counter: his view's there)
+                             !runs.CounterOpen && !CreditsRoll.Active; // (not at a kiosk's counter: his view's there; nor under the credits)
             if (compass != null) compass.SetShown(compassOn);
             // The time left in a run: under the compass outdoors. Inside a building (no compass) the title (its repo, the
             // floor) keeps the top, clear of the room's own sign, and the clock goes under it.

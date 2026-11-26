@@ -22,9 +22,28 @@ namespace RepoCity.EditorTools
             AssetDatabase.SaveAssets();
         }
 
+        /// <summary>
+        /// The end credits (CreditsRoll) read CREDITS.md through the game's copy of it, Resources/Credits.txt, made equal
+        /// to it here: before every build, and whenever the editor loads its scripts. So the roll and the file can't drift
+        /// (the smoke test checks it too).
+        /// </summary>
+        [InitializeOnLoadMethod]
+        static void SyncCreditsOnLoad() => EditorApplication.delayCall += SyncCredits;
+
+        public static void SyncCredits()
+        {
+            const string from = "CREDITS.md", to = "Assets/RepoCity/Resources/Credits.txt";
+            if (!File.Exists(from)) { Debug.LogWarning("Repo City: CREDITS.md is missing, so the end credits keep their last copy"); return; }
+            string text = File.ReadAllText(from);
+            if (File.Exists(to) && File.ReadAllText(to) == text) return;
+            File.WriteAllText(to, text);
+            AssetDatabase.ImportAsset(to);
+        }
+
         [MenuItem("Repo City/Build for the Web", priority = 40)]
         public static void BuildWebGL()
         {
+            SyncCredits();
             var previousTarget = EditorUserBuildSettings.activeBuildTarget;
             var previousGroup = BuildPipeline.GetBuildTargetGroup(previousTarget);
 

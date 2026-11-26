@@ -14,6 +14,8 @@ namespace RepoCity
         public const float Volume = 0.3f, TitleLevel = 0.6f, FadeSeconds = 2f;
         /// <summary>How far the music dips under Contribution Man's voice (1 = not at all; CommBox sets it).</summary>
         public static float Duck { get; set; } = 1f;
+        /// <summary>A loop that plays instead of the place's own while it's set: the end credits' song (CreditsRoll).</summary>
+        public static string Override { get; set; }
         const string PrefKey = "repo-city.music";
 
         RepoCityGame game;
@@ -58,6 +60,7 @@ namespace RepoCity
         string Want()
         {
             if (game == null || OpeningFilm.Active || !On) return "";
+            if (Override != null) return Override;
             if (!game.Started) return "hub";
             var session = game.Runs != null ? game.Runs.Session : null;
             if (session != null && session.ClockRunning) return "run";
@@ -79,7 +82,7 @@ namespace RepoCity
                     if (clip != null) s.Play();
                 }
             }
-            float level = playing.Length == 0 ? 0f : Volume * (game != null && !game.Started ? TitleLevel : 1f) * Duck;
+            float level = playing.Length == 0 ? 0f : Volume * (Override == null && game != null && !game.Started ? TitleLevel : 1f) * Duck;
             float step = GameClock.UnscaledDelta / FadeSeconds * Volume;
             for (int i = 0; i < sources.Length; i++)
             {

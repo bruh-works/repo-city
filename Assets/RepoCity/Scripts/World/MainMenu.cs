@@ -21,6 +21,8 @@ namespace RepoCity
     public class MainMenu : MonoBehaviour
     {
         public Action onNewGame, onResume, onBackToTitle, onQuit;
+        /// <summary>The title's Credits: the end credits roll (CreditsRoll); RepoCityGame plays it, then shows the title.</summary>
+        public Action onCredits;
         /// <summary>New Game over a save with progress, once it's confirmed: the save is erased (the Records stay).</summary>
         public Action onStartOver;
         /// <summary>Whether there's a save to continue (a run played or a mission done); RepoCityGame sets it.</summary>
@@ -35,14 +37,14 @@ namespace RepoCity
         static readonly Color Green = new Color(0.224f, 0.827f, 0.325f);
 
         Font font;
-        GameObject backdrop, title, controls, credits, pause, confirm, returnConfirm;
-        Selectable titleFirst, pauseFirst, controlsBack, creditsBack, confirmCancel, returnButton, returnCancel;
+        GameObject backdrop, title, controls, pause, confirm, returnConfirm;
+        Selectable titleFirst, pauseFirst, controlsBack, confirmCancel, returnButton, returnCancel;
         Selectable[] pauseButtons;
         Selectable continueButton, newGameButton, controlsButton, creditsButton, quitButton;
         bool controlsFromPause;
 
         public bool IsOpen => backdrop.activeSelf;
-        public bool InSubPanel => controls.activeSelf || credits.activeSelf || logbook.activeSelf || confirm.activeSelf || returnConfirm.activeSelf;
+        public bool InSubPanel => controls.activeSelf || logbook.activeSelf || confirm.activeSelf || returnConfirm.activeSelf;
         /// <summary>For tests: the title offers Continue (there's a save), and New Game's question is up.</summary>
         public bool ContinueShown => title.activeSelf && continueButton.gameObject.activeSelf;
         public bool ConfirmOpen => confirm.activeSelf;
@@ -106,7 +108,7 @@ namespace RepoCity
             continueButton = Button(title.transform, "Continue", new Vector2(156, 20), () => onNewGame?.Invoke());
             newGameButton = Button(title.transform, "New Game", new Vector2(156, 20), NewGamePressed);
             controlsButton = Button(title.transform, "Controls", new Vector2(156, -70), () => ShowControls(false));
-            creditsButton = Button(title.transform, "Credits", new Vector2(156, -160), ShowCredits);
+            creditsButton = Button(title.transform, "Credits", new Vector2(156, -160), CreditsPressed);
             if (Application.platform != RuntimePlatform.WebGLPlayer)
                 quitButton = Button(title.transform, "Quit", new Vector2(156, -250), () => onQuit?.Invoke());
             Label(title.transform, bakedLine, 20, Dim, new Vector2(156, -410));
@@ -157,21 +159,6 @@ namespace RepoCity
             Label(controls.transform, "then hold E in an uplink's ring to extract. Free roam (a map table) has no clock.", 22, Dim, new Vector2(156, -352));
             controlsBack = Button(controls.transform, "Back", new Vector2(156, -425), () => { if (controlsFromPause) ShowPause(); else ShowTitle(); });
 
-            // Credits.
-            credits = Group(backdrop.transform, "Credits");
-            Label(credits.transform, "CREDITS", 64, Green, new Vector2(150, 360));
-            Label(credits.transform, "Every building is a real public repo, from the GitHub API.", 26, Ink, new Vector2(156, 270));
-            Label(credits.transform, "Its bugs are its real open \"good first issue\" issues.", 26, Ink, new Vector2(156, 228));
-            var credit = CreditRows;
-            for (int r = 0; r < credit.GetLength(0); r++)
-            {
-                Label(credits.transform, credit[r, 0], 22, Dim, new Vector2(156, 186 - r * 26));
-                Label(credits.transform, credit[r, 1], 22, Ink, new Vector2(400, 186 - r * 26));
-            }
-            Label(credits.transform, "Made with Unity 6 for GitHub Game Off 2026. Full license texts: THIRD_PARTY_NOTICES.txt, next to the game.",
-                  22, Dim, new Vector2(156, -356));
-            creditsBack = Button(credits.transform, "Back", new Vector2(156, -400), ShowTitle);
-
             // Pause. Return to Repo City shows only during a run (LayoutPause).
             pause = Group(backdrop.transform, "Pause");
             Label(pause.transform, "PAUSED", 72, Green, new Vector2(150, 200));
@@ -201,32 +188,6 @@ namespace RepoCity
 
             BuildLogbook(root);
         }
-
-        /// <summary>The credits, for the title screen's Credits page and the roll after the ending: what, and whose.</summary>
-        public static readonly string[,] CreditRows =
-            {
-                { "Repo picks", "EvanLi/Github-Ranking (MIT)" },
-                { "Language colors", "github-linguist/linguist (MIT)" },
-                { "World outline", "Natural Earth (public domain)" },
-                { "Places", "dr5hn/countries-states-cities-database (ODbL)" },
-                { "Characters", "Mesh2Motion (CC0), unpacked with zeux/meshoptimizer (MIT)" },
-                { "Saves", "Ambiguous-Interactive/unity-helpers BrowserStorage (MIT)" },
-                { "Real cities", "OpenStreetMap contributors (ODbL), OpenMapTiles, OpenFreeMap" },
-                { "Tiles, roofs", "mapbox/vector-tile-cs (BSD-3) with Clipper (Boost), oberbichler/Cutear (ISC)" },
-                { "Compass", "CommanderFoo/Unity-Horizontal-Compass (MIT), Roboto font (SIL OFL)" },
-                { "Chinese text", "Noto Sans SC, notofonts/noto-cjk (SIL OFL)" },
-                { "Runs, effects", "Inspiaaa/UnityHFSM, PeturDarri/GenericEventBus, annulusgames/LitMotion (MIT), keijiro/KinoGlitchURP (Unlicense)" },
-                { "Hazards", "daniel-ilett/shaders-stylised-shield, dissolve after daniel-ilett/dissolve-urp (MIT)" },
-                { "Map search", "forrestthewoods/lib_fts fuzzy match (public domain), DanHarltey/Fastenshtein (MIT)" },
-                { "Overwriters", "SebLague/Field-of-View, roy-t/AStar (MIT)" },
-                { "Board camera", "Unity Cinemachine (Companion License), JLPM22/MotionMatching springs (MIT), after Daniel Holden" },
-                { "Consoles", "Lights Out after Firnox/LightsOut (Unlicense), Net after Simon Tatham's Puzzles (MIT); our own code" },
-                { "Sounds", "Our own, rendered with chr15m/jsfxr (Unlicense)" },
-                { "Music", "Our own songs, rendered with johnnesky/beepbox's synth (MIT)" },
-                { "Opening film", "AI-generated on Higgsfield, except the Hum and two graphics shots (ours)" },
-                { "Voices", "Contribution Man's and the keepers' lines: AI-generated with ElevenLabs (Eleven v4) on Higgsfield" },
-                { "Arcade", "STREAKFALL: our own game; its commits are the city's real open issues" },
-            };
 
         static string MusicLabel => GameMusic.On ? "Music: On" : "Music: Off";
 
@@ -284,7 +245,8 @@ namespace RepoCity
             if (go) onReturnToCity?.Invoke();
             else ShowPause();
         }
-        void ShowCredits() => Show(credits, creditsBack);
+        /// <summary>The title's Credits (and tests): the end credits roll.</summary>
+        public void CreditsPressed() => onCredits?.Invoke();
 
         void ShowControls(bool fromPause)
         {
@@ -299,12 +261,12 @@ namespace RepoCity
             EventSystem.current?.SetSelectedGameObject(null);
         }
 
-        /// <summary>B or Esc inside Controls, Credits or the Logbook: back to the screen that opened it (the Logbook opened
+        /// <summary>B or Esc inside Controls or the Logbook: back to the screen that opened it (the Logbook opened
         /// with L goes straight back to play).</summary>
         public void Back()
         {
             if (controls.activeSelf) { if (controlsFromPause) ShowPause(); else ShowTitle(); }
-            else if (credits.activeSelf || confirm.activeSelf) ShowTitle();
+            else if (confirm.activeSelf) ShowTitle();
             else if (returnConfirm.activeSelf) ShowPause();
             else if (logbook.activeSelf) { if (logbookFromKey) onResume?.Invoke(); else ShowPause(); }
         }
@@ -312,7 +274,7 @@ namespace RepoCity
         void Show(GameObject group, Selectable first)
         {
             backdrop.SetActive(true);
-            foreach (var g in new[] { title, controls, credits, pause, logbook, confirm, returnConfirm }) g.SetActive(g == group);
+            foreach (var g in new[] { title, controls, pause, logbook, confirm, returnConfirm }) g.SetActive(g == group);
             EventSystem.current?.SetSelectedGameObject(first != null ? first.gameObject : null);
         }
 

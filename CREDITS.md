@@ -1,11 +1,16 @@
 # Credits
 
+A game by **Blaze & Bongy Jr**
+
 Repo City is built from public GitHub repositories and open data. Everything below either ships in the game or made
-something that does. The full license texts are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+something that does. The full license texts are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+(THIRD_PARTY_NOTICES.txt next to the web build).
+
+Every building is a real public repo, from the GitHub API. Its bugs are its real open "good first issue" issues.
 
 ## Engine
 
-- Unity 6000.6.8f1 with the Universal Render Pipeline, the Input System and uGUI
+- Unity 6000.6.8f1, with the Universal Render Pipeline, the Input System and uGUI
 
 ## Code in the game
 
@@ -56,7 +61,8 @@ No code copied; our code follows these designs and says so where it does.
 | Font | From | License |
 | --- | --- | --- |
 | Repo City Han, for Chinese, Japanese and Korean text | Noto Sans SC from [notofonts/noto-cjk](https://github.com/notofonts/noto-cjk), cut down to the characters the game shows | SIL Open Font License 1.1 |
-| Roboto, on the compass | Comes with Unity-Horizontal-Compass | SIL Open Font License 1.1 |
+| Roboto, on the compass | Comes with [CommanderFoo/Unity-Horizontal-Compass](https://github.com/CommanderFoo/Unity-Horizontal-Compass) | SIL Open Font License 1.1 |
+| Archivo Condensed, for the end credits (Regular and SemiBold) | [Omnibus-Type/Archivo](https://github.com/Omnibus-Type/Archivo), by the Archivo Project Authors | SIL Open Font License 1.1 |
 
 ## Characters
 
@@ -82,6 +88,18 @@ No code copied; our code follows these designs and says so where it does.
 | --- | --- | --- |
 | The 45-second film on New Game, and its subtitles | Made for Repo City in the planning session (`cinematic/opening`). **AI disclosure:** all of its footage, stills, voice and effects are AI-generated on [Higgsfield](https://higgsfield.ai); the Hum and the two motion-graphics shots (the Rollover clock and the Loom's window) are our own, made with ffmpeg | Ours |
 
+## Voices
+
+| What | From | License |
+| --- | --- | --- |
+| Contribution Man's lines, and the kiosk keepers' (Vela, Folio, Rivet and Combo) | Made for Repo City from our own script. **AI disclosure:** AI-generated text-to-speech, made with [ElevenLabs](https://elevenlabs.io)' Eleven v4 model on [Higgsfield](https://higgsfield.ai); no real person's voice was cloned | Ours |
+
+## Arcade
+
+| What | From | License |
+| --- | --- | --- |
+| STREAKFALL, the arcade machine on the plaza | Our own game; its commits are the city's real open issues | Ours |
+
 ## Data
 
 | What | From | License |
@@ -99,3 +117,5 @@ No code copied; our code follows these designs and says so where it does.
 - [fonttools/fonttools](https://github.com/fonttools/fonttools) (MIT) cuts the Chinese font
 - [zeux/meshoptimizer](https://github.com/zeux/meshoptimizer) (MIT) unpacks the character animations once
 - [Blender](https://www.blender.org/) (GPL) converts the characters to FBX
+
+Made with Unity 6 for GitHub Game Off 2026.

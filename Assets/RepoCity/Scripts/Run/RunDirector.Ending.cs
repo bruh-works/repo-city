@@ -7,7 +7,8 @@ namespace RepoCity.Run
 {
     // Mission 8's end (story/Mission script batch 2.md, "The commit screen" to "After either ending"): after its commit
     // log, the choice of what goes into Main, saved as ending: published or kept; the run's commit takes that message (the
-    // Ledger shows it); the ending with its three packets; then the credits; then Dispatch is open again. The (twist)
+    // Ledger shows it); the ending with its three packets; then the end credits roll (CreditsRoll); then Dispatch is open
+    // again. The (twist)
     // lines join in only if lines.json switches them on (StoryLines.Twist).
     public partial class RunDirector
     {
@@ -72,7 +73,16 @@ namespace RepoCity.Run
             for (int i = 1; i <= 3; i++) His(his, $"end.{k}.{i}");
             His(his, $"end.twist.{k}");
             yield return ShowScreen(EndingText(r, published), his.ToArray());
-            yield return ShowScreen(CreditsText());
+            // The end credits (CreditsRoll): rolling over Repo City, out of focus, to their own song. Esc or B skips them,
+            // and so does DismissScreen (tests).
+            ScreenOpen = true;
+            dismissRequested = false;
+            player.Frozen = true;
+            yield return CreditsRoll.Play(game, () => dismissRequested);
+            ScreenOpen = false;
+            dismissRequested = false;
+            yield return null;
+            if (!Session.InRun && !game.Busy && !game.Paused) player.Frozen = false;
             SayLine("end.after", "Dispatch is open.", 7f);
         }
 
@@ -102,18 +112,6 @@ namespace RepoCity.Run
             foreach (var packet in new[] { "relay", "feeds", "grounded" })
                 sb.Append($"<color=#7fd8ff>      {StoryLines.Get($"end.{k}.{packet}")}</color>\n");
             sb.Append("\nE  Continue");
-            return sb.ToString();
-        }
-
-        /// <summary>The credits after the ending: the title screen's list.</summary>
-        public static string CreditsText()
-        {
-            var sb = new StringBuilder("REPO CITY\n\n");
-            sb.Append("Every building is a real public repo, from the GitHub API. Its bugs are its real open issues.\n\n");
-            var rows = MainMenu.CreditRows;
-            for (int i = 0; i < rows.GetLength(0); i++) sb.Append($"<color=#8fb0c8>{rows[i, 0]}</color>   {rows[i, 1]}\n");
-            sb.Append("\nMade with Unity 6 for GitHub Game Off 2026. Full license texts: THIRD_PARTY_NOTICES.txt, next to the game.\n\n");
-            sb.Append("E  Back to Repo City");
             return sb.ToString();
         }
     }
