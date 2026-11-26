@@ -86,7 +86,7 @@ No code copied; our code follows these designs and says so where it does.
 
 | What | From | License |
 | --- | --- | --- |
-| The 45-second film on New Game, and its subtitles | Made for Repo City in the planning session (`cinematic/opening`). **AI disclosure:** all of its footage, stills, voice and effects are AI-generated on [Higgsfield](https://higgsfield.ai); the Hum and the two motion-graphics shots (the Rollover clock and the Loom's window) are our own, made with ffmpeg | Ours |
+| The 55-second film on New Game, and its subtitles | Made for Repo City in the planning session (`cinematic/opening`). **AI disclosure:** its footage, stills, voice and effects are AI-generated on [Higgsfield](https://higgsfield.ai), except these, which are our own: its last shot (the arrival in Repo City, which is the game's own picture, drawn by the game), the motion-graphics shots (the Rollover clock, and the monitor with Contribution Man, whose portrait is the game's model), made with ffmpeg, and the Hum. It has no music of its own: the game's main theme plays from the arrival | Ours |
 
 ## Voices
 

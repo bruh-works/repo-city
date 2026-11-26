@@ -391,9 +391,10 @@ SOFTWARE.
 
 ## Opening film
 
-The film on New Game (`Assets/StreamingAssets/Video/opening_shift_v1.mp4` and its `.srt`) was made for Repo City.
-AI disclosure: its footage, stills, voice and effects are AI-generated on Higgsfield; the Hum and the two
-motion-graphics shots are our own, made with ffmpeg.
+The film on New Game (`Assets/StreamingAssets/Video/opening_shift_v2.mp4` and its `.srt`) was made for Repo City.
+AI disclosure: its footage, stills, voice and effects are AI-generated on Higgsfield, except its last shot (the
+arrival in Repo City, which is the game's own picture), its motion-graphics shots (made with ffmpeg) and the Hum,
+which are our own.
 
 ## Contribution Man's voice, and the kiosk keepers'
 
