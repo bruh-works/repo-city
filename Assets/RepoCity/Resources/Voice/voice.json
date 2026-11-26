@@ -1950,6 +1950,126 @@
    "id": "combo.bye",
    "key": "combo_bye",
    "text": null
+  },
+  {
+   "id": "vela.deploy.m1",
+   "key": "vela_deploy_m1",
+   "text": null
+  },
+  {
+   "id": "vela.deploy.m2",
+   "key": "vela_deploy_m2",
+   "text": null
+  },
+  {
+   "id": "vela.deploy.m3",
+   "key": "vela_deploy_m3",
+   "text": null
+  },
+  {
+   "id": "vela.deploy.m4",
+   "key": "vela_deploy_m4",
+   "text": null
+  },
+  {
+   "id": "vela.deploy.m5",
+   "key": "vela_deploy_m5",
+   "text": null
+  },
+  {
+   "id": "vela.deploy.m6",
+   "key": "vela_deploy_m6",
+   "text": null
+  },
+  {
+   "id": "vela.deploy.m7",
+   "key": "vela_deploy_m7",
+   "text": null
+  },
+  {
+   "id": "vela.deploy.m8",
+   "key": "vela_deploy_m8",
+   "text": null
+  },
+  {
+   "id": "vela.deploy.toronto",
+   "key": "vela_deploy_toronto",
+   "text": null
+  },
+  {
+   "id": "vela.deploy.palo-alto",
+   "key": "vela_deploy_palo-alto",
+   "text": null
+  },
+  {
+   "id": "vela.deploy.san-francisco",
+   "key": "vela_deploy_san-francisco",
+   "text": null
+  },
+  {
+   "id": "vela.deploy.new-york-city",
+   "key": "vela_deploy_new-york-city",
+   "text": null
+  },
+  {
+   "id": "vela.deploy.hangzhou",
+   "key": "vela_deploy_hangzhou",
+   "text": null
+  },
+  {
+   "id": "vela.deploy.dubai",
+   "key": "vela_deploy_dubai",
+   "text": null
+  },
+  {
+   "id": "vela.deploy.sydney",
+   "key": "vela_deploy_sydney",
+   "text": null
+  },
+  {
+   "id": "vela.deploy.washington-dc",
+   "key": "vela_deploy_washington-dc",
+   "text": null
+  },
+  {
+   "id": "vela.travel.go.toronto",
+   "key": "vela_travel_go_toronto",
+   "text": null
+  },
+  {
+   "id": "vela.travel.go.palo-alto",
+   "key": "vela_travel_go_palo-alto",
+   "text": null
+  },
+  {
+   "id": "vela.travel.go.san-francisco",
+   "key": "vela_travel_go_san-francisco",
+   "text": null
+  },
+  {
+   "id": "vela.travel.go.new-york-city",
+   "key": "vela_travel_go_new-york-city",
+   "text": null
+  },
+  {
+   "id": "vela.travel.go.hangzhou",
+   "key": "vela_travel_go_hangzhou",
+   "text": null
+  },
+  {
+   "id": "vela.travel.go.dubai",
+   "key": "vela_travel_go_dubai",
+   "text": null
+  },
+  {
+   "id": "vela.travel.go.sydney",
+   "key": "vela_travel_go_sydney",
+   "text": null
+  },
+  {
+   "id": "vela.travel.go.washington-dc",
+   "key": "vela_travel_go_washington-dc",
+   "text": null
   }
  ]
 }

@@ -2324,16 +2324,14 @@ namespace RepoCity.EditorTools
             bool fallsBack = true;
             for (int i = 0; i < ids.Count; i++)
                 fallsBack &= VoiceLines.Has(ids[i]) ? fallbacks[i] == ids[i] : fallbacks[i] == (ids[i].StartsWith("vela.travel.go.") ? "vela.travel.go" : "vela.deploy");
-            Check(fallsBack && VoiceLines.Has("vela.deploy") && VoiceLines.Has("vela.travel.go"),
-                  $"each send-off she has a recording of is the one she says, and one without ({unrecorded.Count} of {ids.Count} for now) gives way to her " +
-                  "recorded general one: she never says a line in silence");
-            // In play, from her counter: a trip to Sydney.
-            RunDirector.SendOffsNeedVoice = false; // (her Sydney line whether or not it's recorded yet)
+            Check(fallsBack && unrecorded.Count == 0 && VoiceLines.Has("vela.deploy") && VoiceLines.Has("vela.travel.go"),
+                  $"all {ids.Count - unrecorded.Count} of her {ids.Count} send-offs are recorded, so each is the one she says (one without a recording would " +
+                  "give way to her recorded general one: she never says a line in silence)");
+            // In play, from her counter: a trip to Sydney, in her own Sydney line and its recording.
             yield return OpenDispatch(game, player);
             runs.DispatchTravel("sydney");
             yield return 0.3f;
-            bool saidIt = runs.Said.Contains("vela.travel.go.sydney");
-            RunDirector.SendOffsNeedVoice = true;
+            bool saidIt = runs.Said.Contains("vela.travel.go.sydney") && runs.DispatchKiosk.Keeper.Speaking;
             for (int i = 0; i < 240 && (!game.InRealCity || player.Frozen); i++) yield return 0.25f;
             Check(saidIt && game.InRealCity && game.Real.Manifest != null && game.Real.Manifest.slug == "sydney",
                   $"E on Sydney at her Travel sheet: she sends him off with \"{StoryLines.Get("vela.travel.go.sydney")}\", and he's in Sydney");
@@ -4971,12 +4969,12 @@ namespace RepoCity.EditorTools
                       "Contracts and Travel on the counter for later");
                 GameViewShot("dispatch-counter.png");
                 {
-                    // Her voice (Sloane's, the user's pick): every one of her lines recorded, and her greeting playing now. (Her
-                    // send-offs by mission and city wait for theirs: until one's recorded she says her general one, SendOffChecks.)
+                    // Her voice (Sloane's, the user's pick): every one of her lines recorded (her 24 send-offs by mission and
+                    // city too, Nov 26), and her greeting playing now.
                     var hers = new List<string>();
-                    foreach (var id in StoryLines.Ids) if (StoryLines.IsKeepers(id) == "Vela" && !IsSendOff(id)) hers.Add(id);
+                    foreach (var id in StoryLines.Ids) if (StoryLines.IsKeepers(id) == "Vela") hers.Add(id);
                     var silent = hers.FindAll(id => !VoiceLines.Has(id));
-                    Check(hers.Count >= 16 && silent.Count == 0 && runs.DispatchKiosk.Keeper.Speaking,
+                    Check(hers.Count >= 40 && silent.Count == 0 && runs.DispatchKiosk.Keeper.Speaking,
                           $"Vela speaks in her own voice: all {hers.Count} of her lines are recorded{(silent.Count > 0 ? $" (not: {string.Join(", ", silent)})" : "")}, " +
                           "and her greeting is playing");
                 }
