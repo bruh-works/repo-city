@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -37,7 +38,6 @@ namespace RepoCity.Run
         bool testShiftGo, testShiftBack;
         // Her lines that take turns: palm to palm's countdown alternates, and an ask isn't said twice running.
         bool holdNext;
-        string lastShiftAsk = "";
 
         /// <summary>How long after he lets her hand hang she says so (seconds).</summary>
         public const float ShiftWait = 12f;
@@ -49,12 +49,8 @@ namespace RepoCity.Run
         // This trip's gesture, her ask and her countdown.
         Gesture PickGesture(bool firstEver, out string ask, out string count)
         {
-            string Either(string a, string b)
-            {
-                string pick = lastShiftAsk == a ? b : lastShiftAsk == b ? a : (Random.value < 0.5f ? a : b);
-                lastShiftAsk = pick;
-                return pick;
-            }
+            // (never the ask she used last time, even in another session: KeeperLast)
+            string Either(string a, string b) => PickFresh("vela", "ask", new List<string> { a, b });
             string NowOrCount() => Random.value < 0.25f ? "vela.shift.go.count" : "vela.shift.go.now";
             if (dispatchTravel) { ask = Either("vela.shift.ask.five.1", "vela.shift.ask.five.2"); count = NowOrCount(); return Gesture.HighFive; }
             if (dispatchMission == null) { ask = Either("vela.shift.ask.fist.1", "vela.shift.ask.fist.2"); count = NowOrCount(); return Gesture.FistBump; }

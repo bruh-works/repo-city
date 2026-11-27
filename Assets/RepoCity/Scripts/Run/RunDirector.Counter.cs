@@ -185,7 +185,7 @@ namespace RepoCity.Run
             if (player.character != null) player.character.SetShown(true);
             if (player.cameraRig != null) { player.cameraRig.enabled = true; player.cameraRig.SnapBehind(); }
             hud.SetPrompt("");
-            keeperNext = null;
+            keeperNext = keeperThen = null;
             bubbleBeside = null;
             CounterOpen = false;
             CounterKiosk = null;
@@ -194,9 +194,97 @@ namespace RepoCity.Run
             player.Frozen = false;
         }
 
-        /// <summary>The keeper says this (their bubble, and their voice if it's recorded).</summary>
-        void KeeperSay(string id, params (string, string)[] fill)
+        // ---- What the keepers remember (the Nov 26 evening playtest: Vela said "First time at the counter?" on every
+        // visit). Each introduces herself on the first visit ever; after that, a line for the story's stage, never the one
+        // she said last time. The same for goodbyes and Vela's shift asks. Both are in the save; New Game clears them.
+
+        /// <summary>He's met this keeper ("vela", "folio", "rivet", "combo"). A save from before the game kept this counts
+        /// what he's done there: deployed (Vela), bought a part (Rivet), played (Combo), read a filing (Folio).</summary>
+        public bool KeeperMet(string keeper)
         {
+            var d = Store.Data;
+            if (d.keepersMet.Contains(keeper)) return true;
+            bool before = keeper == "vela" ? d.nextRunId > 1 : keeper == "rivet" ? d.spent > 0 : keeper == "combo" ? d.arcadeBest > 0 :
+                          keeper == "folio" && d.archive.Exists(e => e.read);
+            if (before) { d.keepersMet.Add(keeper); Store.Save(); }
+            return before;
+        }
+
+        /// <summary>The keeper's last line of this kind ("greet", "bye", "ask"; "" none yet).</summary>
+        public string KeeperLast(string keeper, string kind)
+        {
+            string key = keeper + "." + kind + "=";
+            var e = Store.Data.keeperLast.Find(s => s.StartsWith(key));
+            return e != null ? e.Substring(key.Length) : "";
+        }
+
+        void Remember(string keeper, string kind, string id)
+        {
+            string key = keeper + "." + kind + "=";
+            Store.Data.keeperLast.RemoveAll(s => s.StartsWith(key));
+            Store.Data.keeperLast.Add(key + id);
+            Store.Save();
+        }
+
+        /// <summary>One of <paramref name="pool"/>, never the keeper's last line of this kind (unless it's the only one),
+        /// remembered.</summary>
+        string PickFresh(string keeper, string kind, List<string> pool)
+        {
+            if (pool.Count == 0) return "";
+            string last = KeeperLast(keeper, kind);
+            var fresh = pool.FindAll(id => id != last);
+            string pick = fresh.Count > 0 ? fresh[Random.Range(0, fresh.Count)] : pool[0];
+            Remember(keeper, kind, pick);
+            return pick;
+        }
+
+        /// <summary>The keeper's greeting at the counter, by the story's stage ("early", "mid", "late"). The first visit
+        /// ever: her introduction (&lt;keeper&gt;.greet.early.1), and for Vela and Combo their first-time word after it
+        /// (early.2), never said again. Later: early is the returning lines (greet.back.N; Folio's and Rivet's early.2
+        /// too), mid and late their own.</summary>
+        void KeeperGreet(string keeper, string stage)
+        {
+            if (!KeeperMet(keeper))
+            {
+                Store.Data.keepersMet.Add(keeper);
+                string intro = $"{keeper}.greet.early.1", first = $"{keeper}.greet.early.2";
+                Remember(keeper, "greet", intro);
+                KeeperSay(intro);
+                if ((keeper == "vela" || keeper == "combo") && StoryLines.Has(first)) keeperThen = first;
+                return;
+            }
+            var pool = new List<string>();
+            if (stage == "early")
+            {
+                if (keeper == "folio" || keeper == "rivet") pool.Add($"{keeper}.greet.early.2");
+                for (int i = 1; StoryLines.Has($"{keeper}.greet.back.{i}"); i++) pool.Add($"{keeper}.greet.back.{i}");
+            }
+            else for (int i = 1; StoryLines.Has($"{keeper}.greet.{stage}.{i}"); i++) pool.Add($"{keeper}.greet.{stage}.{i}");
+            KeeperSay(PickFresh(keeper, "greet", pool));
+        }
+
+        /// <summary>The keeper's goodbye (&lt;keeper&gt;.bye, bye.2 ...), never the last one.</summary>
+        string KeeperBye(string keeper)
+        {
+            var pool = new List<string> { $"{keeper}.bye" };
+            for (int i = 2; StoryLines.Has($"{keeper}.bye.{i}"); i++) pool.Add($"{keeper}.bye.{i}");
+            return PickFresh(keeper, "bye", pool);
+        }
+
+        // A second bubble of the keeper's (the first-time word after her introduction), said once the first is done unless
+        // something else is said first; and when the keeper's current line is done.
+        string keeperThen;
+        float keeperFreeAt;
+
+        /// <summary>For tests: the keeper's line queued after the one she's saying (null none).</summary>
+        public string KeeperThen => keeperThen;
+
+        /// <summary>The keeper says this (their bubble, and their voice if it's recorded).</summary>
+        void KeeperSay(string id, params (string, string)[] fill) => KeeperSayNow(id, false, fill);
+
+        void KeeperSayNow(string id, bool queued, params (string, string)[] fill)
+        {
+            if (!queued && id != keeperNext) keeperThen = null; // (anything else said drops the queued word)
             if (counterBubble == null || !StoryLines.Has(id)) return;
             // He's talking (a line of his still playing, or more of his to come in play), or the keeper isn't at the counter
             // yet: the keeper's line waits.
@@ -207,6 +295,7 @@ namespace RepoCity.Run
             counterBubble.Say(text);
             Said.Add(id);
             LastLine = id;
+            keeperFreeAt = Time.unscaledTime + SayTime(id, text) + 0.4f;
             CounterKiosk?.Keeper?.Speak(id, text);
             LogNow?.said.Add($"{(CounterKiosk?.Keeper != null ? CounterKiosk.Keeper.Name : "Keeper")}: {text}");
         }
@@ -214,13 +303,25 @@ namespace RepoCity.Run
         /// <summary>For tests: a keeper's line waiting for him to finish (its id; null none).</summary>
         public string KeeperWaiting => keeperNext;
 
-        // Each frame at the counter: the keeper's waiting line, once he's done.
+        // Each frame at the counter: the keeper's waiting line, once he's done; then her queued second bubble, once her
+        // line is done.
         void KeeperCatchUp()
         {
-            if (keeperNext == null || (game.Comm != null && game.Comm.Talking) || !KeeperReady) return;
-            string id = keeperNext;
-            keeperNext = null;
-            KeeperSay(id, keeperNextFill);
+            bool free = !(game.Comm != null && game.Comm.Talking) && KeeperReady;
+            if (keeperNext != null)
+            {
+                if (!free) return;
+                string id = keeperNext;
+                keeperNext = null;
+                KeeperSayNow(id, true, keeperNextFill);
+                return;
+            }
+            if (keeperThen != null && free && Time.unscaledTime >= keeperFreeAt)
+            {
+                string then = keeperThen;
+                keeperThen = null;
+                KeeperSayNow(then, true);
+            }
         }
 
         // The camera, eased from where it is to look at <at> from <from>.

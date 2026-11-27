@@ -1,5 +1,5 @@
 {
- "source": "story/Mission script.md (batch 1), written in the planning session; batch 2 (missions 5-8, side content, the rest of the report) added Nov 22, 2026 from story/Mission script batch 2.md. Its (twist) lines are here but stay off until \"twist\" is true: the user's call. The tut.* lines are the tutorial's, and the m3.help.* and pipes.help.* lines Contribution Man's help at the merge and link consoles, with puzzle.nohint for the no-hint bonus (Nov 23, 2026), written in the build session; the *.start, m5.end, run.*, hub.bugs, ctx.*, hint.* and lm.* lines are his short start and end briefs, his hints when stuck and his word on what's near (Nov 24, 2026), written in the build session; upgrade.intro.short and upgrade.afford (mission 2's word on the Upgrade terminal when the score doesn't cover a patch yet, and when it first does) and m1.debrief's \"Welcome back to Repo City\" are from the Nov 24 playtest fixes; return.1 to return.5 (his five lines for Return to Repo City, one at random, never the same twice in a row) are from the Nov 24 second batch, written in the build session, as are the kiosk wording of upgrade.intro, upgrade.intro.short, upgrade.afford and ctx.upgrade (the Upgrade terminal became a kiosk in the middle of the plaza); the vela.deploy.<mission or city> and vela.travel.go.<city> lines (Vela's send-offs by mission and city, her general two kept for when one isn't recorded) are from the Nov 26 playtest, written in the planning session; the push on a held Shift (tut.ring, ctx.extract, hint.m1.2.1, hint.run.2.1, m1.obj.3 and m1.start.2 reworded, push.full and push.letgo new) is from the user's Nov 26 amendments (story/Shift amendments 2026-11-26.md); Vela's vela.shift.* lines (her ask, her countdown, waiting and not yet, at the shift across Dispatch's counter) are from the user's Nov 26 amendments; his p.* (the next mission, on arriving), x.* (\"when we're home\", in a push) and n.* (the nudges: a reminder per lead, a city cleared, and the rest) lines are from the user's Nov 26 amendments",
+ "source": "story/Mission script.md (batch 1), written in the planning session; batch 2 (missions 5-8, side content, the rest of the report) added Nov 22, 2026 from story/Mission script batch 2.md. Its (twist) lines are here but stay off until \"twist\" is true: the user's call. The tut.* lines are the tutorial's, and the m3.help.* and pipes.help.* lines Contribution Man's help at the merge and link consoles, with puzzle.nohint for the no-hint bonus (Nov 23, 2026), written in the build session; the *.start, m5.end, run.*, hub.bugs, ctx.*, hint.* and lm.* lines are his short start and end briefs, his hints when stuck and his word on what's near (Nov 24, 2026), written in the build session; upgrade.intro.short and upgrade.afford (mission 2's word on the Upgrade terminal when the score doesn't cover a patch yet, and when it first does) and m1.debrief's \"Welcome back to Repo City\" are from the Nov 24 playtest fixes; return.1 to return.5 (his five lines for Return to Repo City, one at random, never the same twice in a row) are from the Nov 24 second batch, written in the build session, as are the kiosk wording of upgrade.intro, upgrade.intro.short, upgrade.afford and ctx.upgrade (the Upgrade terminal became a kiosk in the middle of the plaza); the vela.deploy.<mission or city> and vela.travel.go.<city> lines (Vela's send-offs by mission and city, her general two kept for when one isn't recorded) are from the Nov 26 playtest, written in the planning session; the push on a held Shift (tut.ring, ctx.extract, hint.m1.2.1, hint.run.2.1, m1.obj.3 and m1.start.2 reworded, push.full and push.letgo new) is from the user's Nov 26 amendments (story/Shift amendments 2026-11-26.md); Vela's vela.shift.* lines (her ask, her countdown, waiting and not yet, at the shift across Dispatch's counter) are from the user's Nov 26 amendments; his p.* (the next mission, on arriving), x.* (\"when we're home\", in a push) and n.* (the nudges: a reminder per lead, a city cleared, and the rest) lines are from the user's Nov 26 amendments Nov 26 evening playtest: each keeper introduces herself once (greet.early.1; Vela's and Combo's early.2 after it), then greet.back.N in the early stage, never the last line she said.",
  "twist": false,
  "lines": [
   {
@@ -1975,6 +1975,10 @@
    "text": "You're the one finding the pages. I've made room for all fourteen."
   },
   {
+   "id": "folio.greet.back.1",
+   "text": "Back so soon? Good. The shelves like company."
+  },
+  {
    "id": "folio.greet.mid.1",
    "text": "Back again. I've filed what came in. The new ones are tagged."
   },
@@ -2035,6 +2039,18 @@
    "text": "First time at the counter? The dossier's your next mission. Start there."
   },
   {
+   "id": "vela.greet.back.1",
+   "text": "Back at the counter. The dossier's on top."
+  },
+  {
+   "id": "vela.greet.back.2",
+   "text": "There you are. Pick a window."
+  },
+  {
+   "id": "vela.greet.back.3",
+   "text": "The board's up to date. Where to?"
+  },
+  {
    "id": "vela.greet.mid.1",
    "text": "Windows are open. Pick one and go."
   },
@@ -2043,12 +2059,20 @@
    "text": "Back in one piece. Let's keep it that way."
   },
   {
+   "id": "vela.greet.mid.3",
+   "text": "Still standing. Good. The board's moved since you left."
+  },
+  {
    "id": "vela.greet.late.1",
    "text": "The story's told, but the Echoes still crack. There's always work."
   },
   {
    "id": "vela.greet.late.2",
    "text": "Quiet board today. It never lasts."
+  },
+  {
+   "id": "vela.greet.late.3",
+   "text": "No missions left, only work. My favourite kind."
   },
   {
    "id": "vela.story",
@@ -2239,12 +2263,24 @@
    "text": "I'll keep the board warm."
   },
   {
+   "id": "vela.bye.2",
+   "text": "Come back when you've picked one."
+  },
+  {
+   "id": "vela.bye.3",
+   "text": "The board will still be here."
+  },
+  {
    "id": "rivet.greet.early.1",
    "text": "I'm Rivet. I patch runners like you. Bring banked score and I'll make you harder to break."
   },
   {
    "id": "rivet.greet.early.2",
    "text": "Shutter's up. Pick a part off the counter and I'll fit it."
+  },
+  {
+   "id": "rivet.greet.back.1",
+   "text": "Back for more? Show me the score."
   },
   {
    "id": "rivet.greet.mid.1",
@@ -2305,6 +2341,14 @@
   {
    "id": "combo.greet.early.2",
    "text": "New here? A full row is a full week, and it ships. Shift saves a piece for later."
+  },
+  {
+   "id": "combo.greet.back.1",
+   "text": "Hey, you're back. The cabinet's free."
+  },
+  {
+   "id": "combo.greet.back.2",
+   "text": "Pull up. Your streak's waiting."
   },
   {
    "id": "combo.greet.mid.1",

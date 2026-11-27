@@ -83,15 +83,8 @@ namespace RepoCity.Run
             _ => "STEALTH",
         };
 
-        /// <summary>Rivet's word on coming to the counter, by how far the story's got.</summary>
-        string UpgradeGreeting()
-        {
-            var d = Store.Data;
-            string stage = StoryDone ? "late" : d.spent > 0 ? "mid" : "early"; // (mid: wearing Rivet's work already)
-            var ids = new List<string>();
-            for (int i = 1; StoryLines.Has($"rivet.greet.{stage}.{i}"); i++) ids.Add($"rivet.greet.{stage}.{i}");
-            return ids.Count > 0 ? ids[Random.Range(0, ids.Count)] : "";
-        }
+        /// <summary>The story's stage for Rivet's greeting (mid: wearing Rivet's work already).</summary>
+        string UpgradeStage => StoryDone ? "late" : Store.Data.spent > 0 ? "mid" : "early";
 
         // Buys this upgrade if the score covers it; Rivet says how it went.
         void TryBuy(Upgrades.Def def)
@@ -116,7 +109,7 @@ namespace RepoCity.Run
             RefreshUpgradeTags();
             yield return CounterBegin(k);
             int pick = 0;
-            KeeperSay(UpgradeGreeting());
+            KeeperGreet("rivet", UpgradeStage);
             var introduced = new HashSet<int>();
             yield return null;
             while (UpgradeOpen)
@@ -138,7 +131,7 @@ namespace RepoCity.Run
                 yield return null;
             }
             foreach (var item in upgradeItems) item.SetSelected(false);
-            KeeperSay("rivet.bye");
+            KeeperSay(KeeperBye("rivet"));
             yield return CounterEnd();
             UpgradeOpen = false;
             CounterText = "";

@@ -62,6 +62,11 @@ namespace RepoCity.Run
         public int noHintSolves;
         /// <summary>His last line on a Return to Repo City (return.1 to return.5), so the next one is another.</summary>
         public string lastReturn = "";
+        /// <summary>The kiosk keepers he's met ("vela", "folio", "rivet", "combo"): each introduces herself once, ever.</summary>
+        public List<string> keepersMet = new List<string>();
+        /// <summary>Each keeper's last line of each kind ("vela.greet=vela.greet.back.2"; kinds greet, bye, ask), so the
+        /// next one is another.</summary>
+        public List<string> keeperLast = new List<string>();
 
         /// <summary>A new save, beginning today.</summary>
         public static SaveData Fresh() =>

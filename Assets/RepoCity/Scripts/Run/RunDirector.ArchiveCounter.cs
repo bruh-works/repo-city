@@ -93,15 +93,8 @@ namespace RepoCity.Run
             }
         }
 
-        /// <summary>Folio's word on coming to the counter, by how far the story's got.</summary>
-        string ArchiveGreeting()
-        {
-            var d = Store.Data;
-            string stage = !string.IsNullOrEmpty(d.ending) ? "late" : d.missionsDone.Contains("m5") ? "mid" : "early";
-            var ids = new List<string>();
-            for (int i = 1; StoryLines.Has($"folio.greet.{stage}.{i}"); i++) ids.Add($"folio.greet.{stage}.{i}");
-            return ids.Count > 0 ? ids[Random.Range(0, ids.Count)] : "";
-        }
+        /// <summary>The story's stage for Folio's greeting.</summary>
+        string ArchiveStage => !string.IsNullOrEmpty(Store.Data.ending) ? "late" : Store.Data.missionsDone.Contains("m5") ? "mid" : "early";
 
         IEnumerator ArchiveCounter()
         {
@@ -114,7 +107,7 @@ namespace RepoCity.Run
             // Picked out first: the first thing with something new in it, else the Assessment.
             int pick = ArchiveBook.Report;
             for (int i = ArchiveBook.Shards; i >= 0; i--) if (ArchiveBook.Unread(d, i) > 0) pick = i;
-            KeeperSay(ArchiveGreeting());
+            KeeperGreet("folio", ArchiveStage);
             var introduced = new HashSet<int>();
             yield return null; // the E that opened it doesn't also open a thing
             while (ArchiveOpen)
@@ -139,7 +132,7 @@ namespace RepoCity.Run
                 yield return null;
             }
             foreach (var item in archiveItems) item.SetSelected(false);
-            KeeperSay("folio.bye");
+            KeeperSay(KeeperBye("folio"));
             yield return CounterEnd();
             ArchiveOpen = false;
         }

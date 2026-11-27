@@ -113,15 +113,8 @@ namespace RepoCity.Run
         /// <summary>For tests: off, a send-off with no recording yet is still picked (to check each city has its own).</summary>
         public static bool SendOffsNeedVoice = true;
 
-        /// <summary>Vela's word on coming to the counter, by how far the story's got.</summary>
-        string DispatchGreeting()
-        {
-            var d = Store.Data;
-            string stage = StoryDone ? "late" : d.missionsDone.Count >= 3 ? "mid" : "early";
-            var ids = new List<string>();
-            for (int i = 1; StoryLines.Has($"vela.greet.{stage}.{i}"); i++) ids.Add($"vela.greet.{stage}.{i}");
-            return ids.Count > 0 ? ids[Random.Range(0, ids.Count)] : "";
-        }
+        /// <summary>The story's stage for Vela's greeting.</summary>
+        string DispatchStage => StoryDone ? "late" : Store.Data.missionsDone.Count >= 3 ? "mid" : "early";
 
         // What's settled at the counter: a city to deploy or travel to (and the mission), or the story started over.
         RealCityEntry dispatchChosen;
@@ -147,7 +140,7 @@ namespace RepoCity.Run
             var next = MissionBook.Next(Store.Data);
             int pick = next != null || StoryDone || !TabOpen(DispatchTab.Contracts) ? 0 : 1;
             Tab = (DispatchTab)Mathf.Min(pick, 3);
-            KeeperSay(DispatchGreeting());
+            KeeperGreet("vela", DispatchStage);
             var introduced = new HashSet<int>();
             yield return null; // the E that opened it doesn't also open a thing
             while (true)
@@ -189,7 +182,7 @@ namespace RepoCity.Run
             }
             foreach (var item in dispatchItems) item.SetSelected(false);
             QuietOnTab();
-            if (!DispatchSettled) KeeperSay("vela.bye");
+            if (!DispatchSettled) KeeperSay(KeeperBye("vela"));
             yield return CounterEnd(hush: !DispatchSettled);
             DispatchOpen = false;
             CounterText = "";

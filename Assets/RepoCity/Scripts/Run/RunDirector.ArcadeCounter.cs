@@ -74,15 +74,9 @@ namespace RepoCity.Run
             arcadeItems[1].SetTag(d.arcadeBest > 0 ? $"BEST\n{d.arcadeBest:N0}" : "BEST");
         }
 
-        string ArcadeGreeting()
-        {
-            var d = Store.Data;
-            // (early: never played; mid: a best on the board; late: after the story's end, and a best to beat)
-            string stage = d.arcadeBest <= 0 ? "early" : StoryDone ? "late" : "mid";
-            var ids = new List<string>();
-            for (int i = 1; StoryLines.Has($"combo.greet.{stage}.{i}"); i++) ids.Add($"combo.greet.{stage}.{i}");
-            return ids.Count > 0 ? ids[Random.Range(0, ids.Count)] : "";
-        }
+        // The stage for Combo's greeting (early: never played; mid: a best on the board; late: after the story's end, and
+        // a best to beat).
+        string ArcadeStage => Store.Data.arcadeBest <= 0 ? "early" : StoryDone ? "late" : "mid";
 
         /// <summary>For tests: start STREAKFALL's counter (as E at it does).</summary>
         public void OpenArcadeCounter() { if (!ArcadeCounterOpen) StartCoroutine(ArcadeCounter()); }
@@ -96,7 +90,7 @@ namespace RepoCity.Run
             RefreshArcadeTags();
             yield return CounterBegin(k);
             int pick = 0;
-            KeeperSay(ArcadeGreeting());
+            KeeperGreet("combo", ArcadeStage);
             var introduced = new HashSet<int>();
             yield return null;
             while (ArcadeCounterOpen)
@@ -146,7 +140,7 @@ namespace RepoCity.Run
                 yield return null;
             }
             foreach (var item in arcadeItems) item.SetSelected(false);
-            KeeperSay("combo.bye");
+            KeeperSay(KeeperBye("combo"));
             yield return CounterEnd();
             ArcadeCounterOpen = false;
             CounterText = "";
