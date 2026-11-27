@@ -3740,10 +3740,31 @@ namespace RepoCity.EditorTools
                   $"the camera's side on across the counter, both of them in it waist up (his head at {View(his + Vector3.up * 1.75f).y:0.00} up the " +
                   $"picture, his waist at {View(his + Vector3.up * 1.0f).y:0.00}), no blur; he's stepped up to the counter ({(his - spot).magnitude:0.00} m)");
             Check(runs.HerHand.Weight > 0.9f && (runs.HerHand.Palm - runs.HerHand.Target).magnitude < 0.06f &&
-                  Vector3.Dot(runs.HerHand.PalmNow, runs.HerHand.PalmFacing.normalized) > 0.8f && runs.HisHand.Weight < 0.05f,
+                  Vector3.Dot(runs.HerHand.PalmNow, runs.HerHand.PalmFacing.normalized) > 0.8f,
                   $"her hand's out over the counter for a handshake (her palm {(runs.HerHand.Palm - runs.HerHand.Target).magnitude * 100f:0} cm " +
                   $"from its spot, facing his way; her arm {runs.HerHand.Length:0.00} m, her shoulder {(runs.HerHand.Shoulder - runs.ShiftMeet).magnitude:0.00} m " +
                   $"from where they meet, his {(runs.HisHand.Shoulder - runs.ShiftMeet).magnitude:0.00} m); his isn't yet");
+            // Standing at the counter (the Nov 26 evening playtest: he looked to be walking on the spot): his legs still, his
+            // hips steady for a second; his left hand on the counter, and his right till he reaches; her left on hers.
+            Transform Hips(CodeCharacter c) { foreach (var b in c.Body.bones) if (b != null && (b.name == "pelvis" || b.name.ToLowerInvariant() == "hips")) return b; return c.Body.rootBone; }
+            var hips = Hips(player.character);
+            var across = player.transform.right;
+            float hip0 = Vector3.Dot(hips.position, across), hipMost = 0f, speedMost = 0f;
+            for (float t = 0f; t < 1f; t += 0.05f)
+            {
+                speedMost = Mathf.Max(speedMost, Mathf.Abs(player.character.Speed));
+                hipMost = Mathf.Max(hipMost, Mathf.Abs(Vector3.Dot(hips.position, across) - hip0));
+                yield return 0.05f;
+            }
+            float top = runs.CounterTopY;
+            bool OnCounter(Vector3 p) { var l = k.transform.InverseTransformPoint(p); return l.z > Kiosk.Depth * 0.5f - 0.55f && l.z < Kiosk.Depth * 0.5f + 0.11f && Mathf.Abs(l.x) < Kiosk.Width * 0.5f; }
+            float hisLeft = runs.HisHand.Left.Palm.y - top, hisRight = runs.HisHand.Palm.y - top, herLeft = runs.HerHand.Left.Palm.y - top;
+            Check(speedMost == 0f && hipMost < 0.01f && player.character.Body.enabled,
+                  $"he stands still at the counter: his legs' speed {speedMost:0.000}, his hips {hipMost * 100f:0.0} cm sideways over a second ({hips.name})");
+            Check(runs.HisHand.Left.Ready && Mathf.Abs(hisLeft) < 0.03f && OnCounter(runs.HisHand.Left.Palm) && Mathf.Abs(hisRight) < 0.03f && OnCounter(runs.HisHand.Palm) &&
+                  runs.HerHand.Left.Ready && Mathf.Abs(herLeft) < 0.03f && OnCounter(runs.HerHand.Left.Palm),
+                  $"hands on the counter: his left {hisLeft * 100f:0.0} cm over its top, his right {hisRight * 100f:0.0} cm (till he reaches), her left {herLeft * 100f:0.0} cm");
+            GameViewShot("shift-rest.png");
             for (int i = 0; i < 80 && !runs.ShiftTakes; i++) yield return 0.1f;
             yield return 0.2f;
             string prompt = gameHud.PromptText;
@@ -3767,7 +3788,7 @@ namespace RepoCity.EditorTools
             int waits = runs.Said.FindAll(id => id == "vela.shift.wait").Count - waitsBefore;
             Check(waits == 1 && runs.ShiftScene == "ask", $"left hanging {RunDirector.ShiftWait:0} s after her ask, she says so, once: \"{StoryLines.Get("vela.shift.wait")}\"");
             runs.ShiftScenePress();
-            for (int i = 0; i < 30 && runs.HisHand.Weight < 0.98f; i++) yield return 0.05f;
+            for (int i = 0; i < 30 && runs.ShiftScene != "count"; i++) yield return 0.05f; // (his hand off the counter to hers)
             yield return 0.15f;
             float apart = (runs.HisHand.Palm - runs.HerHand.Palm).magnitude;
             Check(runs.ShiftScene == "count" && runs.HisHand.Weight > 0.95f && apart < 0.08f && runs.Said.Contains("vela.shift.go.count") &&

@@ -107,22 +107,29 @@ namespace RepoCity.Run
             BubbleAt(BubbleSpot(k), BubbleScaleShot);
             var stepTo = kt.TransformPoint(HisSpot);
             stepTo.y = standAt.y;
-            yield return StepTo(player, me, stepTo, Quaternion.LookRotation(-k.Facing), 0.6f);
+            yield return StepTo(player, stepTo, Quaternion.LookRotation(-k.Facing), 0.6f);
             for (float t = 0f; t < 1f && !keeper.Posed; t += Time.deltaTime) yield return null;
+
+            // Hands on the counter (the Nov 26 evening playtest: he looked to be walking on the spot, hands at his sides):
+            // his left on his side of it and his right too till it reaches for hers; her left on her side.
+            HisHand.LeanAxis = player.transform.right;
+            HerHand.LeanAxis = keeper.transform.right;
+            HisHand.Lean = RestLean;
+            RestHands(k);
 
             // Where their hands meet: midway between their right shoulders (each leaning in over the counter as they reach),
             // at this gesture's height (as high as both can reach, for a high five; over the counter for the rest), and her
             // hand out over the counter to it.
-            HisHand.Lean = HerHand.Lean = ShiftGesture == Gesture.HighFive ? 8f : 15f;
-            HisHand.LeanAxis = player.transform.right;
-            HerHand.LeanAxis = keeper.transform.right;
-            var meet = Meet(k);
+            float lean = ShiftGesture == Gesture.HighFive ? 8f : 15f;
+            HerHand.Lean = lean;
+            var meet = Meet(k, lean);
             ShiftMeet = meet;
-            Aim(k, meet, 0f, 0f);
-            HerHand.HandPose = HisHand.HandPose = ShiftGesture == Gesture.FistBump ? HandReach.Pose.Fist : ShiftGesture == Gesture.Handshake ? HandReach.Pose.Grip : HandReach.Pose.Flat;
+            Aim(k, meet, 1f, 0f);
+            var pose = ShiftGesture == Gesture.FistBump ? HandReach.Pose.Fist : ShiftGesture == Gesture.Handshake ? HandReach.Pose.Grip : HandReach.Pose.Flat;
+            HerHand.HandPose = pose;
             HerHand.Rate = 2.2f;
             HerHand.Goal = 1f;
-            for (float t = 0f; t < 0.5f; t += Time.deltaTime) { Aim(k, meet, 0f, 0f); PlaceBubble(); yield return null; }
+            for (float t = 0f; t < 0.5f; t += Time.deltaTime) { Aim(k, meet, 1f, 0f); PlaceBubble(); yield return null; }
 
             // Her ask once her send-off's said; Shift takes once her hand's out (on the first deploy ever, once she's asked).
             ShiftScene = "ask";
@@ -132,7 +139,7 @@ namespace RepoCity.Run
             {
                 KeeperCatchUp();
                 PlaceBubble();
-                Aim(k, meet, 0f, Mathf.Sin(Time.time * 1.6f) * 0.006f); // (her hand, held out, not quite still)
+                Aim(k, meet, 1f, Mathf.Sin(Time.time * 1.6f) * 0.006f); // (her hand, held out, not quite still; his on the counter)
                 bool herTurn = keeper.Speaking || keeperNext != null;
                 if (askedAt < 0f && !herTurn)
                 {
@@ -158,14 +165,16 @@ namespace RepoCity.Run
                 yield return null;
             }
 
-            // Not yet (or a test's rehearsal over): her hand comes down, then it's his eyes at the counter again, where he stood.
-            IEnumerator BackOut(bool say)
+            // Not yet (or a test's rehearsal over): their hands come off the counter and down, then it's his eyes at the counter
+            // again, where he stood. (<paramref name="his"/>: where his right hand is, 1 on the counter, 0 at hers.)
+            IEnumerator BackOut(bool say, float his)
             {
                 ShiftScene = "back";
                 hud.SetPrompt("");
-                HerHand.Goal = HisHand.Goal = 0f;
+                HerHand.Goal = HisHand.Goal = HisHand.Left.Goal = HerHand.Left.Goal = 0f;
+                HerHand.Lean = HisHand.Lean = 0f;
                 if (say) KeeperSay("vela.shift.cancel");
-                for (float t = 0f; t < 0.6f; t += Time.deltaTime) { Aim(k, meet, 0f, 0f); PlaceBubble(); yield return null; }
+                for (float t = 0f; t < 0.6f; t += Time.deltaTime) { Aim(k, meet, his, 0f); PlaceBubble(); yield return null; }
                 me.SetShown(false);
                 ShowCounterThings(true);
                 player.Posed = false;
@@ -179,15 +188,15 @@ namespace RepoCity.Run
                 ShiftScene = "";
                 done(false);
             }
-            if (!go) { yield return BackOut(true); yield break; }
+            if (!go) { yield return BackOut(true, 1f); yield break; }
 
-            // His hand to hers.
+            // His hand off the counter to hers, leaning in as it goes.
             ShiftScene = "touch";
             hud.SetPrompt("");
             ShiftTakes = false;
-            HisHand.Rate = 2.4f;
-            HisHand.Goal = 1f;
-            for (float t = 0f; t < 0.5f && HisHand.Weight < 0.98f; t += Time.deltaTime) { Aim(k, meet, 1f - HisHand.Weight, 0f); PlaceBubble(); yield return null; }
+            HisHand.Lean = lean;
+            HisHand.HandPose = pose;
+            for (float t = 0f; t < 0.5f; t += Time.deltaTime) { Aim(k, meet, 1f - Mathf.SmoothStep(0f, 1f, t / 0.5f), 0f); PlaceBubble(); yield return null; }
             Aim(k, meet, 0f, 0f);
             var green = new Color(0.25f, 1.6f, 0.55f);
             CodeSparks.Make(meet, green, game.codeParticles, ShiftGesture == Gesture.HighFive ? 90 : 60);
@@ -199,7 +208,7 @@ namespace RepoCity.Run
                 ShiftScene = "touch";
                 for (float t = 0f; t < RehearseTouch; t += Time.deltaTime) { Aim(k, meet, 0f, GestureMotion(t)); PlaceBubble(); yield return null; }
                 if (flow != null) Destroy(flow.gameObject);
-                yield return BackOut(false);
+                yield return BackOut(false, 0f);
                 yield break;
             }
 
@@ -243,10 +252,12 @@ namespace RepoCity.Run
 
         // The hands' meeting point (world): midway between the two right shoulders, across the counter; high for a high five
         // (as high as both arms reach, up to 20 cm over the shoulders), else over the counter, never past either's reach.
-        Vector3 Meet(Kiosk k)
+        Vector3 Meet(Kiosk k, float lean)
         {
-            // (the shoulders as they'll be, leaning in: his toward her, hers toward him)
-            Vector3 a = HisHand.Shoulder - k.Facing * HisHand.LeanReach(HisHand.Lean), b = HerHand.Shoulder + k.Facing * HerHand.LeanReach(HerHand.Lean);
+            // (the shoulders as they'll be, leaning in <lean> degrees: his toward her, hers toward him; from as far as each
+            // leans now)
+            Vector3 a = HisHand.Shoulder - k.Facing * (HisHand.LeanReach(lean) - HisHand.LeanReach(HisHand.LeanNow));
+            Vector3 b = HerHand.Shoulder + k.Facing * (HerHand.LeanReach(lean) - HerHand.LeanReach(HerHand.LeanNow));
             var mid = (a + b) * 0.5f;
             float half = new Vector2(a.x - b.x, a.z - b.z).magnitude * 0.5f;
             float reach = Mathf.Min(HisHand.Length, HerHand.Length) * 0.86f; // (well inside both arms: a hand at full stretch looks stiff)
@@ -274,9 +285,10 @@ namespace RepoCity.Run
             }
         }
 
-        // Both hands' targets this frame: hers offered at the meeting point, his coming to it (<paramref name="his"/> how far
-        // he still has to come, 0..1), both moved by the gesture's motion (<paramref name="motion"/>: a handshake's up and
-        // down, the others' bump back toward each one's own side).
+        // Both hands' targets this frame: hers offered at the meeting point, his on its way there from its rest on the counter
+        // (<paramref name="his"/> how far he still has to come: 1 at rest, 0 at hers, with a small lift between), both moved
+        // by the gesture's motion (<paramref name="motion"/>: a handshake's up and down, the others' bump back toward each
+        // one's own side).
         void Aim(Kiosk k, Vector3 meet, float his, float motion)
         {
             var toHim = k.Facing;      // across the counter, from her to him
@@ -288,23 +300,23 @@ namespace RepoCity.Run
                 {
                     // Thumbs up, palms facing: his toward his left, hers toward hers; hers on his palm's side.
                     var shake = up * motion;
-                    Set(HisHand, meet - side * 0.016f + shake + toHim * (0.16f * his) - up * (0.08f * his), -toHim, side, -up - side * 0.6f + toHim * 0.3f);
-                    Set(HerHand, meet + side * 0.016f + shake, toHim, -side, -up + side * 0.6f - toHim * 0.3f);
+                    Set(HisHand.Right, meet - side * 0.016f + shake, -toHim, side, -up - side * 0.6f + toHim * 0.3f);
+                    Set(HerHand.Right, meet + side * 0.016f + shake, toHim, -side, -up + side * 0.6f - toHim * 0.3f);
                     break;
                 }
                 case Gesture.Palm:
                 {
                     // Her palm up over the counter, his laid flat on it.
-                    Set(HisHand, meet + up * (0.018f + 0.12f * his) + toHim * (0.1f * his), -toHim, -up, -up - side * 0.6f + toHim * 0.3f);
-                    Set(HerHand, meet - up * 0.018f, toHim, up, -up + side * 0.6f - toHim * 0.3f);
+                    Set(HisHand.Right, meet + up * 0.018f, -toHim, -up, -up - side * 0.6f + toHim * 0.3f);
+                    Set(HerHand.Right, meet - up * 0.018f, toHim, up, -up + side * 0.6f - toHim * 0.3f);
                     break;
                 }
                 case Gesture.FistBump:
                 {
                     // Knuckles to knuckles, palms down: each palm's middle 6 cm behind its fist's front.
                     var back = motion; // (negative: both spring back)
-                    Set(HisHand, meet + toHim * (0.06f + 0.16f * his - back), -toHim, -up, -up - side * 0.6f + toHim * 0.3f);
-                    Set(HerHand, meet - toHim * (0.06f - back), toHim, -up, -up + side * 0.6f - toHim * 0.3f);
+                    Set(HisHand.Right, meet + toHim * (0.06f - back), -toHim, -up, -up - side * 0.6f + toHim * 0.3f);
+                    Set(HerHand.Right, meet - toHim * (0.06f - back), toHim, -up, -up + side * 0.6f - toHim * 0.3f);
                     break;
                 }
                 default:
@@ -313,14 +325,24 @@ namespace RepoCity.Run
                     var hisFingers = (up - toHim * 0.25f).normalized;
                     var herFingers = (up + toHim * 0.25f).normalized;
                     var recoil = motion; // (negative: both bounce back)
-                    Set(HisHand, meet + toHim * (0.016f + 0.2f * his - recoil) - up * (0.25f * his), hisFingers, -toHim, -side - up * 0.5f + toHim * 0.2f);
-                    Set(HerHand, meet - toHim * (0.016f - recoil), herFingers, toHim, side - up * 0.5f - toHim * 0.2f);
+                    Set(HisHand.Right, meet + toHim * (0.016f - recoil), hisFingers, -toHim, -side - up * 0.5f + toHim * 0.2f);
+                    Set(HerHand.Right, meet - toHim * (0.016f - recoil), herFingers, toHim, side - up * 0.5f - toHim * 0.2f);
                     break;
                 }
             }
+            // His, from its rest on the counter (lifted a little on the way, not dragged across it).
+            float u = Mathf.Clamp01(his);
+            if (u > 0f && hisRest.set)
+            {
+                var h = HisHand.Right;
+                h.Target = Vector3.Lerp(h.Target, hisRest.target, u) + up * (Mathf.Sin(u * Mathf.PI) * 0.06f);
+                h.FingerDir = Vector3.Slerp(h.FingerDir.normalized, hisRest.fingers, u);
+                h.PalmFacing = Vector3.Slerp(h.PalmFacing.normalized, hisRest.facing, u);
+                h.Elbow = Vector3.Slerp(h.Elbow.normalized, hisRest.elbow, u);
+            }
         }
 
-        static void Set(HandReach hand, Vector3 palm, Vector3 fingers, Vector3 facing, Vector3 elbow)
+        static void Set(HandReach.Arm hand, Vector3 palm, Vector3 fingers, Vector3 facing, Vector3 elbow)
         {
             hand.Target = palm;
             hand.FingerDir = fingers;
@@ -328,8 +350,64 @@ namespace RepoCity.Run
             hand.Elbow = elbow;
         }
 
-        // Him walking a step or two to <paramref name="to"/> (posed: the scene moves him and his legs).
-        IEnumerator StepTo(PlayerController player, CodeCharacter body, Vector3 to, Quaternion facing, float seconds)
+        /// <summary>How far he leans in with his hands resting on the counter (degrees); he leans further as he reaches.</summary>
+        public const float RestLean = 4f;
+
+        // A hand resting flat on the counter: where its palm's middle goes, the way its fingers point and its palm faces, and
+        // the way its elbow bends.
+        struct HandRest { public Vector3 target, fingers, facing, elbow; public bool set; }
+        HandRest hisRest;
+
+        /// <summary>For tests: the counter's top surface (world height), under the resting hands.</summary>
+        public float CounterTopY { get; private set; }
+
+        // Both of his hands and her left on the counter (eased in as they come to it): his right waits there till Shift.
+        void RestHands(Kiosk k)
+        {
+            var side = k.transform.right; // (his left, her right)
+            CounterTopY = k.transform.TransformPoint(new Vector3(0f, Kiosk.CounterHeight + 0.06f, 0f)).y;
+            hisRest = RestOn(k, HisHand.Right, true, -side);
+            Rest(HisHand.Right, hisRest);
+            if (HisHand.Left.Ready) Rest(HisHand.Left, RestOn(k, HisHand.Left, true, side));
+            if (HerHand.Left.Ready) Rest(HerHand.Left, RestOn(k, HerHand.Left, false, -side));
+        }
+
+        static void Rest(HandReach.Arm arm, HandRest rest)
+        {
+            Set(arm, rest.target, rest.fingers, rest.facing, rest.elbow);
+            arm.HandPose = HandReach.Pose.Flat;
+            arm.Rate = 3f;
+            arm.Goal = 1f;
+        }
+
+        // A hand flat on the counter's top just in front of its shoulder, a little out from it, the elbow bent (about 55% of
+        // the arm from the shoulder, at most 25 cm out in front: a hand at rest, not reaching): between 6 cm in from the
+        // counter's edge on its side and the counter's middle.
+        HandRest RestOn(Kiosk k, HandReach.Arm arm, bool his, Vector3 outward)
+        {
+            var kt = k.transform;
+            var s = kt.InverseTransformPoint(arm.Shoulder);
+            float y = Kiosk.CounterHeight + 0.06f + 0.022f; // (the top's surface, and the palm's middle just over it)
+            float near = his ? Kiosk.Depth * 0.5f + 0.05f : Kiosk.Depth * 0.5f - 0.49f, mid = Kiosk.Depth * 0.5f - 0.22f;
+            float v = Mathf.Max(0f, s.y - y), want = arm.Length * 0.55f;
+            float h = Mathf.Clamp(Mathf.Sqrt(Mathf.Max(0f, want * want - v * v)), 0.05f, 0.25f);
+            float z = his ? Mathf.Clamp(s.z - h, mid, near) : Mathf.Clamp(s.z + h, near, mid);
+            float x = s.x + kt.InverseTransformDirection(outward).x * 0.05f;
+            var up = Vector3.up;
+            var toward = his ? -k.Facing : k.Facing; // (across the counter, the way he or she faces)
+            return new HandRest
+            {
+                target = kt.TransformPoint(new Vector3(x, y, z)),
+                fingers = (toward - outward * 0.25f).normalized,
+                facing = -up,
+                elbow = (-up * 0.6f - toward * 0.5f + outward * 0.5f).normalized,
+                set = true,
+            };
+        }
+
+        // Him walking a step or two to <paramref name="to"/> (posed: the scene moves him; his legs go at the step's pace,
+        // then stand still).
+        IEnumerator StepTo(PlayerController player, Vector3 to, Quaternion facing, float seconds)
         {
             var from = player.transform.position;
             var turn = player.transform.rotation;
@@ -338,11 +416,11 @@ namespace RepoCity.Run
             {
                 float k = Mathf.SmoothStep(0f, 1f, t / seconds);
                 player.transform.SetPositionAndRotation(Vector3.Lerp(from, to, k), Quaternion.Slerp(turn, facing, k));
-                body?.SetMotion(dist > 0.05f ? dist / seconds : 0f, true);
+                player.PoseSpeed = dist > 0.05f ? dist / seconds : 0f;
                 yield return null;
             }
             player.transform.SetPositionAndRotation(to, facing);
-            body?.SetMotion(0f, true);
+            player.PoseSpeed = 0f;
         }
     }
 }

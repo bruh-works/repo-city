@@ -201,7 +201,7 @@ namespace RepoCity
                 {
                     arrived = true;
                     t.localPosition = poseAt.Value;
-                    Character?.SetMotion(0f, true);
+                    Character?.Settle(0f); // (stood still: no walk cycle left running)
                 }
                 if (player != null)
                 {

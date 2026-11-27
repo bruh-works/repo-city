@@ -189,6 +189,25 @@ namespace RepoCity
             }
         }
 
+        /// <summary>Held in a pose (Vela's shift): the speed eased toward <paramref name="speed"/> as SetMotion does, then set
+        /// exactly once it's within a hair, so a walk cycle stops dead and stays stopped (the Nov 26 evening playtest: he
+        /// looked to be walking on the spot at the counter).</summary>
+        public void Settle(float speed, bool grounded = true)
+        {
+            if (Animator == null) return;
+            if (Mathf.Abs(Animator.GetFloat(SpeedId) - speed) > 0.03f) { SetMotion(speed, grounded); return; }
+            Animator.SetFloat(SpeedId, speed);
+            Animator.SetBool(GroundedId, grounded);
+            if (trail != null)
+            {
+                var emission = trail.emission;
+                emission.rateOverTime = baseRate + speed * 45f;
+            }
+        }
+
+        /// <summary>For tests: the Animator's speed now.</summary>
+        public float Speed => Animator != null ? Animator.GetFloat(SpeedId) : 0f;
+
         public void Jump()
         {
             if (Animator != null) Animator.SetTrigger(JumpId);

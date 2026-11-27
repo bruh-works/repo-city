@@ -99,13 +99,14 @@ namespace RepoCity
             if (cameraRig != null) cameraRig.Riding = riding; // it blends back and up, and returns as he steps off
         }
 
-        /// <summary>Held in a pose by a scene (Vela's shift at Dispatch): he doesn't move or animate himself; the scene places
-        /// him and his body's motion.</summary>
+        /// <summary>Held in a pose by a scene (Vela's shift at Dispatch): he doesn't move himself; the scene places him, and
+        /// his legs go at <see cref="PoseSpeed"/> (a step to the counter), held at exactly 0 the rest of the time.</summary>
         public bool Posed { get; set; }
+        public float PoseSpeed { get; set; }
 
         void Update()
         {
-            if (Posed) { Sprinting = false; planar = Vector3.zero; velocity = Vector3.zero; return; }
+            if (Posed) { Sprinting = false; planar = Vector3.zero; velocity = Vector3.zero; if (character != null) character.Settle(PoseSpeed); return; }
             var kb = Keyboard.current;
             var pad = Gamepad.current;
 
