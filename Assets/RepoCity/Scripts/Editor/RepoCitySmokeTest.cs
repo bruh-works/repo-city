@@ -793,8 +793,8 @@ namespace RepoCity.EditorTools
                 // Her voice (Imogen's, the user's pick): every one of her lines recorded, and her greeting playing now.
                 var hers = new List<string>();
                 foreach (var id in StoryLines.Ids) if (StoryLines.IsKeepers(id) == "Folio") hers.Add(id);
-                var silent = hers.FindAll(id => !VoiceLines.Has(id) && !AwaitsRevoice(id));
-                Check(hers.Count >= 13 && silent.Count == 0 && runs.ArchiveKiosk.Keeper.Speaking,
+                var silent = hers.FindAll(id => !VoiceLines.Has(id));
+                Check(hers.Count >= 14 && silent.Count == 0 && runs.ArchiveKiosk.Keeper.Speaking,
                       $"Folio speaks in her own voice: all {hers.Count} of her lines are recorded{(silent.Count > 0 ? $" (not: {string.Join(", ", silent)})" : "")}, " +
                       "and her greeting is playing");
             }
@@ -2105,8 +2105,8 @@ namespace RepoCity.EditorTools
                 // Rivet's voice: every one of the lines recorded, and the greeting playing now.
                 var lines = new List<string>();
                 foreach (var id in StoryLines.Ids) if (StoryLines.IsKeepers(id) == "Rivet") lines.Add(id);
-                var silent = lines.FindAll(id => !VoiceLines.Has(id) && !AwaitsRevoice(id));
-                Check(lines.Count >= 15 && silent.Count == 0 && runs.UpgradeKiosk.Keeper.Speaking,
+                var silent = lines.FindAll(id => !VoiceLines.Has(id));
+                Check(lines.Count >= 16 && silent.Count == 0 && runs.UpgradeKiosk.Keeper.Speaking,
                       $"Rivet speaks in a voice of Rivet's own: all {lines.Count} lines are recorded{(silent.Count > 0 ? $" (not: {string.Join(", ", silent)})" : "")}, " +
                       "and the greeting is playing");
             }
@@ -2653,8 +2653,8 @@ namespace RepoCity.EditorTools
                 // Combo's voice: every one of the lines recorded, and the greeting playing now.
                 var lines = new List<string>();
                 foreach (var id in StoryLines.Ids) if (StoryLines.IsKeepers(id) == "Combo") lines.Add(id);
-                var silent = lines.FindAll(id => !VoiceLines.Has(id) && !AwaitsRevoice(id));
-                Check(lines.Count >= 13 && silent.Count == 0 && runs.ArcadeKiosk.Keeper.Speaking,
+                var silent = lines.FindAll(id => !VoiceLines.Has(id));
+                Check(lines.Count >= 15 && silent.Count == 0 && runs.ArcadeKiosk.Keeper.Speaking,
                       $"Combo speaks in a voice of Combo's own: all {lines.Count} lines are recorded{(silent.Count > 0 ? $" (not: {string.Join(", ", silent)})" : "")}, " +
                       "and the greeting is playing");
             }
@@ -3977,11 +3977,6 @@ namespace RepoCity.EditorTools
                     if (!c.transform.IsChildOf(game.Player.transform)) hits.Add("collider " + c.name);
             return string.Join("; ", hits);
         }
-
-        // A keeper's new line (Vela's shift lines, Nov 26; the returning greetings and goodbyes, the Nov 26 evening playtest):
-        // it has no recording till the keepers' re-voice (item 1 of the evening playtest), and is words in a bubble till then.
-        static bool AwaitsRevoice(string id) => id.StartsWith("vela.shift.") || id.Contains(".greet.back.") || id == "vela.greet.mid.3" ||
-                                               id == "vela.greet.late.3" || id.StartsWith("vela.bye.");
 
         // The kiosk keepers remember him (the Nov 26 evening playtest: Vela said "First time at the counter?" every visit).
         // A fresh save: three visits to Dispatch before mission 1 (her introduction and first-time word once; then two
@@ -5865,8 +5860,7 @@ namespace RepoCity.EditorTools
                     // (And the Nov 26 amendments' new and reworded ones: the push on Shift's, and his word on progress.)
                     static bool Waiting(string id) => id.StartsWith("hint.") || id.StartsWith("ctx.") || id.StartsWith("lm.") || id.StartsWith("run.") ||
                                                       id == "hub.bugs" || id == "m5.end" || id.EndsWith(".start") || id.EndsWith(".start.2") ||
-                                                      id == "push.full" || id == "push.letgo" || id.StartsWith("p.") || id.StartsWith("x.") || id.StartsWith("n.") ||
-                                                      id.StartsWith("free.uplink."); // (the Nov 26 evening playtest's: voiced with the keepers' re-voice)
+                                                      id == "push.full" || id == "push.letgo" || id.StartsWith("p.") || id.StartsWith("x.") || id.StartsWith("n.");
                     var waiting = unvoiced.FindAll(Waiting);
                     unvoiced.RemoveAll(Waiting);
                     int clips = 0, badClips = 0;
@@ -5903,18 +5897,15 @@ namespace RepoCity.EditorTools
                 GameViewShot("dispatch-counter.png");
                 {
                     // Her voice (Sloane's, the user's pick): every one of her lines recorded (her 24 send-offs by mission and
-                    // city too, Nov 26), and her greeting playing now. Her shift lines (Nov 26 amendments) and her returning
-                    // greetings and goodbyes (the Nov 26 evening playtest) wait for the keepers' re-voice; until then they're
-                    // words in her bubble.
+                    // city, her shifts, her returning greetings and goodbyes: all in the keepers' re-voice of the Nov 26 evening
+                    // playtest, one delivery for every line), and her greeting playing now.
                     var hers = new List<string>();
-                    var shiftWaiting = new List<string>();
-                    bool Waits(string id) => !VoiceLines.Has(id) && AwaitsRevoice(id);
                     foreach (var id in StoryLines.Ids)
-                        if (StoryLines.IsKeepers(id) == "Vela") (Waits(id) ? shiftWaiting : hers).Add(id);
+                        if (StoryLines.IsKeepers(id) == "Vela") hers.Add(id);
                     var silent = hers.FindAll(id => !VoiceLines.Has(id));
-                    Check(hers.Count >= 40 && silent.Count == 0 && runs.DispatchKiosk.Keeper.Speaking,
+                    Check(hers.Count >= 69 && silent.Count == 0 && runs.DispatchKiosk.Keeper.Speaking,
                           $"Vela speaks in her own voice: all {hers.Count} of her lines are recorded{(silent.Count > 0 ? $" (not: {string.Join(", ", silent)})" : "")}, " +
-                          $"and her greeting is playing{(shiftWaiting.Count > 0 ? $"; {shiftWaiting.Count} new lines wait for the keepers' re-voice" : "")}");
+                          "and her greeting is playing");
                 }
                 yield return 0.4f;
                 runs.CounterPress("open");

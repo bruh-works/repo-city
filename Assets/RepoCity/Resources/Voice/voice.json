@@ -1,5 +1,5 @@
 {
- "voice": "Knox (ElevenLabs Eleven v4 preset, directed to an Australian accent), through Higgsfield",
+ "voice": "Knox (ElevenLabs Eleven v4 preset, directed to an Australian accent); the kiosk keepers Vela (Sloane), Folio (Imogen), Rivet (Petra) and Combo (Roxie), Eleven v4 presets each directed with one delivery tag on every line so each keeps one accent and cadence; all through Higgsfield",
  "clips": [
   {
    "id": "free.enter",
@@ -2394,6 +2394,121 @@
   {
    "id": "n.clear.washington-dc",
    "key": "n_clear_washington-dc",
+   "text": null
+  },
+  {
+   "id": "free.uplink.open",
+   "key": "free_uplink_open",
+   "text": null
+  },
+  {
+   "id": "free.uplink.already",
+   "key": "free_uplink_already",
+   "text": null
+  },
+  {
+   "id": "free.uplink.hint",
+   "key": "free_uplink_hint",
+   "text": null
+  },
+  {
+   "id": "folio.greet.back.1",
+   "key": "folio_greet_back_1",
+   "text": null
+  },
+  {
+   "id": "vela.greet.back.1",
+   "key": "vela_greet_back_1",
+   "text": null
+  },
+  {
+   "id": "vela.greet.back.2",
+   "key": "vela_greet_back_2",
+   "text": null
+  },
+  {
+   "id": "vela.greet.back.3",
+   "key": "vela_greet_back_3",
+   "text": null
+  },
+  {
+   "id": "vela.greet.mid.3",
+   "key": "vela_greet_mid_3",
+   "text": null
+  },
+  {
+   "id": "vela.greet.late.3",
+   "key": "vela_greet_late_3",
+   "text": null
+  },
+  {
+   "id": "vela.shift.ask.m2",
+   "key": "vela_shift_ask_m2",
+   "text": null
+  },
+  {
+   "id": "vela.shift.ask.m3",
+   "key": "vela_shift_ask_m3",
+   "text": null
+  },
+  {
+   "id": "vela.shift.ask.m4",
+   "key": "vela_shift_ask_m4",
+   "text": null
+  },
+  {
+   "id": "vela.shift.ask.m5",
+   "key": "vela_shift_ask_m5",
+   "text": null
+  },
+  {
+   "id": "vela.shift.ask.m6",
+   "key": "vela_shift_ask_m6",
+   "text": null
+  },
+  {
+   "id": "vela.shift.ask.m7",
+   "key": "vela_shift_ask_m7",
+   "text": null
+  },
+  {
+   "id": "vela.shift.ask.print.1",
+   "key": "vela_shift_ask_print_1",
+   "text": null
+  },
+  {
+   "id": "vela.shift.ask.low.1",
+   "key": "vela_shift_ask_low_1",
+   "text": null
+  },
+  {
+   "id": "vela.shift.ask.lead.1",
+   "key": "vela_shift_ask_lead_1",
+   "text": null
+  },
+  {
+   "id": "vela.bye.2",
+   "key": "vela_bye_2",
+   "text": null
+  },
+  {
+   "id": "vela.bye.3",
+   "key": "vela_bye_3",
+   "text": null
+  },
+  {
+   "id": "rivet.greet.back.1",
+   "key": "rivet_greet_back_1",
+   "text": null
+  },
+  {
+   "id": "combo.greet.back.1",
+   "key": "combo_greet_back_1",
+   "text": null
+  },
+  {
+   "id": "combo.greet.back.2",
+   "key": "combo_greet_back_2",
    "text": null
   }
  ]

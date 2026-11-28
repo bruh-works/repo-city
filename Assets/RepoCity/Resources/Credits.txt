@@ -92,7 +92,7 @@ No code copied; our code follows these designs and says so where it does.
 
 | What | From | License |
 | --- | --- | --- |
-| Contribution Man's lines, and the kiosk keepers' (Vela, Folio, Rivet and Combo) | Made for Repo City from our own script. **AI disclosure:** AI-generated text-to-speech, made with [ElevenLabs](https://elevenlabs.io)' Eleven v4 model on [Higgsfield](https://higgsfield.ai); no real person's voice was cloned | Ours |
+| Contribution Man's lines, and the kiosk keepers' (Vela, Folio, Rivet and Combo) | Made for Repo City from our own script. **AI disclosure:** AI-generated text-to-speech, made with [ElevenLabs](https://elevenlabs.io)' Eleven v4 model on [Higgsfield](https://higgsfield.ai). Each keeper is one preset voice directed with one delivery tag on every line, so each keeps one accent and cadence; no real person's voice was cloned | Ours |
 
 ## Arcade
 
