@@ -1,5 +1,5 @@
 {
- "source": "story/Mission script.md (batch 1), written in the planning session; batch 2 (missions 5-8, side content, the rest of the report) added Nov 22, 2026 from story/Mission script batch 2.md. Its (twist) lines are here but stay off until \"twist\" is true: the user's call. The tut.* lines are the tutorial's, and the m3.help.* and pipes.help.* lines Contribution Man's help at the merge and link consoles, with puzzle.nohint for the no-hint bonus (Nov 23, 2026), written in the build session; the *.start, m5.end, run.*, hub.bugs, ctx.*, hint.* and lm.* lines are his short start and end briefs, his hints when stuck and his word on what's near (Nov 24, 2026), written in the build session; upgrade.intro.short and upgrade.afford (mission 2's word on the Upgrade terminal when the score doesn't cover a patch yet, and when it first does) and m1.debrief's \"Welcome back to Repo City\" are from the Nov 24 playtest fixes; return.1 to return.5 (his five lines for Return to Repo City, one at random, never the same twice in a row) are from the Nov 24 second batch, written in the build session, as are the kiosk wording of upgrade.intro, upgrade.intro.short, upgrade.afford and ctx.upgrade (the Upgrade terminal became a kiosk in the middle of the plaza); the vela.deploy.<mission or city> and vela.travel.go.<city> lines (Vela's send-offs by mission and city, her general two kept for when one isn't recorded) are from the Nov 26 playtest, written in the planning session; the push on a held Shift (tut.ring, ctx.extract, hint.m1.2.1, hint.run.2.1, m1.obj.3 and m1.start.2 reworded, push.full and push.letgo new) is from the user's Nov 26 amendments (story/Shift amendments 2026-11-26.md); Vela's vela.shift.* lines (her ask, her countdown, waiting and not yet, at the shift across Dispatch's counter) are from the user's Nov 26 amendments; his p.* (the next mission, on arriving), x.* (\"when we're home\", in a push) and n.* (the nudges: a reminder per lead, a city cleared, and the rest) lines are from the user's Nov 26 amendments Nov 26 evening playtest: each keeper introduces herself once (greet.early.1; Vela's and Combo's early.2 after it), then greet.back.N in the early stage, never the last line she said. Nov 26 evening playtest: free.uplink.* for the free-roam uplink home (U, then Shift in its ring).",
+ "source": "story/Mission script.md (batch 1), written in the planning session; batch 2 (missions 5-8, side content, the rest of the report) added Nov 22, 2026 from story/Mission script batch 2.md. Its (twist) lines are here but stay off until \"twist\" is true: the user's call. The tut.* lines are the tutorial's, and the m3.help.* and pipes.help.* lines Contribution Man's help at the merge and link consoles, with puzzle.nohint for the no-hint bonus (Nov 23, 2026), written in the build session; the *.start, m5.end, run.*, hub.bugs, ctx.*, hint.* and lm.* lines are his short start and end briefs, his hints when stuck and his word on what's near (Nov 24, 2026), written in the build session; upgrade.intro.short and upgrade.afford (mission 2's word on the Upgrade terminal when the score doesn't cover a patch yet, and when it first does) and m1.debrief's \"Welcome back to Repo City\" are from the Nov 24 playtest fixes; return.1 to return.5 (his five lines for Return to Repo City, one at random, never the same twice in a row) are from the Nov 24 second batch, written in the build session, as are the kiosk wording of upgrade.intro, upgrade.intro.short, upgrade.afford and ctx.upgrade (the Upgrade terminal became a kiosk in the middle of the plaza); the vela.deploy.<mission or city> and vela.travel.go.<city> lines (Vela's send-offs by mission and city, her general two kept for when one isn't recorded) are from the Nov 26 playtest, written in the planning session; the push on a held Shift (tut.ring, ctx.extract, hint.m1.2.1, hint.run.2.1, m1.obj.3 and m1.start.2 reworded, push.full and push.letgo new) is from the user's Nov 26 amendments (story/Shift amendments 2026-11-26.md); Vela's vela.shift.* lines (her ask, her countdown, waiting and not yet, at the shift across Dispatch's counter) are from the user's Nov 26 amendments; his p.* (the next mission, on arriving), x.* (\"when we're home\", in a push) and n.* (the nudges: a reminder per lead, a city cleared, and the rest) lines are from the user's Nov 26 amendments Nov 26 evening playtest: each keeper introduces herself once (greet.early.1; Vela's and Combo's early.2 after it), then greet.back.N in the early stage, never the last line she said. Nov 26 evening playtest: free.uplink.* for the free-roam uplink home (U, then Shift in its ring). Nov 26 evening playtest: vela.shift.ask.m2-m7, print.1, low.1, lead.1 for a shift per mission (RunDirector.ShiftGestures.cs).",
  "twist": false,
  "lines": [
   {
@@ -2219,6 +2219,30 @@
    "text": "Before your first shift, we shake on it. Ready to shift?"
   },
   {
+   "id": "vela.shift.ask.m2",
+   "text": "The patrol routes are on this note. Take the other end. Ready to shift?"
+  },
+  {
+   "id": "vela.shift.ask.m3",
+   "text": "Two halves, one merge. Bring yours to mine. Ready to shift?"
+  },
+  {
+   "id": "vela.shift.ask.m4",
+   "text": "Signal check. Fingertip to mine. Ready to shift?"
+  },
+  {
+   "id": "vela.shift.ask.m5",
+   "text": "Every link has to hold. Start with this one. Ready to shift?"
+  },
+  {
+   "id": "vela.shift.ask.m6",
+   "text": "There are storms out there. Grip my arm. Ready to shift?"
+  },
+  {
+   "id": "vela.shift.ask.m7",
+   "text": "It's too quiet there. Pinky promise you'll come back. Ready to shift?"
+  },
+  {
    "id": "vela.shift.ask.sync.1",
    "text": "Hand here. Ready to shift?"
   },
@@ -2239,12 +2263,24 @@
    "text": "Routine job. Fist here. Ready to shift?"
   },
   {
+   "id": "vela.shift.ask.print.1",
+   "text": "Thumb on the work order. Ready to shift?"
+  },
+  {
    "id": "vela.shift.ask.five.1",
    "text": "Up top. Ready to shift?"
   },
   {
    "id": "vela.shift.ask.five.2",
    "text": "No clock this time. Up high. Ready to shift?"
+  },
+  {
+   "id": "vela.shift.ask.low.1",
+   "text": "Down low. Ready to shift?"
+  },
+  {
+   "id": "vela.shift.ask.lead.1",
+   "text": "Here's the lead. Hold it with me. Ready to shift?"
   },
   {
    "id": "vela.shift.go.count",

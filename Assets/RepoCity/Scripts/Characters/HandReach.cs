@@ -13,7 +13,10 @@ namespace RepoCity
     /// </summary>
     public class HandReach : MonoBehaviour
     {
-        public enum Pose { Relaxed, Flat, Grip, Fist }
+        /// <summary>The fingers' poses: the animation's own (Relaxed), a flat palm, a grip, a fist; and (the Nov 26 evening
+        /// playtest's shifts) the index pointing, the little finger hooked out of a fist, the fingers hooked like a chain's link,
+        /// a pinch (paper between the thumb and fingers), and a fist with the thumb out.</summary>
+        public enum Pose { Relaxed, Flat, Grip, Fist, Point, Pinky, Hook, Pinch, Thumb }
 
         /// <summary>One arm's reach.</summary>
         public class Arm
@@ -38,6 +41,25 @@ namespace RepoCity
             /// <summary>For tests: the way the palm faces now, and the way the fingers point (world).</summary>
             public Vector3 PalmNow => hand != null ? hand.rotation * palmLocal : Vector3.zero;
             public Vector3 FingersNow => hand != null ? hand.rotation * fingerLocal : Vector3.zero;
+            /// <summary>A finger's tip now (world; 0 index, 1 middle, 2 ring, 3 little finger, 4 thumb): past its last joint by
+            /// that joint's own length.</summary>
+            public Vector3 Tip(int finger)
+            {
+                var f = finger >= 0 && finger < 5 ? fingers[finger] : null;
+                if (f == null || f[2] == null) return Palm;
+                return f[2].position + (f[2].position - f[1].position);
+            }
+            /// <summary>How far the index's tip is from the palm's middle with the finger straight (metres): a pointing hand's
+            /// reach past its palm.</summary>
+            public float IndexReach { get; private set; } = 0.1f;
+            /// <summary>Where the palm's middle goes for the straight index's tip to be at <paramref name="tip"/> with the hand
+            /// turned so (a fingertip touch: the signal check).</summary>
+            public Vector3 PalmForTip(Vector3 tip, Vector3 fingerDir, Vector3 palmFacing)
+            {
+                var handGoal = Quaternion.LookRotation(fingerDir, palmFacing) * Quaternion.Inverse(Quaternion.LookRotation(fingerLocal, palmLocal));
+                return tip - handGoal * indexTipLocal;
+            }
+            Vector3 indexTipLocal = new Vector3(0f, 0f, 0.1f); // (the straight index's tip from the palm's middle, in the hand's frame)
 
             /// <summary>Off at once (the screen's black, or the scene's over).</summary>
             public void Release()
@@ -103,6 +125,16 @@ namespace RepoCity
                     if (it1 >= 0 && it2 >= 0) thumbLocal = (inv * (RestPos(it2) - RestPos(it1))).normalized;
                 }
                 if (im >= 0) palmReach = (bones[im].position - hand.position).magnitude * 0.55f;
+                int ii3 = Index($"index_03_{side}");
+                if (rest && ii >= 0 && ii3 >= 0)
+                {
+                    // (rest pose: the hand's root to the index's last joint, and that joint's length again to its tip)
+                    var root = RestPos(ih);
+                    var tip = RestPos(ii3) + (RestPos(ii3) - RestPos(Index($"index_02_{side}") >= 0 ? Index($"index_02_{side}") : ii));
+                    var mid = root + (RestPos(im) - root) * 0.55f;
+                    IndexReach = (tip - mid).magnitude;
+                    indexTipLocal = Quaternion.Inverse(RestRot(ih)) * (tip - mid);
+                }
                 return true;
             }
 
@@ -146,15 +178,33 @@ namespace RepoCity
                 lower.rotation = Quaternion.FromToRotation(c - b, a + dir * d - b) * lower.rotation;
             }
 
-            // The fingers: straight from the rest pose, then curled toward the palm for a grip or a fist.
+            // Each pose's bend, in degrees at each joint base to tip, for the index, middle, ring and little finger, then the
+            // thumb's, and how far the thumb swings in across the palm (toward the little finger).
+            static readonly float[] Straight = { 0f, 0f, 0f }, Curled = { 85f, 95f, 70f }, Gripping = { 42f, 48f, 32f }, Hooked = { 75f, 85f, 25f };
+            static readonly float[] TuckedThumb = { 8f, 18f, 14f };
+            static void Shape(Pose pose, out float[][] f, out float[] thumb, out float across)
+            {
+                across = 0f;
+                switch (pose)
+                {
+                    case Pose.Fist: f = new[] { Curled, Curled, Curled, Curled }; thumb = TuckedThumb; across = -38f; break;
+                    case Pose.Grip: f = new[] { Gripping, Gripping, Gripping, Gripping }; thumb = new[] { 8f, 12f, 8f }; break;
+                    case Pose.Point: f = new[] { Straight, Curled, Curled, Curled }; thumb = TuckedThumb; across = -30f; break;
+                    case Pose.Pinky: f = new[] { Curled, Curled, Curled, new[] { 35f, 70f, 55f } }; thumb = TuckedThumb; across = -38f; break;
+                    case Pose.Hook: f = new[] { Hooked, Hooked, Hooked, Hooked }; thumb = new[] { 5f, 5f, 0f }; break;
+                    case Pose.Pinch: f = new[] { new[] { 25f, 30f, 20f }, new[] { 38f, 48f, 32f }, new[] { 55f, 65f, 45f }, new[] { 60f, 72f, 50f } };
+                                     thumb = new[] { 15f, 22f, 15f }; across = -32f; break;
+                    case Pose.Thumb: f = new[] { Curled, Curled, Curled, Curled }; thumb = Straight; break;
+                    default: f = new[] { Straight, Straight, Straight, Straight }; thumb = Straight; break; // Flat
+                }
+            }
+
+            // The fingers: straight from the rest pose, then bent toward the palm in the pose's shape.
             void Fingers(float w)
             {
                 if (HandPose == Pose.Relaxed) return;
-                // Degrees at each joint, base to tip, for the four fingers and the thumb.
-                float[] curl = HandPose == Pose.Fist ? new[] { 85f, 95f, 70f } : HandPose == Pose.Grip ? new[] { 42f, 48f, 32f } : new[] { 0f, 0f, 0f };
-                float[] thumb = HandPose == Pose.Fist ? new[] { 8f, 18f, 14f } : HandPose == Pose.Grip ? new[] { 8f, 12f, 8f } : new[] { 0f, 0f, 0f };
-                // A fist's thumb swings in across the curled fingers (about the palm's facing, toward the little finger).
-                float across = HandPose == Pose.Fist ? -38f * mirror : 0f;
+                Shape(HandPose, out var curl, out var thumb, out float acrossDeg);
+                float across = acrossDeg * mirror;
                 for (int f = 0; f < 5; f++)
                 {
                     if (fingers[f] == null) continue;
@@ -166,7 +216,7 @@ namespace RepoCity
                 for (int f = 0; f < 4; f++)
                 {
                     if (fingers[f] == null) continue;
-                    for (int j = 0; j < 3; j++) fingers[f][j].rotation = Quaternion.AngleAxis(curl[j] * w, axis) * fingers[f][j].rotation;
+                    for (int j = 0; j < 3; j++) fingers[f][j].rotation = Quaternion.AngleAxis(curl[f][j] * w, axis) * fingers[f][j].rotation;
                 }
                 if (fingers[4] != null)
                 {

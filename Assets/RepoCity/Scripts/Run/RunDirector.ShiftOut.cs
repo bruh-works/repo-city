@@ -12,11 +12,10 @@ namespace RepoCity.Run
     // glitches and fades to the city. Esc (B) backs out: she lowers her hand ("not yet"), nothing's taken, and he's at the
     // counter again. If he hasn't answered twelve seconds after she asks, she says so, once. The first deploy ever plays
     // all of it; after that, Shift works as soon as her hand is out, even while she's still saying her send-off.
-    //   Gestures: a handshake for the first deploy ever and for mission 8; palm to palm for the other story missions; a fist
-    //   bump for a contract run; a high five for a trip or a lead.
+    //   Gestures: one for every mission, a contract run's and a trip's taking turns, a lead's (RunDirector.ShiftGestures.cs).
     public partial class RunDirector
     {
-        public enum Gesture { Handshake, Palm, FistBump, HighFive }
+        public enum Gesture { Handshake, Palm, FistBump, HighFive, Note, Token, Signal, Link, Clasp, Pinky, TwoHand, Thumbprint, LowFive, LeadCard }
 
         /// <summary>For tests and the web build's run test: Shift is pressed for him as soon as it takes (the scene plays).</summary>
         public static bool AutoShift;
@@ -35,7 +34,9 @@ namespace RepoCity.Run
         public Vector3 ShiftMeet { get; private set; }
         /// <summary>For tests: as if Shift (or Esc) were pressed in the scene this frame.</summary>
         public void ShiftScenePress(bool back = false) { if (back) testShiftBack = true; else testShiftGo = true; }
-        bool testShiftGo, testShiftBack;
+        /// <summary>For tests: as if Shift were held down (on) or let go (off), for a held shift.</summary>
+        public void ShiftSceneHold(bool on) => testShiftHold = on;
+        bool testShiftGo, testShiftBack, testShiftHold;
         // Her lines that take turns: palm to palm's countdown alternates, and an ask isn't said twice running.
         bool holdNext;
 
@@ -46,19 +47,42 @@ namespace RepoCity.Run
         static readonly Vector3 HisSpot = new Vector3(-0.03f, 0f, 1.56f), HerSpot = new Vector3(-0.05f, 0.08f, 0.66f);
         static readonly Vector3 ShotFrom = new Vector3(-1.35f, 1.56f, 1.11f), ShotAt = new Vector3(0f, 1.4f, 1.11f);
 
-        // This trip's gesture, her ask and her countdown.
+        // This trip's gesture, her ask and her countdown: a story mission's own (a replay keeps it), a contract run's and a
+        // trip's taking turns (never the one she gave last time, even in another session), a lead's card.
         Gesture PickGesture(bool firstEver, out string ask, out string count)
         {
             // (never the ask she used last time, even in another session: KeeperLast)
             string Either(string a, string b) => PickFresh("vela", "ask", new List<string> { a, b });
             string NowOrCount() => Random.value < 0.25f ? "vela.shift.go.count" : "vela.shift.go.now";
-            if (dispatchTravel) { ask = Either("vela.shift.ask.five.1", "vela.shift.ask.five.2"); count = NowOrCount(); return Gesture.HighFive; }
-            if (dispatchMission == null) { ask = Either("vela.shift.ask.fist.1", "vela.shift.ask.fist.2"); count = NowOrCount(); return Gesture.FistBump; }
-            if (firstEver) { ask = "vela.shift.ask.first"; count = "vela.shift.go.count"; return Gesture.Handshake; }
-            if (dispatchMission.id == "m8") { ask = "vela.shift.ask.last"; count = "vela.shift.go.count"; return Gesture.Handshake; }
+            string Story() { string c = holdNext ? "vela.shift.go.hold" : "vela.shift.go.count"; holdNext = !holdNext; return c; }
+            if (dispatchTravel && trackedBefore != null) { ask = "vela.shift.ask.lead.1"; count = NowOrCount(); return Gesture.LeadCard; } // (a lead followed)
+            if (dispatchTravel)
+            {
+                bool low = PickFresh("vela", "travel", new List<string> { "five", "low" }) == "low";
+                ask = low ? "vela.shift.ask.low.1" : Either("vela.shift.ask.five.1", "vela.shift.ask.five.2");
+                count = NowOrCount();
+                return low ? Gesture.LowFive : Gesture.HighFive;
+            }
+            if (dispatchMission == null)
+            {
+                bool print = PickFresh("vela", "contract", new List<string> { "fist", "print" }) == "print";
+                ask = print ? "vela.shift.ask.print.1" : Either("vela.shift.ask.fist.1", "vela.shift.ask.fist.2");
+                count = NowOrCount();
+                return print ? Gesture.Thumbprint : Gesture.FistBump;
+            }
+            switch (dispatchMission.id)
+            {
+                case "m1": ask = firstEver ? "vela.shift.ask.first" : "vela.shift.ask.sync.1"; count = "vela.shift.go.count"; return Gesture.Handshake;
+                case "m2": ask = "vela.shift.ask.m2"; count = Story(); return Gesture.Note;
+                case "m3": ask = "vela.shift.ask.m3"; count = Story(); return Gesture.Token;
+                case "m4": ask = "vela.shift.ask.m4"; count = Story(); return Gesture.Signal;
+                case "m5": ask = "vela.shift.ask.m5"; count = Story(); return Gesture.Link;
+                case "m6": ask = "vela.shift.ask.m6"; count = Story(); return Gesture.Clasp;
+                case "m7": ask = "vela.shift.ask.m7"; count = Story(); return Gesture.Pinky;
+                case "m8": ask = "vela.shift.ask.last"; count = "vela.shift.go.count"; return Gesture.TwoHand;
+            }
             ask = Either("vela.shift.ask.sync.1", "vela.shift.ask.sync.2");
-            count = holdNext ? "vela.shift.go.hold" : "vela.shift.go.count";
-            holdNext = !holdNext;
+            count = Story();
             return Gesture.Palm;
         }
 
@@ -83,6 +107,10 @@ namespace RepoCity.Run
             if (HerHand == null || HisHand == null || !HerHand.Ready || !HisHand.Ready) { done(true); yield break; } // no scene: off as before
             bool firstEver = Store.Data.nextRunId <= 1 && !dispatchTravel && dispatchMission != null && dispatchMission.id == "m1";
             ShiftGesture = PickGesture(firstEver, out string ask, out string count);
+            // (palm to palm where a shift's parts are missing: mission 8's needs her left arm, every ask its words)
+            if (ShiftGesture == Gesture.TwoHand && !HerHand.Left.Ready) ShiftGesture = Gesture.Handshake;
+            if (!StoryLines.Has(ask)) { ShiftGesture = Gesture.Palm; ask = "vela.shift.ask.sync.1"; }
+            bool hold = Holds(ShiftGesture);
             ShiftAsk = ask;
             ShiftCount = count;
             string city = dispatchChosen != null ? dispatchChosen.name : "the city";
@@ -120,26 +148,30 @@ namespace RepoCity.Run
             // Where their hands meet: midway between their right shoulders (each leaning in over the counter as they reach),
             // at this gesture's height (as high as both can reach, for a high five; over the counter for the rest), and her
             // hand out over the counter to it.
-            float lean = ShiftGesture == Gesture.HighFive ? 8f : 15f;
+            float lean = LeanFor(ShiftGesture);
             HerHand.Lean = lean;
             var meet = Meet(k, lean);
             ShiftMeet = meet;
+            MakeProps(k);
+            orderSlide = 0f;
             Aim(k, meet, 1f, 0f);
-            var pose = ShiftGesture == Gesture.FistBump ? HandReach.Pose.Fist : ShiftGesture == Gesture.Handshake ? HandReach.Pose.Grip : HandReach.Pose.Flat;
-            HerHand.HandPose = pose;
+            var pose = HisPose(ShiftGesture);
+            HerHand.HandPose = HerPose(ShiftGesture);
             HerHand.Rate = 2.2f;
             HerHand.Goal = 1f;
-            for (float t = 0f; t < 0.5f; t += Time.deltaTime) { Aim(k, meet, 1f, 0f); PlaceBubble(); yield return null; }
+            // (the work order slid over as her hand goes out)
+            for (float t = 0f; t < 0.6f; t += Time.deltaTime) { orderSlide = t / 0.6f; Aim(k, meet, 1f, 0f); PlaceBubble(); yield return null; }
+            orderSlide = 1f;
 
             // Her ask once her send-off's said; Shift takes once her hand's out (on the first deploy ever, once she's asked).
             ShiftScene = "ask";
-            float askedAt = -1f, askTime = 0f;
+            float askedAt = -1f, askTime = 0f, held = 0f, his = 1f;
             bool waited = false, go = false;
             while (true)
             {
                 KeeperCatchUp();
                 PlaceBubble();
-                Aim(k, meet, 1f, Mathf.Sin(Time.time * 1.6f) * 0.006f); // (her hand, held out, not quite still; his on the counter)
+                Aim(k, meet, his, Mathf.Sin(Time.time * 1.6f) * 0.006f); // (her hand, held out, not quite still; his on the counter till he reaches)
                 bool herTurn = keeper.Speaking || keeperNext != null;
                 if (askedAt < 0f && !herTurn)
                 {
@@ -148,15 +180,27 @@ namespace RepoCity.Run
                     askTime = SayTime(ask, StoryLines.Get(ask));
                 }
                 ShiftTakes = HerHand.Weight > 0.9f && (!firstEver || (askedAt >= 0f && Time.time - askedAt >= askTime));
-                hud.SetPrompt(ShiftTakes ? $"Shift  SHIFT TO {city.ToUpperInvariant()}   Esc not yet" : "Esc not yet");
+                hud.SetPrompt(ShiftTakes ? $"{(hold ? "Hold Shift" : "Shift")}  SHIFT TO {city.ToUpperInvariant()}   Esc not yet" : "Esc not yet");
                 var kb = Keyboard.current;
                 var pad = Gamepad.current;
                 bool back = testShiftBack || (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame)) ||
                             (pad != null && pad.buttonEast.wasPressedThisFrame);
                 bool shift = testShiftGo || AutoShift || (kb != null && kb.shiftKey.wasPressedThisFrame) || (pad != null && pad.rightTrigger.wasPressedThisFrame);
+                bool down = testShiftHold || AutoShift || (kb != null && kb.shiftKey.isPressed) || (pad != null && pad.rightTrigger.isPressed);
                 testShiftGo = testShiftBack = false;
                 if (back) break;
-                if (shift && ShiftTakes) { go = true; break; }
+                if (hold)
+                {
+                    // Held: his hand comes to hers over the first half second while the bar by their hands fills; let go
+                    // early, and it goes back to the counter and the bar empties (nothing lost).
+                    held = ShiftTakes && down ? Mathf.Min(HoldSeconds, held + Time.deltaTime) : Mathf.Max(0f, held - Time.deltaTime * 2f);
+                    his = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(held / 0.5f));
+                    HisHand.HandPose = held > 0f ? pose : HandReach.Pose.Flat;
+                    HisHand.Lean = Mathf.Lerp(RestLean, lean, 1f - his);
+                    HoldBar(meet, held / HoldSeconds);
+                    if (held >= HoldSeconds) { go = true; break; }
+                }
+                else if (shift && ShiftTakes) { go = true; break; }
                 if (askedAt >= 0f && !waited && Time.time - askedAt >= ShiftWait)
                 {
                     waited = true;
@@ -167,14 +211,16 @@ namespace RepoCity.Run
 
             // Not yet (or a test's rehearsal over): their hands come off the counter and down, then it's his eyes at the counter
             // again, where he stood. (<paramref name="his"/>: where his right hand is, 1 on the counter, 0 at hers.)
-            IEnumerator BackOut(bool say, float his)
+            IEnumerator BackOut(bool say, float hisAt)
             {
                 ShiftScene = "back";
                 hud.SetPrompt("");
+                HoldBar(meet, 0f);
                 HerHand.Goal = HisHand.Goal = HisHand.Left.Goal = HerHand.Left.Goal = 0f;
                 HerHand.Lean = HisHand.Lean = 0f;
                 if (say) KeeperSay("vela.shift.cancel");
-                for (float t = 0f; t < 0.6f; t += Time.deltaTime) { Aim(k, meet, his, 0f); PlaceBubble(); yield return null; }
+                for (float t = 0f; t < 0.6f; t += Time.deltaTime) { Aim(k, meet, hisAt, 0f); PlaceBubble(); yield return null; }
+                ClearProps();
                 me.SetShown(false);
                 ShowCounterThings(true);
                 player.Posed = false;
@@ -188,25 +234,24 @@ namespace RepoCity.Run
                 ShiftScene = "";
                 done(false);
             }
-            if (!go) { yield return BackOut(true, 1f); yield break; }
+            if (!go) { yield return BackOut(true, his); yield break; }
 
-            // His hand off the counter to hers, leaning in as it goes.
+            // His hand off the counter to hers (a held shift's is there already), leaning in as it goes.
             ShiftScene = "touch";
             hud.SetPrompt("");
+            HoldBar(meet, 0f);
             ShiftTakes = false;
             HisHand.Lean = lean;
             HisHand.HandPose = pose;
-            for (float t = 0f; t < 0.5f; t += Time.deltaTime) { Aim(k, meet, 1f - Mathf.SmoothStep(0f, 1f, t / 0.5f), 0f); PlaceBubble(); yield return null; }
+            if (!hold)
+                for (float t = 0f; t < 0.5f; t += Time.deltaTime) { Aim(k, meet, 1f - Mathf.SmoothStep(0f, 1f, t / 0.5f), 0f); PlaceBubble(); yield return null; }
             Aim(k, meet, 0f, 0f);
-            var green = new Color(0.25f, 1.6f, 0.55f);
-            CodeSparks.Make(meet, green, game.codeParticles, ShiftGesture == Gesture.HighFive ? 90 : 60);
-            GameSounds.Play("toggle", 0.5f);
-            var flow = ShiftGesture == Gesture.Palm ? CodeSparks.Make(meet, green, game.codeParticles, 70, stream: true) : null;
+            var flow = TouchEffects(k, meet);
             if (RehearseTouch > 0f)
             {
                 // (a test's look at the touch: held, then backed out of with nothing said)
                 ShiftScene = "touch";
-                for (float t = 0f; t < RehearseTouch; t += Time.deltaTime) { Aim(k, meet, 0f, GestureMotion(t)); PlaceBubble(); yield return null; }
+                for (float t = 0f; t < RehearseTouch; t += Time.deltaTime) { leftCover = Mathf.Clamp01((t - 0.3f) / 0.4f); Aim(k, meet, 0f, GestureMotion(t)); PlaceBubble(); yield return null; }
                 if (flow != null) Destroy(flow.gameObject);
                 yield return BackOut(false, 0f);
                 yield break;
@@ -218,6 +263,7 @@ namespace RepoCity.Run
             float countTime = Mathf.Max(0.8f, SayTime(count, StoryLines.Get(count)) - 0.2f);
             for (float t = 0f; t < countTime; t += Time.deltaTime)
             {
+                leftCover = Mathf.Clamp01((t - 0.3f) / 0.4f); // (mission 8: her left hand over both, once they've shaken)
                 Aim(k, meet, 0f, GestureMotion(t));
                 PlaceBubble();
                 yield return null;
@@ -234,6 +280,7 @@ namespace RepoCity.Run
             SetGlitch(0f);
             // Under the black: as they were (he's off to the city from here; if it doesn't load, he's where he stood).
             if (flow != null) Destroy(flow.gameObject);
+            ClearProps();
             HerHand.Release();
             HisHand.Release();
             ShowCounterThings(true);
@@ -264,7 +311,7 @@ namespace RepoCity.Run
             float rise = Mathf.Sqrt(Mathf.Max(0f, reach * reach - half * half)); // the farthest up or down from the shoulders
             float shoulders = Mathf.Max(a.y, b.y);
             float y = ShiftGesture == Gesture.HighFive ? shoulders + Mathf.Min(0.2f, rise)
-                    : k.transform.position.y + Kiosk.CounterHeight + (ShiftGesture == Gesture.FistBump ? 0.17f : 0.15f);
+                    : k.transform.position.y + Kiosk.CounterHeight + 0.06f + MeetLift(ShiftGesture);
             y = Mathf.Clamp(y, shoulders - rise, shoulders + rise);
             return new Vector3(mid.x, y, mid.z);
         }
@@ -281,6 +328,9 @@ namespace RepoCity.Run
                 case Gesture.Handshake: return t < 1.1f ? Mathf.Sin(t * Mathf.PI * 2f * 1.8f) * 0.035f * (1f - t / 1.1f) : 0f;
                 case Gesture.FistBump: return t < 0.35f ? -0.05f * Mathf.Sin(t / 0.35f * Mathf.PI) : 0f;
                 case Gesture.HighFive: return t < 0.3f ? -0.06f * Mathf.Sin(t / 0.3f * Mathf.PI) : 0f;
+                case Gesture.LowFive: return t < 0.3f ? -0.05f * Mathf.Sin(t / 0.3f * Mathf.PI) : 0f;
+                case Gesture.TwoHand: return t < 1.1f ? Mathf.Sin(t * Mathf.PI * 2f * 1.8f) * 0.03f * (1f - t / 1.1f) : 0f;
+                case Gesture.Link: return -0.02f * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.4f)); // (pulled tight, and held)
                 default: return 0f;
             }
         }
@@ -319,6 +369,76 @@ namespace RepoCity.Run
                     Set(HerHand.Right, meet - toHim * (0.06f - back), toHim, -up, -up + side * 0.6f - toHim * 0.3f);
                     break;
                 }
+                case Gesture.TwoHand:
+                {
+                    // The handshake; then her left hand over both (from its rest on the counter, as leftCover goes 0 to 1).
+                    var shake = up * motion;
+                    Set(HisHand.Right, meet - side * 0.016f + shake, -toHim, side, -up - side * 0.6f + toHim * 0.3f);
+                    Set(HerHand.Right, meet + side * 0.016f + shake, toHim, -side, -up + side * 0.6f - toHim * 0.3f);
+                    if (HerHand.Left.Ready && herLeftRest.set)
+                    {
+                        float c = Mathf.SmoothStep(0f, 1f, leftCover);
+                        var over = meet + up * 0.07f + shake;
+                        Set(HerHand.Left, Vector3.Lerp(herLeftRest.target, over, c) + up * (Mathf.Sin(c * Mathf.PI) * 0.05f),
+                            Vector3.Slerp(herLeftRest.fingers, toHim, c), -up, Vector3.Slerp(herLeftRest.elbow, (-up - side * 0.6f - toHim * 0.3f).normalized, c));
+                        HerHand.Left.HandPose = c > 0.5f ? HandReach.Pose.Grip : HandReach.Pose.Flat;
+                    }
+                    break;
+                }
+                case Gesture.LowFive:
+                {
+                    // Down low: her palm up just over the counter, his slapped down onto it and off.
+                    Set(HisHand.Right, meet + up * (0.018f - motion), -toHim, -up, -up - side * 0.6f + toHim * 0.3f);
+                    Set(HerHand.Right, meet - up * 0.018f, toHim, up, -up + side * 0.6f - toHim * 0.3f);
+                    break;
+                }
+                case Gesture.Signal:
+                {
+                    // Index fingertips together (each tip just its own side of the meeting point), palms down.
+                    Set(HisHand.Right, HisHand.Right.PalmForTip(meet + toHim * 0.008f, -toHim, -up), -toHim, -up, -up - side * 0.6f + toHim * 0.3f);
+                    Set(HerHand.Right, HerHand.Right.PalmForTip(meet - toHim * 0.008f, toHim, -up), toHim, -up, -up + side * 0.6f - toHim * 0.3f);
+                    break;
+                }
+                case Gesture.Note:
+                case Gesture.LeadCard:
+                case Gesture.Token:
+                {
+                    // Each pinching an end of the note or card, or a half of the token, out over the counter, palms down.
+                    float half = ShiftGesture == Gesture.Note ? NoteLong * 0.5f : ShiftGesture == Gesture.LeadCard ? CardLong * 0.5f : TokenRadius;
+                    Set(HisHand.Right, meet + toHim * (half - 0.01f + PinchAhead(HisHand.Right)) + up * 0.025f, -toHim, -up, -up - side * 0.6f + toHim * 0.3f);
+                    Set(HerHand.Right, meet - toHim * (half - 0.01f + PinchAhead(HerHand.Right)) + up * 0.025f, toHim, -up, -up + side * 0.6f - toHim * 0.3f);
+                    break;
+                }
+                case Gesture.Link:
+                {
+                    // Fingers hooked like two links of a chain, his palm up, hers down, pulled tight (motion: apart).
+                    Set(HisHand.Right, meet + toHim * (0.045f - motion) - up * 0.02f, -toHim, up, -up - side * 0.6f + toHim * 0.3f);
+                    Set(HerHand.Right, meet - toHim * (0.045f - motion) + up * 0.02f, toHim, -up, -up + side * 0.6f - toHim * 0.3f);
+                    break;
+                }
+                case Gesture.Clasp:
+                {
+                    // Each gripping the other's forearm just past the hand: thumbs up, palms facing, side by side as in a
+                    // handshake (leaning further in for it: LeanFor).
+                    Set(HisHand.Right, meet - toHim * 0.065f - side * 0.035f, -toHim, side, -up - side * 0.6f + toHim * 0.3f);
+                    Set(HerHand.Right, meet + toHim * 0.065f + side * 0.035f, toHim, -side, -up + side * 0.6f - toHim * 0.3f);
+                    break;
+                }
+                case Gesture.Pinky:
+                {
+                    // Fists, thumbs up, the little fingers hooked under them.
+                    Set(HisHand.Right, meet + toHim * 0.03f - side * 0.02f + up * 0.03f, -toHim, side, -up - side * 0.6f + toHim * 0.3f);
+                    Set(HerHand.Right, meet - toHim * 0.03f + side * 0.02f + up * 0.03f, toHim, -side, -up + side * 0.6f - toHim * 0.3f);
+                    break;
+                }
+                case Gesture.Thumbprint:
+                {
+                    // Her hand flat on the work order as she slides it over; his thumb pressed to it, the hand turned thumb down.
+                    var order = OrderAt(k, meet);
+                    Set(HerHand.Right, order - toHim * 0.07f + up * 0.02f, toHim, -up, -up + side * 0.6f - toHim * 0.3f);
+                    Set(HisHand.Right, meet + toHim * 0.03f + up * 0.075f - side * 0.01f, -toHim, -side, -up - side * 0.6f + toHim * 0.3f);
+                    break;
+                }
                 default:
                 {
                     // Up high, fingers up and a little toward each other, palm to palm.
@@ -340,6 +460,7 @@ namespace RepoCity.Run
                 h.PalmFacing = Vector3.Slerp(h.PalmFacing.normalized, hisRest.facing, u);
                 h.Elbow = Vector3.Slerp(h.Elbow.normalized, hisRest.elbow, u);
             }
+            PlaceProps(k, meet, his, 1f - u);
         }
 
         static void Set(HandReach.Arm hand, Vector3 palm, Vector3 fingers, Vector3 facing, Vector3 elbow)
@@ -369,7 +490,8 @@ namespace RepoCity.Run
             hisRest = RestOn(k, HisHand.Right, true, -side);
             Rest(HisHand.Right, hisRest);
             if (HisHand.Left.Ready) Rest(HisHand.Left, RestOn(k, HisHand.Left, true, side));
-            if (HerHand.Left.Ready) Rest(HerHand.Left, RestOn(k, HerHand.Left, false, -side));
+            herLeftRest = HerHand.Left.Ready ? RestOn(k, HerHand.Left, false, -side) : default;
+            if (HerHand.Left.Ready) Rest(HerHand.Left, herLeftRest);
         }
 
         static void Rest(HandReach.Arm arm, HandRest rest)

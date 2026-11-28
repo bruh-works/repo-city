@@ -4007,8 +4007,8 @@ namespace RepoCity.EditorTools
             for (int i = 0; i < 80 && !runs.ShiftTakes; i++) yield return 0.1f;
             yield return 0.2f;
             string prompt = gameHud.PromptText;
-            Check(runs.ShiftTakes && runs.Said.Contains("vela.shift.ask.first") && prompt.StartsWith("Shift  SHIFT TO TORONTO") && prompt.Contains("Esc not yet"),
-                  $"once she's asked, Shift takes: \"{prompt}\"");
+            Check(runs.ShiftTakes && runs.Said.Contains("vela.shift.ask.first") && prompt.StartsWith("Hold Shift  SHIFT TO TORONTO") && prompt.Contains("Esc not yet"),
+                  $"once she's asked, Shift takes, held (the handshake's a held shift): \"{prompt}\"");
             GameViewShot("shift-ask.png");
             yield return 0.4f;
             runs.ShiftScenePress(back: true);
@@ -4026,8 +4026,20 @@ namespace RepoCity.EditorTools
             yield return 2.0f;
             int waits = runs.Said.FindAll(id => id == "vela.shift.wait").Count - waitsBefore;
             Check(waits == 1 && runs.ShiftScene == "ask", $"left hanging {RunDirector.ShiftWait:0} s after her ask, she says so, once: \"{StoryLines.Get("vela.shift.wait")}\"");
-            runs.ShiftScenePress();
-            for (int i = 0; i < 30 && runs.ShiftScene != "count"; i++) yield return 0.05f; // (his hand off the counter to hers)
+            // Held half a second and let go: his hand goes back to the counter and the bar empties, nothing taken.
+            runs.ShiftSceneHold(true);
+            yield return 0.5f;
+            float halfFill = runs.HoldFill;
+            runs.ShiftSceneHold(false);
+            yield return 0.8f;
+            float backOnCounter = Mathf.Abs(runs.HisHand.Palm.y - runs.CounterTopY);
+            Check(halfFill > 0.3f && halfFill < 0.8f && runs.ShiftScene == "ask" && runs.HoldFill < 0.01f && backOnCounter < 0.04f && session.State == RunState.Hub,
+                  $"held half a second the bar by their hands is part full ({halfFill * 100f:0}%); let go, his hand's back on the counter ({backOnCounter * 100f:0} cm " +
+                  "over it) and the bar's empty, nothing taken");
+            // The full second: it takes.
+            runs.ShiftSceneHold(true);
+            for (int i = 0; i < 40 && runs.ShiftScene != "count"; i++) yield return 0.05f;
+            runs.ShiftSceneHold(false);
             yield return 0.15f;
             float apart = (runs.HisHand.Palm - runs.HerHand.Palm).magnitude;
             Check(runs.ShiftScene == "count" && runs.HisHand.Weight > 0.95f && apart < 0.08f && runs.Said.Contains("vela.shift.go.count") &&
@@ -4054,61 +4066,96 @@ namespace RepoCity.EditorTools
             runs.Store.Save();
             runs.RefreshTerminals();
 
-            // Each other gesture, rehearsed: the touch held a moment, then backed out of.
+            // Each other shift, rehearsed (the touch held a moment, then backed out of): every story mission's own (the Nov 26
+            // evening playtest, item 3), a contract run's twice and a trip's twice (taking turns, never the last one again), and
+            // a lead's card.
             RunDirector.RehearseTouch = 1.4f;
             yield return OpenDispatch(game, player);
-            foreach (var (what, gesture, shot) in new[]
+            var rehearsals = new List<(string what, string mission, RunDirector.Gesture gesture, string ask)>
             {
-                ("story", RunDirector.Gesture.Palm, "shift-palm.png"),
-                ("contract", RunDirector.Gesture.FistBump, "shift-fist.png"),
-                ("travel", RunDirector.Gesture.HighFive, "shift-five.png"),
-                ("m8", RunDirector.Gesture.Handshake, "shift-last.png"),
-            })
+                ("mission 2", "m2", RunDirector.Gesture.Note, "vela.shift.ask.m2"),
+                ("mission 3", "m3", RunDirector.Gesture.Token, "vela.shift.ask.m3"),
+                ("mission 4", "m4", RunDirector.Gesture.Signal, "vela.shift.ask.m4"),
+                ("mission 5", "m5", RunDirector.Gesture.Link, "vela.shift.ask.m5"),
+                ("mission 6", "m6", RunDirector.Gesture.Clasp, "vela.shift.ask.m6"),
+                ("mission 7", "m7", RunDirector.Gesture.Pinky, "vela.shift.ask.m7"),
+                ("mission 8", "m8", RunDirector.Gesture.TwoHand, "vela.shift.ask.last"),
+                ("a contract run", "contract", default, ""),
+                ("another contract run", "contract", default, ""),
+                ("a trip", "travel", default, ""),
+                ("another trip", "travel", default, ""),
+                ("a lead", "lead", RunDirector.Gesture.LeadCard, "vela.shift.ask.lead.1"),
+            };
+            var contractGestures = new List<RunDirector.Gesture>();
+            var tripGestures = new List<RunDirector.Gesture>();
+            foreach (var r in rehearsals)
             {
-                if (what == "m8")
+                if (r.mission.StartsWith("m"))
                 {
-                    foreach (var m in MissionBook.All) if (m.id != "m8") MissionBook.Complete(d, m);
+                    int n = int.Parse(r.mission.Substring(1));
+                    foreach (var m in MissionBook.All) if (m.number < n) MissionBook.Complete(d, m);
                     runs.Store.Save();
+                    runs.DispatchStory();
                 }
-                if (what == "contract") runs.DispatchChoose("toronto");
-                else if (what == "travel") runs.DispatchTravel("sydney");
-                else runs.DispatchStory();
+                else if (r.mission == "contract") runs.DispatchChoose("toronto");
+                else if (r.mission == "travel") runs.DispatchTravel("sydney");
+                else runs.DispatchLead("s5");
                 for (int i = 0; i < 60 && runs.ShiftScene != "ask"; i++) yield return 0.1f;
                 for (int i = 0; i < 20 && runs.HerHand.Weight < 0.92f; i++) yield return 0.05f;
-                bool takes = runs.ShiftTakes;
+                yield return 0.2f;
+                var gesture = runs.ShiftGesture;
                 string ask = runs.ShiftAsk;
-                runs.ShiftScenePress();
-                // The closest the hands come in the touch (a bump and a slap spring back), and how they face then.
-                float gap = float.MaxValue, hisOff = 0f, herOff = 0f;
-                bool facing = false;
-                for (int i = 0; i < 40 && runs.ShiftScene != "back" && runs.ShiftScene != ""; i++)
+                bool hold = RunDirector.Holds(gesture);
+                bool noteHeld = runs.PropNote != null, tokenHers = runs.PropHers != null, orderOut = runs.PropOrder != null;
+                if (r.mission == "contract") contractGestures.Add(gesture);
+                if (r.mission == "travel") tripGestures.Add(gesture);
+                if (hold) runs.ShiftSceneHold(true); else runs.ShiftScenePress();
+                // The touch: how near each hand comes to its mark, and the shift's own contact (fingertips, the token's
+                // halves, the thumb on the order, her left hand over both).
+                float hisOff = float.MaxValue, herOff = float.MaxValue, contact = float.MaxValue, cover = float.MaxValue;
+                bool printed = false, noteGone = false;
+                for (int i = 0; i < 50 && runs.ShiftScene != "back" && runs.ShiftScene != ""; i++)
                 {
-                    if (runs.HisHand.Weight > 0.95f)
+                    if (runs.ShiftScene == "touch")
                     {
-                        float now = (runs.HisHand.Palm - runs.HerHand.Palm).magnitude;
-                        if (now < gap)
-                        {
-                            gap = now;
-                            hisOff = (runs.HisHand.Palm - runs.HisHand.Target).magnitude;
-                            herOff = (runs.HerHand.Palm - runs.HerHand.Target).magnitude;
-                            facing = gesture == RunDirector.Gesture.FistBump ? Vector3.Dot(runs.HisHand.FingersNow, runs.HerHand.FingersNow) < -0.8f
-                                                                              : Vector3.Dot(runs.HisHand.PalmNow, runs.HerHand.PalmNow) < -0.5f;
-                        }
+                        hisOff = Mathf.Min(hisOff, (runs.HisHand.Palm - runs.HisHand.Target).magnitude);
+                        herOff = Mathf.Min(herOff, (runs.HerHand.Palm - runs.HerHand.Target).magnitude);
+                        if (gesture == RunDirector.Gesture.Signal) contact = Mathf.Min(contact, (runs.HisHand.Right.Tip(0) - runs.HerHand.Right.Tip(0)).magnitude);
+                        if (gesture == RunDirector.Gesture.Token && runs.PropHers != null && runs.PropHis != null)
+                            contact = Mathf.Min(contact, (runs.PropHers.transform.position - runs.PropHis.transform.position).magnitude);
+                        if (gesture == RunDirector.Gesture.TwoHand && runs.HerHand.Left.Ready)
+                            cover = Mathf.Min(cover, (runs.HerHand.Left.Palm - (runs.ShiftMeet + Vector3.up * 0.07f)).magnitude);
+                        printed |= runs.PropPrint != null;
+                        noteGone |= noteHeld && runs.PropNote == null;
                     }
-                    if (i == 6) GameViewShot(shot);
+                    if (i == 14) GameViewShot($"shift-{gesture.ToString().ToLowerInvariant()}.png");
                     yield return 0.05f;
                 }
-                Check(runs.ShiftGesture == gesture && takes && ask.StartsWith(gesture == RunDirector.Gesture.Palm ? "vela.shift.ask.sync." :
-                          gesture == RunDirector.Gesture.FistBump ? "vela.shift.ask.fist." : gesture == RunDirector.Gesture.HighFive ? "vela.shift.ask.five." : "vela.shift.ask.last") &&
-                      gap < (gesture == RunDirector.Gesture.FistBump ? 0.15f : 0.06f) && facing,
-                      $"{what}: a {gesture} (\"{StoryLines.Get(ask)}\"), Shift taking as soon as her hand's out; at the touch the hands come within " +
-                      $"{gap * 100f:0} cm, " + (gesture == RunDirector.Gesture.FistBump ? "knuckles to knuckles (each palm 6 cm behind its fist's front)" : "palm to palm") +
-                      $" (his palm {hisOff * 100f:0} cm off its mark, hers {herOff * 100f:0} cm; the meeting point {runs.ShiftMeet.y - k.transform.position.y:0.00} m up, " +
-                      $"{(runs.HisHand.Shoulder - runs.ShiftMeet).magnitude:0.00} m from his shoulder and {(runs.HerHand.Shoulder - runs.ShiftMeet).magnitude:0.00} m from " +
-                      $"hers; arms {runs.HisHand.Length:0.00} and {runs.HerHand.Length:0.00} m)");
+                runs.ShiftSceneHold(false);
+                bool own = r.ask.Length == 0 || (gesture == r.gesture && ask == r.ask);
+                bool reached = hisOff < 0.03f && herOff < 0.03f;
+                bool touched = gesture switch
+                {
+                    RunDirector.Gesture.Signal => contact < 0.03f,
+                    RunDirector.Gesture.Token => tokenHers && contact < 0.015f,
+                    RunDirector.Gesture.Note or RunDirector.Gesture.LeadCard => noteHeld && noteGone,
+                    RunDirector.Gesture.Thumbprint => orderOut && printed,
+                    RunDirector.Gesture.TwoHand => cover < 0.05f,
+                    _ => true,
+                };
+                Check(own && reached && touched,
+                      $"{r.what}: {gesture} ({(hold ? "held" : "a press")}), \"{StoryLines.Get(ask)}\"; each hand reaches its mark (his {hisOff * 100f:0} cm off, " +
+                      $"hers {herOff * 100f:0} cm)" + (gesture == RunDirector.Gesture.Signal ? $", fingertips {contact * 100f:0} cm apart" :
+                      gesture == RunDirector.Gesture.Token ? $", the halves {contact * 100f:0.0} cm apart" :
+                      gesture == RunDirector.Gesture.Note || gesture == RunDirector.Gesture.LeadCard ? ", the note held by both, then gone into glyphs" :
+                      gesture == RunDirector.Gesture.Thumbprint ? ", the work order slid over and the thumbprint glowing" :
+                      gesture == RunDirector.Gesture.TwoHand ? $", her left hand over both ({cover * 100f:0} cm)" : ""));
                 for (int i = 0; i < 60 && runs.ShiftScene != ""; i++) yield return 0.1f;
                 yield return 0.3f;
             }
+            bool turns(List<RunDirector.Gesture> g, RunDirector.Gesture a, RunDirector.Gesture b) => g.Count == 2 && g[0] != g[1] && (g[0] == a || g[0] == b) && (g[1] == a || g[1] == b);
+            Check(turns(contractGestures, RunDirector.Gesture.FistBump, RunDirector.Gesture.Thumbprint) && turns(tripGestures, RunDirector.Gesture.HighFive, RunDirector.Gesture.LowFive),
+                  $"contract runs and trips take turns, never the last one again: {string.Join(", ", contractGestures)}; {string.Join(", ", tripGestures)}");
             RunDirector.RehearseTouch = 0f;
             Check(runs.DispatchOpen && session.State == RunState.Hub, "each rehearsal ends back at the counter, nothing deployed");
             runs.DispatchClose();
