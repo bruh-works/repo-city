@@ -591,10 +591,19 @@ namespace RepoCity
         /// the map. The shapes themselves are in RealShapes.
         /// </summary>
         public static readonly string[] Shapes = { "Washington Monument", "Sydney Tower", "Burj Khalifa", "CN Tower", "Hoover Tower", "Coit Tower",
-                                                   "Brooklyn Bridge", "Hangzhou Grand Theatre" };
+                                                   "Brooklyn Bridge", "Hangzhou Grand Theatre",
+                                                   // (tier 2 of the Nov 26 evening playtest's, in its order: RealLandmarkShapes.Tier2)
+                                                   "Rogers Centre", "Toronto City Hall", "Lincoln Memorial", "White House", "Jefferson Memorial",
+                                                   "Old Post Office Tower", "ANZAC Bridge", "St Mary's Cathedral", "Manhattan Bridge", "Dubai Opera",
+                                                   "Dubai Fountain", "San Francisco City Hall", "Grace Cathedral", "El Palo Alto", "HP Garage",
+                                                   "Stanford Stadium", "Hangzhou Olympic Sports Expo Centre Stadium" };
         /// <summary>The ones the map models as their own 3D parts (the Nov 26 evening playtest: they read as office towers):
         /// the parts give way to the landmark's real shape, sized from them (RealLandmarkShapes).</summary>
-        static readonly string[] FromParts = { "CN Tower", "Hoover Tower", "Coit Tower", "Brooklyn Bridge", "Hangzhou Grand Theatre" };
+        static readonly string[] FromParts = { "CN Tower", "Hoover Tower", "Coit Tower", "Brooklyn Bridge", "Hangzhou Grand Theatre",
+                                               "Rogers Centre", "Toronto City Hall", "Lincoln Memorial", "White House", "Jefferson Memorial",
+                                               "ANZAC Bridge", "St Mary's Cathedral", "Manhattan Bridge", "Dubai Opera", "Dubai Fountain",
+                                               "San Francisco City Hall", "Grace Cathedral", "El Palo Alto", "HP Garage", "Stanford Stadium",
+                                               "Hangzhou Olympic Sports Expo Centre Stadium" };
 
         // What a landmark built from its parts is built from: where, which way, its legs, its span, its slices.
         sealed class ShapePlan
@@ -602,6 +611,11 @@ namespace RepoCity
             public Vector2 center, u, span;
             public Vector2[] legs;
             public List<(float y, Vector2[] ring)> slices;
+            // (tier 2: its outline, the way its front faces, its foot's height, its half length and half span, its towers'
+            // distance apart and its flèche's place along it)
+            public Vector2[] ring;
+            public Vector2 front;
+            public float foot, hl, hs, towers, fleche;
         }
         readonly Dictionary<string, ShapePlan> plans = new Dictionary<string, ShapePlan>();
 
@@ -626,7 +640,7 @@ namespace RepoCity
                 var at = new Vector2(l.position.x - Origin.x, l.position.z - Origin.z);
                 if (Array.IndexOf(FromParts, l.name) >= 0)
                 {
-                    var made = BuildFromParts(l.name, at, buildings);
+                    var made = BuildFromParts(l.name, at, buildings, landmarks);
                     if (made != null) list.Add(made);
                     continue;
                 }
@@ -647,6 +661,7 @@ namespace RepoCity
                 string was = $"the map's {main.rings[0].Length}-point outline ({main.area:0} m², {main.top:0} m tall; {parts.Count} parts; " +
                              $"repo {main.repo}, door edge {main.doorEdge})";
                 if (l.name == "Washington Monument") ShapeObelisk(main);
+                else if (l.name == "Old Post Office Tower") main.shapeSize = RealLandmarkShapes.PostTowerTop; // (its own outline: a repo's tower, door and all)
                 else ShapeSydneyTower(main, parts);
                 main.shape = l.name;
                 Debug.Log($"Repo City: the {l.name} is built to its real shape: {was} becomes {main.top:0.0} m tall");
@@ -743,7 +758,7 @@ namespace RepoCity
         // A landmark the map models as its own 3D parts (boxes in the window facade that read as office towers): the parts
         // give way (a shaped part isn't drawn as a box: RealCityBuilder), and it's built to its real shape where they were,
         // sized and turned from them (AddShapes, RealLandmarkShapes). Returns the part that stands for it.
-        RealBuilding BuildFromParts(string name, Vector2 at, List<RealBuilding> buildings)
+        RealBuilding BuildFromParts(string name, Vector2 at, List<RealBuilding> buildings, List<RealLandmarks.Landmark> landmarks)
         {
             var plan = new ShapePlan();
             var parts = new List<RealBuilding>();
@@ -813,12 +828,237 @@ namespace RepoCity
                     main.shapeSize = top;
                     break;
                 }
+                // ---- tier 2 ----
+                case "Rogers Centre":
+                {
+                    // The one drum the map draws it as, 86 m tall on its own outline.
+                    main = Holding(at, buildings, 15000f);
+                    if (main == null) break;
+                    var m0 = main;
+                    parts = buildings.FindAll(b => b.shape == null && b.rings.Count > 0 && b.top > 20f && Contains(m0.rings[0], b.center));
+                    plan.center = Centroid(main.rings[0], out _);
+                    plan.ring = main.rings[0];
+                    main.shapeSize = RealLandmarkShapes.RogersTop;
+                    break;
+                }
+                case "Toronto City Hall":
+                    // The council chamber: the map's drum from 13 to 25 m on its column (the towers and the column stay).
+                    main = buildings.Find(b => b.shape == null && b.rings.Count > 0 && b.bottom > 5f && b.area > 1000f && b.area < 3000f && Contains(b.rings[0], at));
+                    if (main == null) break;
+                    parts.Add(main);
+                    plan.center = Centroid(main.rings[0], out _);
+                    plan.foot = main.bottom;
+                    main.shapeSize = RealLandmarkShapes.SaucerTop;
+                    break;
+                case "Lincoln Memorial":
+                case "White House":
+                case "Jefferson Memorial":
+                case "St Mary's Cathedral":
+                case "Grace Cathedral":
+                case "Dubai Opera":
+                {
+                    // Its building: the biggest part from the street holding its point; its pieces: the map's parts inside its
+                    // outline or near its middle (Grace Cathedral's towers and flèche too, just outside it).
+                    main = Holding(at, buildings, 500f, 30f);
+                    if (main == null) break;
+                    var m0 = main;
+                    var c = Centroid(main.rings[0], out _);
+                    float near = name == "White House" ? 22f : name == "Lincoln Memorial" ? 12f : 0f;
+                    parts = buildings.FindAll(b => b.shape == null && b.rings.Count > 0 && (Contains(m0.rings[0], b.center) || (b.center - c).magnitude < near ||
+                                                   (name == "Grace Cathedral" && b.top > 40f && b.area < 150f && (b.center - c).magnitude < 60f)));
+                    var u = name == "White House" || name == "Lincoln Memorial" ? LongestEdge(main.rings[0]) : PrincipalAxis(main.rings[0], c);
+                    var (hl, hs) = Extents(main.rings[0], c, u);
+                    plan.center = c;
+                    plan.u = u;
+                    plan.hl = hl;
+                    plan.hs = hs;
+                    plan.ring = main.rings[0];
+                    if (name == "Jefferson Memorial")
+                    {
+                        // (its middle: its dome's, the tallest of its parts)
+                        RealBuilding dome = null;
+                        foreach (var b in parts) if (dome == null || b.top > dome.top) dome = b;
+                        if (dome != null) plan.center = dome.center;
+                    }
+                    if (name == "St Mary's Cathedral") plan.front = u.y >= 0f ? u : -u; // (north-south: its spires at the south end)
+                    if (name == "Grace Cathedral")
+                    {
+                        var towers = parts.FindAll(b => b.top > 45f && b.top < 60f && b.area < 150f);
+                        var fleche = parts.Find(b => b.top > 60f && b.area < 50f);
+                        var mid = Vector2.zero;
+                        foreach (var tw in towers) mid += tw.center;
+                        plan.front = towers.Count > 0 && Vector2.Dot(mid / towers.Count - c, u) < 0f ? -u : u;
+                        plan.towers = towers.Count == 2 ? (towers[0].center - towers[1].center).magnitude : 19f;
+                        plan.fleche = fleche != null ? Vector2.Dot(fleche.center - c, plan.front) : -hl * 0.2f;
+                    }
+                    if (name == "Dubai Opera")
+                    {
+                        // (its bow to the Burj Khalifa)
+                        var burj = landmarks.Find(x => x.name == "Burj Khalifa");
+                        var to = burj != null ? new Vector2(burj.position.x - Origin.x, burj.position.z - Origin.z) - c : u;
+                        plan.front = to.sqrMagnitude > 1f ? to.normalized : u;
+                    }
+                    main.shapeSize = name == "Lincoln Memorial" ? RealLandmarkShapes.LincolnTop : name == "White House" ? RealLandmarkShapes.WhiteHouseTop
+                                   : name == "Jefferson Memorial" ? RealLandmarkShapes.JeffersonTop : name == "St Mary's Cathedral" ? RealLandmarkShapes.StMarysTop
+                                   : name == "Grace Cathedral" ? RealLandmarkShapes.GraceTop : RealLandmarkShapes.OperaTop;
+                    break;
+                }
+                case "Manhattan Bridge":
+                    // Its two towers: 90 to 115 m tall, 150 to 400 m², the main span apart.
+                    parts = buildings.FindAll(b => b.shape == null && b.rings.Count > 0 && b.top > 90f && b.top < 115f && b.area > 150f && b.area < 400f &&
+                                                   (b.center - at).magnitude < 600f);
+                    if (parts.Count != 2 || (parts[1].center - parts[0].center).magnitude < 400f || (parts[1].center - parts[0].center).magnitude > 500f)
+                    {
+                        Debug.LogWarning($"Repo City: the Manhattan Bridge's towers: {parts.Count} found");
+                        parts.Clear();
+                        break;
+                    }
+                    main = parts[0];
+                    plan.center = parts[0].center;
+                    plan.span = parts[1].center - parts[0].center;
+                    main.shapeSize = RealLandmarkShapes.ManhattanTop;
+                    break;
+                case "ANZAC Bridge":
+                {
+                    // Nothing of it in the map but its road: along that, its main span either side of its point.
+                    var way = RoadWay(at, 80f, 10f);
+                    if (way == Vector2.zero) way = Vector2.right;
+                    plan.span = way * RealLandmarkShapes.AnzacSpan;
+                    return StandIn(name, at - way * (RealLandmarkShapes.AnzacSpan * 0.5f), RealLandmarkShapes.AnzacTop, plan);
+                }
+                case "Dubai Fountain":
+                {
+                    // In the lake, broadside to the Burj Khalifa.
+                    var burj = landmarks.Find(x => x.name == "Burj Khalifa");
+                    var to = burj != null ? new Vector2(burj.position.x - Origin.x, burj.position.z - Origin.z) - at : Vector2.up;
+                    plan.u = to.sqrMagnitude > 1f ? new Vector2(-to.y, to.x).normalized : Vector2.right;
+                    return StandIn(name, at, RealLandmarkShapes.FountainTop, plan);
+                }
+                case "El Palo Alto":
+                    return StandIn(name, at, RealLandmarkShapes.RedwoodTop, plan);
+                case "HP Garage":
+                    // Its door to the nearest street.
+                    plan.front = NearestRoad(at, 80f, out var road) && (road - at).sqrMagnitude > 1f ? (road - at).normalized : Vector2.up;
+                    return StandIn(name, at, RealLandmarkShapes.GarageTop, plan);
+                case "San Francisco City Hall":
+                    // Its dome: the map's stack of drums over its block (from 32 m up, each under 1,400 m²); the block stays.
+                    parts = buildings.FindAll(b => b.shape == null && b.rings.Count > 0 && b.bottom > 31.5f && b.area < 1400f && (b.center - at).magnitude < 25f);
+                    if (parts.Count == 0) break;
+                    parts.Sort((x, y) => x.bottom.CompareTo(y.bottom));
+                    main = parts[0];
+                    plan.center = main.center;
+                    plan.foot = main.bottom;
+                    main.shapeSize = RealLandmarkShapes.CityHallTop;
+                    break;
+                case "Stanford Stadium":
+                {
+                    // Its bowl: the biggest part holding its point, and every part inside it.
+                    main = Holding(at, buildings, 20000f);
+                    if (main == null) break;
+                    var m0 = main;
+                    parts = buildings.FindAll(b => b.shape == null && b.rings.Count > 0 && Contains(m0.rings[0], b.center));
+                    plan.center = Centroid(main.rings[0], out _);
+                    plan.ring = main.rings[0];
+                    plan.u = PrincipalAxis(main.rings[0], plan.center);
+                    main.shapeSize = RealLandmarkShapes.StadiumTop;
+                    break;
+                }
+                case "Hangzhou Olympic Sports Expo Centre Stadium":
+                {
+                    // Its footprint: the map's base under it all, 331 by 278 m (it stays); its stands' parts give way to the bowl.
+                    var foot = Holding(at, buildings, 40000f);
+                    if (foot == null) break;
+                    var c = Centroid(foot.rings[0], out _);
+                    foreach (var s in buildings.FindAll(x => x != foot && x.shape == null && x.rings.Count > 0 && x.bottom > 1f && Contains(foot.rings[0], x.center)))
+                        s.shape = name;
+                    plan.ring = foot.rings[0];
+                    plan.u = PrincipalAxis(foot.rings[0], c);
+                    return StandIn(name, c, RealLandmarkShapes.LotusTop, plan);
+                }
             }
             if (main == null || parts.Count == 0) { Debug.LogWarning($"Repo City: the map has no parts of the {name} to build its shape from"); return null; }
             foreach (var b in parts) b.shape = name;
             plans[name] = plan;
             Debug.Log($"Repo City: the {name} is built to its real shape in place of the map's {parts.Count} parts (to {main.shapeSize:0.0} m)");
             return main;
+        }
+
+        // The biggest part from the street holding a point (at least <minArea>), or, with a reach, the nearest such part's
+        // whose middle is within it; never one already shaped.
+        static RealBuilding Holding(Vector2 at, List<RealBuilding> buildings, float minArea, float reach = 0f)
+        {
+            RealBuilding best = null;
+            foreach (var b in buildings)
+                if (b.shape == null && b.rings.Count > 0 && b.bottom < 1f && b.area >= minArea && Contains(b.rings[0], at) && (best == null || b.area > best.area)) best = b;
+            if (best != null || reach <= 0f) return best;
+            float d = reach;
+            foreach (var b in buildings)
+                if (b.shape == null && b.rings.Count > 0 && b.bottom < 1f && b.area >= minArea && (b.center - at).magnitude < d) { d = (b.center - at).magnitude; best = b; }
+            return best;
+        }
+
+        // An outline's half extents along <u> and across it, round <center>.
+        static (float along, float across) Extents(Vector2[] ring, Vector2 center, Vector2 u)
+        {
+            var v = new Vector2(-u.y, u.x);
+            float a = 0f, b = 0f;
+            foreach (var q in ring) { a = Mathf.Max(a, Mathf.Abs(Vector2.Dot(q - center, u))); b = Mathf.Max(b, Mathf.Abs(Vector2.Dot(q - center, v))); }
+            return (a, b);
+        }
+
+        // The way the widest road near a point runs (its nearest segment within <reach>, at least <minWidth> wide), or zero.
+        Vector2 RoadWay(Vector2 at, float reach, float minWidth)
+        {
+            var way = Vector2.zero;
+            float best = reach, widest = minWidth;
+            foreach (var r in Roads)
+            {
+                if (r.points == null || r.width < widest - 0.01f) continue;
+                for (int i = 0; i + 1 < r.points.Length; i++)
+                {
+                    float d = SegmentDistance(at, r.points[i], r.points[i + 1], out _);
+                    if (d < best || (r.width > widest + 0.01f && d < reach)) { best = d; widest = r.width; way = (r.points[i + 1] - r.points[i]).normalized; }
+                }
+            }
+            return way;
+        }
+
+        // The nearest point on any road within <reach>.
+        bool NearestRoad(Vector2 at, float reach, out Vector2 point)
+        {
+            point = at;
+            float best = reach;
+            foreach (var r in Roads)
+            {
+                if (r.points == null) continue;
+                for (int i = 0; i + 1 < r.points.Length; i++)
+                {
+                    float d = SegmentDistance(at, r.points[i], r.points[i + 1], out var q);
+                    if (d < best) { best = d; point = q; }
+                }
+            }
+            return best < reach;
+        }
+
+        static float SegmentDistance(Vector2 p, Vector2 a, Vector2 b, out Vector2 nearest)
+        {
+            var ab = b - a;
+            float f = ab.sqrMagnitude > 1e-6f ? Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude) : 0f;
+            nearest = a + ab * f;
+            return (p - nearest).magnitude;
+        }
+
+        // A landmark built where the map has nothing that stands for it (a tree, a fountain, a bridge on its road; the Big
+        // Lotus over its base): a stand-in for AddShapes only, never in the city's buildings (nothing of it is drawn as a
+        // box; nothing moves).
+        RealBuilding StandIn(string name, Vector2 at, float top, ShapePlan plan)
+        {
+            var s = new RealBuilding { bottom = 0f, top = top, center = at, shape = name, shapeSize = top, tile = -1 };
+            s.rings.Add(new[] { at + new Vector2(1f, 1f), at + new Vector2(-1f, 1f), at + new Vector2(-1f, -1f), at + new Vector2(1f, -1f) });
+            plan.center = at;
+            plans[name] = plan;
+            Debug.Log($"Repo City: the {name} is built to its real shape at ({at.x:0}, {at.y:0}), to {top:0.0} m");
+            return s;
         }
 
         // An outline's longest edge's way (flat, normalized).
@@ -987,6 +1227,7 @@ namespace RepoCity
                     foreach (var q in theatre.slices[0].ring) wide = Mathf.Max(wide, (q - theatre.center).magnitude * 2f);
                     Shaped.Add((b.shape, b.shapeSize, wide, go));
                 }
+                else if (AddTier2(b, glow)) { }
                 else
                 {
                     // The spire's last stretch, from the tallest part's roof to the tip, over that part's middle.
@@ -998,6 +1239,128 @@ namespace RepoCity
                     Shaped.Add((b.shape, b.shapeSize, half * 2f, go));
                 }
             }
+        }
+
+        // Tier 2's shapes (RealLandmarkShapes.Tier2): each built where its plan puts it, a collider of its own mesh (the
+        // tree: its trunk; the fountain: none), its code skin. False for a shape that isn't one of them.
+        bool AddTier2(RealBuilding b, Material glow)
+        {
+            plans.TryGetValue(b.shape, out var p);
+            if (p == null && b.shape != "Old Post Office Tower") return false;
+            Mesh mesh;
+            var at = p != null ? p.center : b.center;
+            float top, wide;
+            var cell = new Vector2(0.32f, 0.45f);
+            switch (b.shape)
+            {
+                case "Rogers Centre":
+                    mesh = RealLandmarkShapes.RogersCentre(p.ring, p.center, Vector2.up);
+                    top = RealLandmarkShapes.RogersTop;
+                    wide = Extents(p.ring, p.center, Vector2.right).along * 2f;
+                    cell = new Vector2(0.8f, 1.12f);
+                    break;
+                case "Toronto City Hall":
+                    mesh = RealLandmarkShapes.CouncilSaucer(p.foot);
+                    top = RealLandmarkShapes.SaucerTop;
+                    wide = RealLandmarkShapes.SaucerRadius * 2f;
+                    break;
+                case "Lincoln Memorial":
+                    mesh = RealLandmarkShapes.LincolnMemorial(p.u, Vector2.right);
+                    top = RealLandmarkShapes.LincolnTop;
+                    wide = 61.5f;
+                    break;
+                case "White House":
+                    mesh = RealLandmarkShapes.WhiteHouse(p.u, Vector2.up);
+                    top = RealLandmarkShapes.WhiteHouseTop;
+                    wide = 51.2f;
+                    break;
+                case "Jefferson Memorial":
+                    mesh = RealLandmarkShapes.JeffersonMemorial(Vector2.up);
+                    top = RealLandmarkShapes.JeffersonTop;
+                    wide = (RealLandmarkShapes.JeffersonRadius + 9f) * 2f;
+                    break;
+                case "Old Post Office Tower":
+                {
+                    var u = LongestEdge(b.rings[0]);
+                    var (hu, hv) = Extents(b.rings[0], b.center, u);
+                    mesh = RealLandmarkShapes.PostOfficeTower(u, hu, hv);
+                    top = RealLandmarkShapes.PostTowerTop;
+                    wide = hu * 2f;
+                    cell = new Vector2(0.36f, 0.5f);
+                    break;
+                }
+                case "ANZAC Bridge":
+                    mesh = RealLandmarkShapes.AnzacBridge(p.span);
+                    top = RealLandmarkShapes.AnzacTop;
+                    wide = 32.2f;
+                    cell = new Vector2(0.55f, 0.77f);
+                    break;
+                case "St Mary's Cathedral":
+                    mesh = RealLandmarkShapes.StMarysCathedral(p.front, p.hl, p.hs);
+                    top = RealLandmarkShapes.StMarysTop;
+                    wide = p.hl * 2f;
+                    break;
+                case "Manhattan Bridge":
+                    mesh = RealLandmarkShapes.ManhattanBridge(p.span);
+                    top = RealLandmarkShapes.ManhattanTop;
+                    wide = 37f;
+                    cell = new Vector2(0.55f, 0.77f);
+                    break;
+                case "Dubai Opera":
+                    mesh = RealLandmarkShapes.DubaiOpera(p.ring, p.center, p.front);
+                    top = RealLandmarkShapes.OperaTop;
+                    wide = p.hl * 2f;
+                    break;
+                case "Dubai Fountain":
+                    mesh = RealLandmarkShapes.DubaiFountain(p.u);
+                    top = RealLandmarkShapes.FountainTop;
+                    wide = 275f;
+                    break;
+                case "San Francisco City Hall":
+                    mesh = RealLandmarkShapes.CityHallDome(p.foot);
+                    top = RealLandmarkShapes.CityHallTop;
+                    wide = RealLandmarkShapes.CityHallDomeRadius * 2f;
+                    break;
+                case "Grace Cathedral":
+                    mesh = RealLandmarkShapes.GraceCathedral(p.front, p.hl, p.hs, p.towers, p.fleche);
+                    top = RealLandmarkShapes.GraceTop;
+                    wide = p.hl * 2f;
+                    break;
+                case "El Palo Alto":
+                    mesh = RealLandmarkShapes.ElPaloAlto();
+                    top = RealLandmarkShapes.RedwoodTop;
+                    wide = 2.3f;
+                    cell = new Vector2(0.14f, 0.2f);
+                    break;
+                case "HP Garage":
+                    mesh = RealLandmarkShapes.HPGarage(p.front);
+                    top = RealLandmarkShapes.GarageTop;
+                    wide = 3.7f;
+                    cell = new Vector2(0.14f, 0.2f);
+                    break;
+                case "Stanford Stadium":
+                    mesh = RealLandmarkShapes.StanfordStadium(p.ring, p.center, p.u, Vector2.left);
+                    top = RealLandmarkShapes.StadiumTop;
+                    wide = Extents(p.ring, p.center, p.u).along * 2f;
+                    cell = new Vector2(0.8f, 1.12f);
+                    break;
+                case "Hangzhou Olympic Sports Expo Centre Stadium":
+                    mesh = RealLandmarkShapes.BigLotus(p.ring, p.center, p.u);
+                    top = RealLandmarkShapes.LotusTop;
+                    wide = Extents(p.ring, p.center, p.u).along * 2f;
+                    cell = new Vector2(0.8f, 1.12f);
+                    break;
+                default:
+                    return false;
+            }
+            var go = Shape(b.shape, new Vector3(at.x, 0f, at.y), mesh, glow, 2);
+            // (no collider for the fountain's water, nor for the ANZAC Bridge: the map's road runs on the water where its deck is,
+            // so its pylons' feet would stand in the road)
+            if (b.shape == "El Palo Alto") Solid(go, "Trunk", RealShapes.Prism("El Palo Alto's trunk", 1.15f, 0f, 24f, 7));
+            else if (b.shape != "Dubai Fountain" && b.shape != "ANZAC Bridge") go.AddComponent<MeshCollider>().sharedMesh = mesh;
+            if (b.shape != "Dubai Fountain") Skin(go, mesh, cell);
+            Shaped.Add((b.shape, top, wide, go));
+            return true;
         }
 
         GameObject Shape(string name, Vector3 at, Mesh mesh, Material glow, int parts)

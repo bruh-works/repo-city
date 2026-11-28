@@ -12,7 +12,7 @@ namespace RepoCity
     /// middle at the street (x east, z north, y up). Part 0 wears the code skin; the others glow (lit windows and arches, the
     /// deck's lights, a warning light).
     /// </summary>
-    public static class RealLandmarkShapes
+    public static partial class RealLandmarkShapes
     {
         static Color Stone => RealShapes.StoneUpper;
         static Color Lit => RealShapes.WindowLit;
