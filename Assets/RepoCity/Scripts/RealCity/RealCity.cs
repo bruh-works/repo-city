@@ -590,7 +590,20 @@ namespace RepoCity
         /// its door and interior, its beam and label, its collisions, the Overwriters' paths around it and its place on
         /// the map. The shapes themselves are in RealShapes.
         /// </summary>
-        public static readonly string[] Shapes = { "Washington Monument", "Sydney Tower", "Burj Khalifa" };
+        public static readonly string[] Shapes = { "Washington Monument", "Sydney Tower", "Burj Khalifa", "CN Tower", "Hoover Tower", "Coit Tower",
+                                                   "Brooklyn Bridge", "Hangzhou Grand Theatre" };
+        /// <summary>The ones the map models as their own 3D parts (the Nov 26 evening playtest: they read as office towers):
+        /// the parts give way to the landmark's real shape, sized from them (RealLandmarkShapes).</summary>
+        static readonly string[] FromParts = { "CN Tower", "Hoover Tower", "Coit Tower", "Brooklyn Bridge", "Hangzhou Grand Theatre" };
+
+        // What a landmark built from its parts is built from: where, which way, its legs, its span, its slices.
+        sealed class ShapePlan
+        {
+            public Vector2 center, u, span;
+            public Vector2[] legs;
+            public List<(float y, Vector2[] ring)> slices;
+        }
+        readonly Dictionary<string, ShapePlan> plans = new Dictionary<string, ShapePlan>();
 
         /// <summary>For tests: each landmark built to its own shape: its name, its top and its width at the street (m), and
         /// its object (null for one drawn by its own map parts, the Burj Khalifa).</summary>
@@ -606,10 +619,17 @@ namespace RepoCity
         {
             var list = new List<RealBuilding>();
             Shaped.Clear();
+            plans.Clear();
             foreach (var l in landmarks)
             {
                 if (Array.IndexOf(Shapes, l.name) < 0) continue;
                 var at = new Vector2(l.position.x - Origin.x, l.position.z - Origin.z);
+                if (Array.IndexOf(FromParts, l.name) >= 0)
+                {
+                    var made = BuildFromParts(l.name, at, buildings);
+                    if (made != null) list.Add(made);
+                    continue;
+                }
                 if (l.name == "Burj Khalifa")
                 {
                     var tower = ShapeFromParts(l.name, at, buildings);
@@ -720,6 +740,109 @@ namespace RepoCity
             return tallest;
         }
 
+        // A landmark the map models as its own 3D parts (boxes in the window facade that read as office towers): the parts
+        // give way (a shaped part isn't drawn as a box: RealCityBuilder), and it's built to its real shape where they were,
+        // sized and turned from them (AddShapes, RealLandmarkShapes). Returns the part that stands for it.
+        RealBuilding BuildFromParts(string name, Vector2 at, List<RealBuilding> buildings)
+        {
+            var plan = new ShapePlan();
+            var parts = new List<RealBuilding>();
+            RealBuilding main = null;
+            switch (name)
+            {
+                case "CN Tower":
+                {
+                    // Everything over 100 m tall within 25 m of its label: the core, the legs, the pod's pieces, the shaft,
+                    // the SkyPod, the antenna's steps (the low buildings round its foot stay).
+                    parts = buildings.FindAll(b => b.shape == null && b.rings.Count > 0 && (b.center - at).magnitude < 25f && b.top > 100f);
+                    main = parts.Find(b => b.bottom < 1f && b.area > 150f && b.area < 600f && b.top > 400f);
+                    if (main == null) break;
+                    var core = main;
+                    var legs = parts.FindAll(b => b != core && b.bottom < 1f && b.top > 250f && b.top < 350f && b.area > 50f);
+                    plan.legs = legs.Count == 3 ? legs.ConvertAll(b => b.center - core.center).ToArray()
+                                                : new[] { new Vector2(0.29f, -0.96f), new Vector2(-0.96f, 0.27f), new Vector2(0.76f, 0.65f) }; // (Toronto's)
+                    plan.center = main.center;
+                    main.shapeSize = RealLandmarkShapes.CNTop;
+                    break;
+                }
+                case "Hoover Tower":
+                    // Its tower's parts over 50 m (the shaft, the belfry, the drum, the lantern; the wings at its foot stay).
+                    parts = buildings.FindAll(b => b.shape == null && b.rings.Count > 0 && (b.center - at).magnitude < 4f && b.top > 50f);
+                    main = parts.Find(b => b.top > 60f && b.top < 70f) ?? (parts.Count > 0 ? parts[0] : null);
+                    if (main == null) break;
+                    plan.center = main.center;
+                    plan.u = LongestEdge(main.rings[0]);
+                    main.shapeSize = RealLandmarkShapes.HooverTop;
+                    break;
+                case "Coit Tower":
+                    // Its column's parts (over 30 m; the lobby and the terrace at its foot stay).
+                    parts = buildings.FindAll(b => b.shape == null && b.rings.Count > 0 && (b.center - at).magnitude < 4f && b.top > 30f);
+                    main = parts.Find(b => b.top > 40f && b.top < 55f) ?? (parts.Count > 0 ? parts[0] : null);
+                    if (main == null) break;
+                    plan.center = main.center;
+                    main.shapeSize = RealLandmarkShapes.CoitTop;
+                    break;
+                case "Brooklyn Bridge":
+                    // Its two towers: 70 to 100 m tall, 300 to 700 m², either side of its label over the river, the main span
+                    // apart.
+                    parts = buildings.FindAll(b => b.shape == null && b.rings.Count > 0 && b.top > 70f && b.top < 100f && b.area > 300f && b.area < 700f &&
+                                                   (b.center - at).magnitude < 600f);
+                    if (parts.Count != 2 || (parts[1].center - parts[0].center).magnitude < 400f || (parts[1].center - parts[0].center).magnitude > 560f)
+                    {
+                        Debug.LogWarning($"Repo City: the Brooklyn Bridge's towers: {parts.Count} found");
+                        parts.Clear();
+                        break;
+                    }
+                    main = parts[0];
+                    plan.center = parts[0].center;
+                    plan.span = parts[1].center - parts[0].center;
+                    main.shapeSize = RealLandmarkShapes.BridgeTop;
+                    break;
+                case "Hangzhou Grand Theatre":
+                {
+                    // Its shell's slices: off the ground (from 3 m up), big, within 60 m of its label (its base stays).
+                    parts = buildings.FindAll(b => b.shape == null && b.rings.Count > 0 && b.bottom >= 2.5f && b.area > 1000f && (b.center - at).magnitude < 60f);
+                    if (parts.Count < 3) { parts.Clear(); break; }
+                    parts.Sort((x, y) => x.bottom.CompareTo(y.bottom));
+                    main = parts[0];
+                    plan.center = main.center;
+                    plan.u = PrincipalAxis(main.rings[0], main.center);
+                    plan.slices = parts.ConvertAll(b => (b.bottom, b.rings[0]));
+                    float top = 0f;
+                    foreach (var b in parts) top = Mathf.Max(top, b.top);
+                    main.shapeSize = top;
+                    break;
+                }
+            }
+            if (main == null || parts.Count == 0) { Debug.LogWarning($"Repo City: the map has no parts of the {name} to build its shape from"); return null; }
+            foreach (var b in parts) b.shape = name;
+            plans[name] = plan;
+            Debug.Log($"Repo City: the {name} is built to its real shape in place of the map's {parts.Count} parts (to {main.shapeSize:0.0} m)");
+            return main;
+        }
+
+        // An outline's longest edge's way (flat, normalized).
+        static Vector2 LongestEdge(Vector2[] ring)
+        {
+            var u = Vector2.right;
+            float longest = 0f;
+            for (int i = 0; i < ring.Length; i++)
+            {
+                var e = ring[(i + 1) % ring.Length] - ring[i];
+                if (e.magnitude > longest) { longest = e.magnitude; u = e.normalized; }
+            }
+            return u;
+        }
+
+        // An outline's long way: the principal axis of its points round <center>.
+        static Vector2 PrincipalAxis(Vector2[] ring, Vector2 center)
+        {
+            double sxx = 0, syy = 0, sxy = 0;
+            foreach (var q in ring) { var d = q - center; sxx += d.x * d.x; syy += d.y * d.y; sxy += d.x * d.y; }
+            float a = 0.5f * Mathf.Atan2(2f * (float)sxy, (float)(sxx - syy));
+            return new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+        }
+
         // A building's new footprint, wound the way its old outline was (its walls face out the same way); its door on the
         // new edge that faces most nearly the way the old door did.
         static void Refoot(RealBuilding b, Vector2[] ring, float oldSigned)
@@ -802,6 +925,67 @@ namespace RepoCity
                     Solid(go, "Turret", RealShapes.Prism("Sydney Tower turret", b.shapeSize, RealShapes.SydneyTurretBottom, RealShapes.SydneyTurretRoof));
                     Skin(go, mesh, new Vector2(0.4f, 0.56f));
                     Shaped.Add((b.shape, RealShapes.SydneyTop, RealShapes.SydneyShaft, go));
+                }
+                else if (b.shape == "CN Tower" && plans.TryGetValue(b.shape, out var cn))
+                {
+                    var mesh = RealLandmarkShapes.CNTower(cn.legs);
+                    var go = Shape(b.shape, new Vector3(cn.center.x, 0f, cn.center.y), mesh, glow, 3);
+                    Solid(go, "Core", RealShapes.Prism("CN Tower core", 10.5f, 0f, 440f, 6));
+                    for (int i = 0; i < cn.legs.Length; i++)
+                    {
+                        var d = cn.legs[i].normalized;
+                        Solid(go, $"Leg {i}", RealLandmarkShapes.SolidBox($"CN Tower leg {i}", d * 17f, d, new Vector2(-d.y, d.x), 11f, 4.5f, 0f, 120f));
+                    }
+                    Solid(go, "Pod", RealShapes.Prism("CN Tower pod", RealLandmarkShapes.CNPodWidest, RealLandmarkShapes.CNPodBottom, RealLandmarkShapes.CNPodTop));
+                    Skin(go, mesh, new Vector2(1.6f, 2.24f));
+                    Shaped.Add((b.shape, RealLandmarkShapes.CNTop, 56f, go));
+                }
+                else if (b.shape == "Hoover Tower" && plans.TryGetValue(b.shape, out var hoover))
+                {
+                    var mesh = RealLandmarkShapes.HooverTower(hoover.u);
+                    var go = Shape(b.shape, new Vector3(hoover.center.x, 0f, hoover.center.y), mesh, glow, 3);
+                    var v = new Vector2(-hoover.u.y, hoover.u.x);
+                    float h = RealLandmarkShapes.HooverShaft * 0.5f;
+                    Solid(go, "Shaft", RealLandmarkShapes.SolidBox("Hoover Tower shaft", Vector2.zero, hoover.u.normalized, v.normalized, h, h, 0f, 65f));
+                    Solid(go, "Belfry", RealShapes.Prism("Hoover Tower belfry", RealLandmarkShapes.HooverBelfry * 0.54f, 65f, 81f, 8));
+                    Skin(go, mesh, new Vector2(0.6f, 0.84f));
+                    Shaped.Add((b.shape, RealLandmarkShapes.HooverTop, RealLandmarkShapes.HooverShaft, go));
+                }
+                else if (b.shape == "Coit Tower" && plans.TryGetValue(b.shape, out var coit))
+                {
+                    var mesh = RealLandmarkShapes.CoitTower();
+                    var go = Shape(b.shape, new Vector3(coit.center.x, 0f, coit.center.y), mesh, glow, 2);
+                    Solid(go, "Column", RealShapes.Prism("Coit Tower column", RealLandmarkShapes.CoitRadius, 0f, RealLandmarkShapes.CoitTop));
+                    Skin(go, mesh, new Vector2(0.45f, 0.63f));
+                    Shaped.Add((b.shape, RealLandmarkShapes.CoitTop, RealLandmarkShapes.CoitRadius * 2f, go));
+                }
+                else if (b.shape == "Brooklyn Bridge" && plans.TryGetValue(b.shape, out var bridge))
+                {
+                    var mesh = RealLandmarkShapes.BrooklynBridge(bridge.span);
+                    var go = Shape(b.shape, new Vector3(bridge.center.x, 0f, bridge.center.y), mesh, glow, 2);
+                    var along = bridge.span.normalized;
+                    var across = new Vector2(-along.y, along.x);
+                    foreach (var (tower, at0) in new[] { ("near", Vector2.zero), ("far", bridge.span) })
+                    {
+                        Solid(go, $"Tower ({tower}) base", RealLandmarkShapes.SolidBox("Bridge tower base", at0, across, along, 21.5f, 8.5f, 0f, 36f));
+                        Solid(go, $"Tower ({tower}) middle pier", RealLandmarkShapes.SolidBox("Bridge pier", at0, across, along, 3.7f, 8.5f, 36f, 84f));
+                        Solid(go, $"Tower ({tower}) top", RealLandmarkShapes.SolidBox("Bridge tower top", at0, across, along, 21.9f, 8.9f, 73f, 84f));
+                        foreach (float s in new[] { 1f, -1f })
+                            Solid(go, $"Tower ({tower}) outer pier", RealLandmarkShapes.SolidBox("Bridge pier", at0 + across * (17.7f * s), across, along, 3.8f, 8.5f, 36f, 84f));
+                    }
+                    Skin(go, mesh, new Vector2(1.1f, 1.54f));
+                    Shaped.Add((b.shape, RealLandmarkShapes.BridgeTop, 43f, go));
+                }
+                else if (b.shape == "Hangzhou Grand Theatre" && plans.TryGetValue(b.shape, out var theatre))
+                {
+                    var mesh = RealLandmarkShapes.Loft(theatre.slices, theatre.center, theatre.u, b.shapeSize);
+                    var go = Shape(b.shape, new Vector3(theatre.center.x, 0f, theatre.center.y), mesh, glow, 2);
+                    var solid = go.AddComponent<MeshCollider>(); // (the shell itself: a crescent isn't convex)
+                    solid.sharedMesh = mesh;
+                    Skin(go, mesh, new Vector2(1.4f, 1.96f));
+                    float wide = 0f;
+                    foreach (var q in theatre.slices[0].ring) wide = Mathf.Max(wide, (q - theatre.center).magnitude * 2f);
+                    Shaped.Add((b.shape, b.shapeSize, wide, go));
                 }
                 else
                 {

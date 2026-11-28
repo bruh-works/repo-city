@@ -3455,6 +3455,46 @@ namespace RepoCity.EditorTools
                 detail = $"its wings step back: straight down round its spire, the tower is met at {steps.Count} different heights " +
                          $"({heights.Count} hits, highest {highest:0} m)";
             }
+            else if (name == "CN Tower")
+            {
+                // (the Nov 26 evening playtest's landmarks, from here: in place of the map's parts)
+                var far = at + Vector3.right * 60f;
+                float pod = Side(RealLandmarkShapes.CNLookOut, far), core = Side(250f, far);
+                ok = Mathf.Abs(pod - RealLandmarkShapes.CNPodWidest) < 1.5f && core > 7.5f && core < 11.5f;
+                detail = $"its main pod {pod * 2f:0.0} m across at the LookOut ({RealLandmarkShapes.CNLookOut:0} m), its core {core * 2f:0.0} m across at 250 m";
+            }
+            else if (name == "Hoover Tower")
+            {
+                var far = at + Vector3.right * 60f;
+                float shaft = Side(30f, far), belfry = Side(70f, far);
+                ok = shaft > 9f && shaft < 13.6f && belfry > 6.6f && belfry < 8f;
+                detail = $"its square shaft {shaft * 2f:0.0} m across at 30 m (as the ray meets it), its octagonal belfry {belfry * 2f:0.0} m across at 70 m";
+            }
+            else if (name == "Coit Tower")
+            {
+                var far = at + Vector3.right * 60f;
+                float column = Side(30f, far), arcade = Side(56f, far);
+                ok = column > 4.7f && column < 5.7f && arcade > 4.8f && arcade < 5.6f;
+                detail = $"its fluted column {column * 2f:0.0} m across at 30 m, its arcade {arcade * 2f:0.0} m across at 56 m";
+            }
+            else if (name == "Brooklyn Bridge")
+            {
+                // The far tower's base solid gives the span; through an arch at 50 m nothing's met, the middle pier is.
+                var far = shaped.shape.transform.Find("Tower (far) base")?.GetComponent<MeshCollider>()?.sharedMesh;
+                var span = Vector3.zero;
+                if (far != null) { foreach (var q in far.vertices) span += q; span /= far.vertexCount; span.y = 0f; }
+                var along = span.sqrMagnitude > 1f ? span.normalized : Vector3.forward;
+                var across = new Vector3(-along.z, 0f, along.x);
+                bool Through(float x) => !Physics.Raycast(at + across * x - along * 30f + Vector3.up * 50f, along, 60f);
+                bool archOpen = Through(8.8f) && Through(-8.8f), pierSolid = !Through(0f);
+                ok = archOpen && pierSolid && span.magnitude > 450f && span.magnitude < 520f;
+                detail = $"its towers {span.magnitude:0} m apart, the arches open through them at 50 m ({archOpen}) between solid piers ({pierSolid})";
+            }
+            else if (name == "Hangzhou Grand Theatre")
+            {
+                ok = shaped.shape != null && shaped.shape.GetComponent<MeshCollider>() != null;
+                detail = $"its crescent shell lofted through the map's slices, {shaped.baseWidth:0} m across at its foot";
+            }
             else
             {
                 ok = true;
@@ -3462,10 +3502,14 @@ namespace RepoCity.EditorTools
             }
             int repo = l.towerRepo;
             float doorAway = repo >= 0 && real.TryDoor(repo, out var d0) ? Flat(d0.position - at) : -1f;
-            bool door = doorAway >= 0f && doorAway < (name == "Sydney Tower" ? 4.5f : 120f);
-            Check(ok && Mathf.Abs(tip - top) <= 1f && door,
-                  $"{name} is built to its real shape: its top {tip:0.0} m up (real {top:0} m), {detail}; its repo's door at its foot " +
-                  $"({(repo >= 0 ? game.city.City.repos[repo].id : "no repo")}, {doorAway:0.0} m from its middle)");
+            bool door = repo < 0 || (doorAway >= 0f && doorAway < (name == "Sydney Tower" ? 4.5f : 120f)); // (no repo: no door to be at its foot)
+            // Its triangles (the spec of the Nov 26 evening playtest: about 3,000 for a tier 1 landmark, the five built for it).
+            int tris = filter != null ? filter.sharedMesh.triangles.Length / 3 : -1;
+            bool tier1 = name is "CN Tower" or "Hoover Tower" or "Coit Tower" or "Brooklyn Bridge" or "Hangzhou Grand Theatre";
+            bool budget = !tier1 || (tris > 0 && tris <= 3300);
+            Check(ok && Mathf.Abs(tip - top) <= 1f && door && budget,
+                  $"{name} is built to its real shape: its top {tip:0.0} m up (real {top:0} m), {detail}; {tris} triangles{(tier1 ? " (budget: about 3,000)" : "")}; " +
+                  (repo >= 0 ? $"its repo's door at its foot ({game.city.City.repos[repo].id}, {doorAway:0.0} m from its middle)" : "no repo of its own, so no door"));
             var cam = Camera.main;
             var rig = cam.GetComponent<ThirdPersonCamera>();
             player.enabled = false;
@@ -3832,6 +3876,81 @@ namespace RepoCity.EditorTools
             menu.AnswerReturn(true);
             for (int i = 0; i < 160 && (game.InRealCity || player.Frozen || session.State != RunState.Hub); i++) yield return 0.25f;
             runs.DismissScreen();
+        }
+
+        // A look at what the map has where a landmark's label is (the Nov 26 evening playtest, item 2: build the landmarks
+        // themselves): the buildings holding its point, the tallest near it, and, for a bridge, the tall slender parts along
+        // the river near it (its towers).
+        static IEnumerator LandmarkProbe(RepoCityGame game, PlayerController player)
+        {
+            var real = game.Real;
+            RealCity.KeepParts = true;
+            foreach (var (slug, name) in new[] { ("toronto", "CN Tower"), ("palo-alto", "Hoover Tower"), ("san-francisco", "Coit Tower"),
+                                                 ("new-york-city", "Brooklyn Bridge"), ("hangzhou", "Hangzhou Grand Theatre") })
+            {
+                var entry = Array.Find(real.Index.cities, c => c.slug == slug);
+                game.StartCoroutine(game.Travel(entry));
+                for (int i = 0; i < 200 && (!game.InRealCity || player.Frozen || real.Manifest?.slug != slug); i++) yield return 0.25f;
+                yield return 1f;
+                var l = real.Landmarks?.Landmarks.Find(x => x.name == name);
+                if (l == null) { Check(false, $"{name}: no label"); continue; }
+                var p = new Vector2(l.position.x - RealCity.Origin.x, l.position.z - RealCity.Origin.z);
+                string Describe(RealBuilding b)
+                {
+                    var r = b.rings[0];
+                    Vector2 min = r[0], max = r[0];
+                    foreach (var q in r) { min = Vector2.Min(min, q); max = Vector2.Max(max, q); }
+                    float longest = 0f, angle = 0f;
+                    for (int i = 0; i < r.Length; i++) { var e = r[(i + 1) % r.Length] - r[i]; if (e.magnitude > longest) { longest = e.magnitude; angle = Mathf.Atan2(e.y, e.x) * Mathf.Rad2Deg; } }
+                    return $"{(b.repo >= 0 ? game.city.City.repos[b.repo].id : "building")} {b.area:0} m², {b.bottom:0}-{b.top:0} m, {r.Length} pts, " +
+                           $"{max.x - min.x:0}x{max.y - min.y:0} m box, longest edge {longest:0} m at {angle:0}°, middle ({b.center.x:0}, {b.center.y:0}), {(b.center - p).magnitude:0} m off";
+                }
+                var holding = real.Parts.FindAll(b => b.rings.Count > 0 && RealCity.Contains(b.rings[0], p));
+                var near = real.Parts.FindAll(b => b.rings.Count > 0 && (b.center - p).magnitude < 60f);
+                near.Sort((a, b) => b.top.CompareTo(a.top));
+                string text = $"{name} at ({p.x:0}, {p.y:0}): held by {holding.Count}: {string.Join(" | ", holding.ConvertAll(Describe))}; " +
+                              $"near (60 m), tallest: {string.Join(" | ", near.GetRange(0, Mathf.Min(3, near.Count)).ConvertAll(Describe))}";
+                if (name == "Brooklyn Bridge")
+                {
+                    var towers = real.Parts.FindAll(b => b.rings.Count > 0 && b.top > 50f && b.top < 120f && b.area > 200f && b.area < 2500f && (b.center - p).magnitude < 1500f);
+                    towers.Sort((a, b) => (a.center - p).magnitude.CompareTo((b.center - p).magnitude));
+                    text += $"; 50-120 m tall, 200-2500 m² within 1.5 km: {string.Join(" | ", towers.GetRange(0, Mathf.Min(6, towers.Count)).ConvertAll(Describe))}";
+                }
+                Check(true, text);
+                // Every part near it, for the shapes (to a file: Library/RepoCityCommands/landprobe-<slug>.txt).
+                var lines = new List<string>();
+                foreach (var b in real.Parts)
+                {
+                    if (b.rings.Count == 0 || (b.center - p).magnitude > (name == "Brooklyn Bridge" ? 700f : 90f)) continue;
+                    if (name == "Brooklyn Bridge" && b.top < 20f) continue;
+                    var r = b.rings[0];
+                    // (its long axis: the principal axis of its points)
+                    double sxx = 0, syy = 0, sxy = 0;
+                    foreach (var q in r) { var d = q - b.center; sxx += d.x * d.x; syy += d.y * d.y; sxy += d.x * d.y; }
+                    float ang = 0.5f * Mathf.Atan2(2f * (float)sxy, (float)(sxx - syy));
+                    var ax = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
+                    var ay = new Vector2(-ax.y, ax.x);
+                    float lo = 1e9f, hi = -1e9f, lo2 = 1e9f, hi2 = -1e9f;
+                    foreach (var q in r) { var d = q - b.center; float u = Vector2.Dot(d, ax), v = Vector2.Dot(d, ay); lo = Mathf.Min(lo, u); hi = Mathf.Max(hi, u); lo2 = Mathf.Min(lo2, v); hi2 = Mathf.Max(hi2, v); }
+                    lines.Add($"{(b.center - p).magnitude,6:0.0} m off  middle ({b.center.x:0.0}, {b.center.y:0.0})  {b.bottom,5:0.0}-{b.top,5:0.0} m  {b.area,6:0} m2  {r.Length,3} pts  " +
+                              $"{hi - lo:0.0} x {hi2 - lo2:0.0} m along {ang * Mathf.Rad2Deg:0} deg  repo {b.repo}  rings {b.rings.Count}  fill {b.filledFrom:0.0}  tile {b.tile}");
+                }
+                lines.Sort();
+                System.IO.File.WriteAllLines($"Library/RepoCityCommands/landprobe-{slug}.txt", lines);
+                // A look at it from the street, 200 m off, the camera tipped up to take in its height.
+                float tall = 60f;
+                foreach (var b in holding) tall = Mathf.Max(tall, b.top);
+                var see = l.position + new Vector3(0f, 0f, -Mathf.Clamp(tall * 0.55f, 120f, 320f));
+                player.Teleport(new Vector3(see.x, l.position.y + 0.2f, see.z), Quaternion.LookRotation(Vector3.forward));
+                if (player.cameraRig != null) { player.cameraRig.SnapBehind(); player.cameraRig.SetPitch(-Mathf.Clamp(tall / 18f, 8f, 28f)); }
+                yield return 1.5f;
+                GameViewShot($"landprobe-{slug}.png");
+                yield return 0.5f;
+                if (player.cameraRig != null) player.cameraRig.SetPitch(-12f);
+                game.StartCoroutine(game.ShiftFromRepo(null, real.Doors.Count > 0 ? real.Doors[0].repoIndex : -1));
+                for (int i = 0; i < 120 && (game.InRealCity || player.Frozen); i++) yield return 0.25f;
+            }
+            RealCity.KeepParts = false;
         }
 
         // What holds a spot in the real city: the building outlines around it (parts standing from below head height to above
@@ -4591,6 +4710,7 @@ namespace RepoCity.EditorTools
             else if (part == "keepers") yield return KeeperChecks(game, player);
             else if (part == "arrivals") yield return ArrivalChecks(game, player);
             else if (part == "freehome") yield return FreeHomeChecks(game, player);
+            else if (part == "landprobe") yield return LandmarkProbe(game, player);
             else if (part == "push")
             {
                 // The push on a held Shift (the Nov 26 amendments): mission 1 on a fresh save, its crack fixed, then the ring.
@@ -4697,7 +4817,10 @@ namespace RepoCity.EditorTools
             {
                 // The landmarks in their real shape, in free roam: each checked and shot from where the city lets him out
                 // (the frame rate is the web tour's, ?cities).
-                foreach (var (slug, name, top) in new[] { ("washington-dc", "Washington Monument", 169.29f), ("sydney", "Sydney Tower", 309f), ("dubai", "Burj Khalifa", 828f) })
+                foreach (var (slug, name, top) in new[] { ("washington-dc", "Washington Monument", 169.29f), ("sydney", "Sydney Tower", 309f), ("dubai", "Burj Khalifa", 828f),
+                                                          ("toronto", "CN Tower", RealLandmarkShapes.CNTop), ("palo-alto", "Hoover Tower", RealLandmarkShapes.HooverTop),
+                                                          ("san-francisco", "Coit Tower", RealLandmarkShapes.CoitTop), ("new-york-city", "Brooklyn Bridge", RealLandmarkShapes.BridgeTop),
+                                                          ("hangzhou", "Hangzhou Grand Theatre", RealLandmarkShapes.TheatreTop) })
                 {
                     var entry = Array.Find(real.Index.cities, c => c.slug == slug);
                     game.StartCoroutine(game.Travel(entry));
