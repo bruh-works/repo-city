@@ -39,6 +39,9 @@ namespace RepoCity.Run
         public string exits;
         /// <summary>Losing signal: the compass and the map fail stage by stage.</summary>
         public bool signal;
+        /// <summary>He starts in his arrival tower's lobby, facing its door, and the clock starts when he steps out onto the
+        /// street (mission 4: the Nov 26 evening playtest).</summary>
+        public bool startInside;
         /// <summary>Weight counts (mission 7 on): over 6 units Repo Man is 25% slower and can't ride the board.</summary>
         public bool weight;
         /// <summary>Domes roll along the streets toward Repo Man at walking pace (mission 6), not just stand.</summary>

@@ -115,6 +115,8 @@ namespace RepoCity
             testRequests = 0;
             Doors.Clear();
             DoorClearance.Clear();
+            DoorOut.Clear();
+            DoorOpensClear.Clear();
 
             RealCityManifest manifest = null;
             bool got = false;
@@ -194,6 +196,7 @@ namespace RepoCity
             }
             AddGround(manifest, proj, ground);
             AddTowers(towers, city, glow);
+            ClearDoors(buildings);
             AddShapes(shaped, glow);
             var namesGo = new GameObject("Street names");
             namesGo.transform.SetParent(root.transform, false);
@@ -418,6 +421,108 @@ namespace RepoCity
 
         const float ClearReach = 24f;
 
+        /// <summary>
+        /// Per door (as <see cref="Doors"/>): how far out of it the ground is clear of every building, in metres (2.2 at the
+        /// least, where he comes out of a tower; -1 if not within 30 m, and then <see cref="DoorAway"/>: the nearest clear
+        /// ground around it, in the city's local metres), and whether it's clear right outside it, out to where an arrival
+        /// puts him (3 m). The Nov 26 evening playtest: many doors open inside another building's outline (a podium the tower
+        /// stands in, another part of the same building), whose walls draw only from outside, so he came out inside it. The
+        /// doors stay where they are (towers and missions don't move): arrivals take one that opens clear, and coming out of
+        /// one that doesn't puts him past what it opens into.
+        /// </summary>
+        public readonly List<float> DoorOut = new List<float>();
+        public readonly List<Vector2> DoorAway = new List<Vector2>();
+        public readonly List<bool> DoorOpensClear = new List<bool>();
+
+        /// <summary>The door opens straight onto clear ground (a door that isn't this city's: yes).</summary>
+        public bool OpensClear(CityDoors.Door door)
+        {
+            int i = Doors.FindIndex(d => d.repoIndex == door.repoIndex);
+            return i < 0 || i >= DoorOpensClear.Count || DoorOpensClear[i];
+        }
+
+        /// <summary>Where coming out of the door puts him (world, on the ground), and the way he faces there: out of it, at
+        /// least <paramref name="least"/> metres and past anything it opens into; or, where its way out stays inside a
+        /// building, at the nearest clear ground around it, facing away from the door.</summary>
+        public Vector3 ExitSpot(CityDoors.Door door, float least, out Vector3 facing)
+        {
+            facing = door.outward;
+            int i = Doors.FindIndex(d => d.repoIndex == door.repoIndex);
+            if (i < 0 || i >= DoorOut.Count) return door.position + door.outward * least;
+            if (DoorOut[i] >= 0f) return door.position + door.outward * Mathf.Max(least, DoorOut[i]);
+            var at = Origin + new Vector3(DoorAway[i].x, 0f, DoorAway[i].y);
+            at.y = door.position.y;
+            var away = at - door.position;
+            away.y = 0f;
+            if (away.sqrMagnitude > 0.01f) facing = away.normalized;
+            return at;
+        }
+
+        // Each door's way out to clear ground, on the city as built (its floating parts filled in): along the door's outward
+        // line, the first spot a person would stand on with nothing of any building's around them, and staying clear a step
+        // further on.
+        void ClearDoors(List<RealBuilding> buildings)
+        {
+            DoorOut.Clear();
+            DoorAway.Clear();
+            DoorOpensClear.Clear();
+            const float Cell = 40f;
+            var grid = new Dictionary<long, List<RealBuilding>>();
+            long Key(int x, int y) => ((long)x << 32) ^ (uint)y;
+            foreach (var b in buildings)
+            {
+                // (on the ground about him: from under his head to over his knees; a part held up higher, he walks under)
+                if (b.rings.Count == 0 || b.bottom > 1.8f || b.top < 0.3f) continue;
+                var min = b.rings[0][0]; var max = min;
+                foreach (var p in b.rings[0]) { min = Vector2.Min(min, p); max = Vector2.Max(max, p); }
+                for (int x = Mathf.FloorToInt(min.x / Cell); x <= Mathf.FloorToInt(max.x / Cell); x++)
+                    for (int y = Mathf.FloorToInt(min.y / Cell); y <= Mathf.FloorToInt(max.y / Cell); y++)
+                    {
+                        if (!grid.TryGetValue(Key(x, y), out var list)) grid[Key(x, y)] = list = new List<RealBuilding>();
+                        list.Add(b);
+                    }
+            }
+            bool Inside(Vector2 p)
+            {
+                if (!grid.TryGetValue(Key(Mathf.FloorToInt(p.x / Cell), Mathf.FloorToInt(p.y / Cell)), out var list)) return false;
+                // (a courtyard, a hole in an outline, counts as the building's: it's walled in all round)
+                foreach (var b in list) if (Contains(b.rings[0], p)) return true;
+                return false;
+            }
+            foreach (var door in Doors)
+            {
+                var at = new Vector2(door.position.x - Origin.x, door.position.z - Origin.z);
+                var n = new Vector2(door.outward.x, door.outward.z).normalized;
+                var side = new Vector2(-n.y, n.x) * 0.35f;
+                bool ClearAt(Vector2 p, Vector2 across) => !Inside(p) && !Inside(p + across) && !Inside(p - across);
+                bool Clear(float d) => ClearAt(at + n * d, side);
+                DoorOpensClear.Add(Clear(0.3f) && Clear(1.2f) && Clear(2.2f) && Clear(3f));
+                float clearAt = -1f;
+                for (float d = 2.2f; d <= 30f; d += 0.4f)
+                    if (Clear(d) && Clear(d + 0.8f)) { clearAt = d; break; }
+                DoorOut.Add(clearAt);
+                // Its way out stays inside a building (a door deep in a podium): the nearest clear ground around it, the
+                // nearest ring out first and, on each, the ways nearest its own outward first.
+                var away = at + n * 30f;
+                if (clearAt < 0f)
+                {
+                    bool found = false;
+                    for (float r = 3f; r <= 90f && !found; r += 1.5f)
+                        for (int k = 0; k <= 18 && !found; k++)
+                            for (int sign = 1; sign >= -1 && !found; sign -= 2)
+                            {
+                                if (k == 0 && sign < 0) continue;
+                                float a = sign * k * 10f * Mathf.Deg2Rad;
+                                var dir = new Vector2(n.x * Mathf.Cos(a) - n.y * Mathf.Sin(a), n.x * Mathf.Sin(a) + n.y * Mathf.Cos(a));
+                                var p = at + dir * r;
+                                var across = new Vector2(-dir.y, dir.x) * 0.35f;
+                                if (ClearAt(p, across) && ClearAt(p + dir * 0.8f, across)) { away = p; found = true; }
+                            }
+                }
+                DoorAway.Add(away);
+            }
+        }
+
         // Doors (on the wall Adopt picked: facing the street, onto open ground), a light rising from each tower's roof,
         // and its repo's name.
         void AddTowers(List<RealBuilding> towers, CityBuilder city, Material glow)
@@ -622,7 +727,8 @@ namespace RepoCity
             b.cut[0] = new bool[ring.Length];
         }
 
-        static bool Contains(Vector2[] ring, Vector2 p)
+        /// <summary>The point is inside the ring (an outline, in the city's local metres: world minus Origin, x and z).</summary>
+        public static bool Contains(Vector2[] ring, Vector2 p)
         {
             bool inside = false;
             for (int i = 0, j = ring.Length - 1; i < ring.Length; j = i++)

@@ -498,7 +498,12 @@ namespace RepoCity
             runs.Field.enabled = false; // the pages, the uplinks and the signal on their own
             yield return new WaitForSecondsRealtime(1f);
             CommLog("C_START", runs); // his short brief on landing (the whole one is in the Logbook)
+            // Mission 4 starts in its tower's lobby, the clock waiting till he's out on the street (the Nov 26 evening
+            // playtest): out of the door.
+            RunLog("M4_LOBBY", $"{{\"inside\":{B(game.Inside)},\"clockWaits\":{B(game.ClockWaitsForStreet)},\"running\":{B(s.ClockRunning)}}}");
+            yield return game.LeaveBuilding();
             yield return new WaitForSecondsRealtime(0.5f);
+            RunLog("M4_STREET", $"{{\"inside\":{B(game.Inside)},\"running\":{B(s.ClockRunning)},\"left\":\"{Run.RunDirector.Clock(s.Remaining)}\"}}");
             yield return CommInRun(game, runs);
             int placed = runs.PagesPlaced;
             for (int i = 0; i < placed; i++) runs.TakePage(i);

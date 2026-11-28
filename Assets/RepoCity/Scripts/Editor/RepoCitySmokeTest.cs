@@ -3497,7 +3497,17 @@ namespace RepoCity.EditorTools
 
         static IEnumerator WaitActive(RunSession session, PlayerController player)
         {
-            for (int i = 0; i < 200 && (session.State != RunState.Active || player.Frozen); i++) yield return 0.25f;
+            for (int i = 0; i < 200 && (session.State != RunState.Active || player.Frozen); i++)
+            {
+                // (a mission that starts in its tower's lobby, mission 4: out of the door, and its clock starts)
+                var game = UnityEngine.Object.FindAnyObjectByType<RepoCityGame>();
+                if (game != null && game.ClockWaitsForStreet && game.Inside && !game.Busy && !player.Frozen)
+                {
+                    yield return 1.0f;
+                    yield return game.LeaveBuilding();
+                }
+                yield return 0.25f;
+            }
         }
 
         // Until the run is over and its report filed in the Logbook.
@@ -3620,12 +3630,129 @@ namespace RepoCity.EditorTools
             runs.TestHold = false;
         }
 
-        // Vela's shift at Dispatch (the user's Nov 26 amendments, items 1 and 3). On a fresh save, mission 1 (the first deploy
-        // ever: a handshake, all of it): the two-shot across the counter (side on, both waist up, no blur), her hand out and
-        // her ask, Shift not taking till she's asked; Esc ("not yet") back to the counter with nothing taken; then again, her
-        // waiting line after 12 s, his hand to hers, the glyphs, her countdown and the black, and mission 1 under way. Then,
-        // the story on: each other gesture rehearsed (palm to palm, a fist bump, a high five, mission 8's handshake), Shift
-        // taking as soon as her hand's out.
+        // Where he comes out in a real city (the Nov 26 evening playtest, item 6: mission 4 started him inside a building he
+        // couldn't see till he'd walked out). Each story mission deployed in its own city, a contract run in each city and a
+        // trip to each: the spot he's put at, and the camera, against every building outline there (RealCity.Parts: the
+        // walls draw from outside only, so a spot inside one shows the street through it) and the colliders he'd touch.
+        static IEnumerator ArrivalChecks(RepoCityGame game, PlayerController player)
+        {
+            var runs = game.Runs;
+            var session = runs.Session;
+            var menu = UnityEngine.Object.FindAnyObjectByType<MainMenu>();
+            var cities = game.Real.Index?.cities;
+            if (cities == null) { Check(false, "the real cities' index is loaded"); yield break; }
+            RealCity.KeepParts = true;
+            var arrivals = new List<(string what, string slug, MissionDef mission, bool travel)>();
+            foreach (var m in MissionBook.All) arrivals.Add(($"mission {m.number}", m.city, m, false));
+            foreach (var c in cities) arrivals.Add(($"a contract run in {c.name}", c.slug, null, false));
+            foreach (var c in cities) arrivals.Add(($"a trip to {c.name}", c.slug, null, true));
+            foreach (var a in arrivals)
+            {
+                var city = Array.Find(cities, c => c.slug == a.slug);
+                if (city == null) { Check(false, $"{a.what}: {a.slug} is baked"); continue; }
+                game.StartCoroutine(a.travel ? game.Travel(city) : game.Deploy(city, a.mission));
+                for (int i = 0; i < 240 && !(game.InRealCity && !game.Busy && !player.Frozen); i++) yield return 0.1f;
+                yield return 0.6f;
+                var door = game.LastDoor;
+                bool opens = game.Real.OpensClear(door);
+                if (a.mission != null && a.mission.startInside)
+                {
+                    // Mission 4: in its tower's lobby, facing the door, the clock stopped while his brief plays; out of the
+                    // door onto clear ground, and the clock starts.
+                    float left0 = session.Remaining;
+                    yield return 3.0f;
+                    var toDoor = game.CurrentInterior != null ? game.CurrentInterior.exit.position - player.transform.position : Vector3.zero;
+                    toDoor.y = 0f;
+                    bool facing = toDoor.sqrMagnitude < 0.01f || Vector3.Dot(player.transform.forward, toDoor.normalized) > 0.7f;
+                    Check(game.Inside && game.ClockWaitsForStreet && !session.ClockRunning && Mathf.Approximately(session.Remaining, left0) &&
+                          runs.Said.Contains($"{a.mission.id}.start") && facing && opens,
+                          $"{a.what}: he starts in {game.city.City.repos[door.repoIndex].id}'s lobby, facing its door, the clock stopped " +
+                          $"({RunDirector.Clock(session.Remaining)}) while he gives the brief (\"{StoryLines.Get($"{a.mission.id}.start")}\"); the door opens onto clear ground");
+                    GameViewShot($"arrival-{a.mission.id}-lobby.png");
+                    yield return game.LeaveBuilding();
+                    yield return 0.8f;
+                    string outside = InsideWhat(game, player.transform.position, true);
+                    Check(!game.Inside && outside.Length == 0 && session.ClockRunning && session.Remaining < left0,
+                          $"{a.what}: out of the door onto clear ground{(outside.Length > 0 ? $" (not: in {outside})" : "")}, and the clock's running " +
+                          $"({RunDirector.Clock(session.Remaining)})");
+                    GameViewShot($"arrival-{a.mission.id}-street.png");
+                }
+                else
+                {
+                    var at = player.transform.position;
+                    var cam = Camera.main != null ? Camera.main.transform.position : at;
+                    string him = InsideWhat(game, at, true), camera = InsideWhat(game, cam, false);
+                    Check(game.InRealCity && !game.Inside && him.Length == 0 && camera.Length == 0 && opens,
+                          $"{a.what}: he comes out of {game.city.City.repos[door.repoIndex].id}'s tower onto clear ground " +
+                          $"({(him.Length > 0 ? "him in " + him : "him clear")}; {(camera.Length > 0 ? "the camera in " + camera : "the camera clear")}; " +
+                          $"the door {(opens ? "opens clear" : "opens inside another building")})");
+                    if (him.Length > 0 || camera.Length > 0) GameViewShot($"arrival-{a.slug}-{(a.mission != null ? a.mission.id : a.travel ? "trip" : "run")}.png");
+                }
+                if (a.travel)
+                {
+                    // Every tower door in the city: where coming out of it puts him (past whatever it opens into) is clear of
+                    // every other building; and how many open into one (a podium, another part: they stay as they are).
+                    var bad = new List<string>();
+                    var doors = game.Real.Doors;
+                    int into = 0;
+                    for (int i = 0; i < doors.Count; i++)
+                    {
+                        var dr = doors[i];
+                        if (!game.Real.OpensClear(dr)) into++;
+                        var spot = game.Real.ExitSpot(dr, 2.2f, out _);
+                        string inWhat = InsideWhat(game, spot, true, dr.repoIndex);
+                        if (inWhat.Length > 0) bad.Add($"{game.city.City.repos[dr.repoIndex].id} ({(spot - dr.position).magnitude:0.0} m from its door: {inWhat})");
+                    }
+                    Check(bad.Count == 0, $"{city.name}: coming out of any of its {doors.Count} towers puts him on clear ground " +
+                                          $"({into} of their doors open into another building, and he's put past it){(bad.Count > 0 ? $" (not: {string.Join(" | ", bad)})" : "")}");
+                }
+                // Home again.
+                if (game.Inside) yield return game.LeaveBuilding();
+                if (a.travel)
+                {
+                    int home = game.Real.Doors.Count > 0 ? game.Real.Doors[0].repoIndex : -1;
+                    game.StartCoroutine(game.ShiftFromRepo(null, home));
+                }
+                else
+                {
+                    game.SetPaused(true);
+                    yield return 0.3f;
+                    menu.ReturnPressed();
+                    yield return 0.3f;
+                    menu.AnswerReturn(true);
+                }
+                for (int i = 0; i < 160 && (game.InRealCity || player.Frozen || session.State != RunState.Hub); i++) yield return 0.25f;
+                runs.DismissScreen();
+                yield return 0.8f;
+            }
+            RealCity.KeepParts = false;
+        }
+
+        // What holds a spot in the real city: the building outlines around it (parts standing from below head height to above
+        // the knees there, for him; any part for the camera), and, for him, the colliders a person there would touch.
+        static string InsideWhat(RepoCityGame game, Vector3 at, bool person, int notRepo = -1)
+        {
+            var real = game.Real;
+            var hits = new List<string>();
+            if (real.Parts != null)
+            {
+                var p = new Vector2(at.x - RealCity.Origin.x, at.z - RealCity.Origin.z);
+                foreach (var b in real.Parts)
+                {
+                    if (b.rings.Count == 0 || (notRepo >= 0 && b.repo == notRepo)) continue;
+                    float y = at.y - RealCity.Origin.y;
+                    bool spans = person ? b.bottom < y + 1.8f && b.top > y + 0.3f : b.bottom < y && b.top > y;
+                    if (spans && RealCity.Contains(b.rings[0], p))
+                        hits.Add($"{(b.repo >= 0 ? game.city.City.repos[b.repo].id + "'s tower" : "a building")} ({b.area:0} m², {b.bottom:0.0} to {b.top:0.0} m" +
+                                 $"{(b.shape != null ? ", " + b.shape : "")}{(b.filledFrom >= 0f ? ", filled in" : "")})");
+                }
+            }
+            if (person && notRepo < 0)
+                foreach (var c in Physics.OverlapCapsule(at + Vector3.up * 0.45f, at + Vector3.up * 1.5f, 0.3f, ~0, QueryTriggerInteraction.Ignore))
+                    if (!c.transform.IsChildOf(game.Player.transform)) hits.Add("collider " + c.name);
+            return string.Join("; ", hits);
+        }
+
         // A keeper's new line (Vela's shift lines, Nov 26; the returning greetings and goodbyes, the Nov 26 evening playtest):
         // it has no recording till the keepers' re-voice (item 1 of the evening playtest), and is words in a bubble till then.
         static bool AwaitsRevoice(string id) => id.StartsWith("vela.shift.") || id.Contains(".greet.back.") || id == "vela.greet.mid.3" ||
@@ -3709,6 +3836,12 @@ namespace RepoCity.EditorTools
             for (int i = from; i < runs.Said.Count; i++) said.Add(runs.Said[i]);
         }
 
+        // Vela's shift at Dispatch (the user's Nov 26 amendments, items 1 and 3). On a fresh save, mission 1 (the first deploy
+        // ever: a handshake, all of it): the two-shot across the counter (side on, both waist up, no blur), her hand out and
+        // her ask, Shift not taking till she's asked; Esc ("not yet") back to the counter with nothing taken; then again, her
+        // waiting line after 12 s, his hand to hers, the glyphs, her countdown and the black, and mission 1 under way. Then,
+        // the story on: each other gesture rehearsed (palm to palm, a fist bump, a high five, mission 8's handshake), Shift
+        // taking as soon as her hand's out.
         static IEnumerator ShiftSceneChecks(RepoCityGame game, PlayerController player)
         {
             var runs = game.Runs;
@@ -4303,6 +4436,7 @@ namespace RepoCity.EditorTools
             else if (part == "progress") yield return ProgressChecks(game, player, interiorField);
             else if (part == "music") yield return MusicChecks(game, player, interiorField);
             else if (part == "keepers") yield return KeeperChecks(game, player);
+            else if (part == "arrivals") yield return ArrivalChecks(game, player);
             else if (part == "push")
             {
                 // The push on a held Shift (the Nov 26 amendments): mission 1 on a fresh save, its crack fixed, then the ring.

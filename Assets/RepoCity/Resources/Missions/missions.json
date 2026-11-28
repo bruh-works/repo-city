@@ -34,7 +34,7 @@
     {
       "id": "m4", "number": 4, "city": "new-york-city", "title": "Network incident",
       "length": 720, "contracts": 0, "overwriters": true, "patrols": 0,
-      "puzzle": "", "pages": 3, "exits": "conditions", "signal": true,
+      "puzzle": "", "pages": 3, "exits": "conditions", "signal": true, "startInside": true,
       "brief": ["m4.brief.1", "m4.brief.2", "m4.brief.3"],
       "objectives": ["m4.obj.1", "m4.obj.2"],
       "debrief": ["m4.debrief"],

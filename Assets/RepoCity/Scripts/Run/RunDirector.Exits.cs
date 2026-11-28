@@ -169,14 +169,19 @@ namespace RepoCity.Run
             return ok;
         }
 
-        /// <summary>This door if he can walk away from it, else the nearest one he can, so nobody comes out trapped.</summary>
+        /// <summary>This door if he can walk away from it, else the nearest one he can, so nobody comes out trapped; and one
+        /// opening straight onto clear ground, not inside another building's outline, where there's one (the Nov 26 evening
+        /// playtest's arrivals inside buildings he couldn't see).</summary>
         public CityDoors.Door Accessible(CityDoors.Door door)
         {
-            if (DoorReachable(door)) return door;
-            var doors = game.Real.Doors;
+            var real = game.Real;
+            if (DoorReachable(door) && real.OpensClear(door)) return door;
+            var doors = real.Doors;
             var order = new List<int>();
             for (int i = 0; i < doors.Count; i++) order.Add(i);
             order.Sort((a, b) => Flat(doors[a].position - door.position).CompareTo(Flat(doors[b].position - door.position)));
+            foreach (int i in order) if (DoorReachable(doors[i]) && real.OpensClear(doors[i])) return doors[i];
+            if (DoorReachable(door)) return door;
             foreach (int i in order) if (DoorReachable(doors[i])) return doors[i];
             return door;
         }

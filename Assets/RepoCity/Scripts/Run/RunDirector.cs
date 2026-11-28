@@ -239,7 +239,9 @@ namespace RepoCity.Run
                 order.Add(i);
             }
             order.Sort((a, b) => score[a].CompareTo(score[b]));
-            // The best-placed door he can walk away from (never one closed in).
+            // The best-placed door he can walk away from (never one closed in), opening straight onto clear ground (never
+            // one inside another building's outline: the Nov 26 evening playtest); failing that, one he can walk away from.
+            foreach (int i in order) if (DoorReachable(doors[i]) && game.Real.OpensClear(doors[i])) return doors[i];
             foreach (int i in order) if (DoorReachable(doors[i])) return doors[i];
             return doors[order[0]];
         }

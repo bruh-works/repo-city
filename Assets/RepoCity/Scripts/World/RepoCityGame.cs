@@ -81,6 +81,10 @@ namespace RepoCity
         public int InsideRepo => interior != null ? insideRepo : -1;
         /// <summary>Where Repo Man is in the city: his own position outdoors, or the door he went in by.</summary>
         public Vector3 OutdoorPosition => interior != null ? lastDoorInfo.position : player.transform.position;
+        /// <summary>For tests: the door he last came out of or went in by (an arrival's, after a shift).</summary>
+        public CityDoors.Door LastDoor => lastDoorInfo;
+        /// <summary>For tests: the tower interior he's in (null outside).</summary>
+        public Interior CurrentInterior => interior;
         /// <summary>Where a new game starts and every run ends: the middle of the plaza.</summary>
         public Vector3 PlazaSpawn => PlayerStart;
         /// <summary>What the run panel at the top left says (empty outside a run).</summary>
@@ -650,6 +654,7 @@ namespace RepoCity
             }
             busy = true;
             player.Frozen = true;
+            clockWaits = false;
             int repo = insideRepo;
             yield return FadeTo(1f, 0.45f);
             // The Dispatch terminal deploys Repo Man on a mission: a run starts (the clock waits until he's standing in it).
@@ -693,19 +698,28 @@ namespace RepoCity
             realCity.SetVisible(toReal);
             contributionMan.gameObject.SetActive(!toReal);
             lastDoorInfo = door;
-            player.Teleport(door.position + door.outward * 3f + Vector3.up * 0.1f, Quaternion.LookRotation(door.outward));
+            // (out past anything the door opens into: the Nov 26 evening playtest's arrivals inside buildings he couldn't see)
+            var outward = door.outward;
+            var outAt = toReal ? realCity.ExitSpot(door, 3f, out outward) : door.position + door.outward * 3f;
+            player.Teleport(outAt + Vector3.up * 0.1f, Quaternion.LookRotation(outward));
             player.boardAllowed = true;
             insideRepo = -1;
             hud.SetTitle(""); // (no "<city>: real streets" any more: in a run, the time left takes its place)
             hud.SetFootnote(toReal ? $"Map data {realCity.Manifest.attribution}" : "");
+            // A mission that starts in its arrival tower's lobby (mission 4): built now, under the black; its clock waits for
+            // him to step out onto the street (Leave).
+            bool lobby = deploying && toReal && mission != null && mission.startInside;
+            if (lobby) StartInLobby(door);
             yield return FadeTo(0f, 0.6f);
             player.Frozen = false;
             busy = false;
             string cameOut = borrowed && repo >= 0 ? $"\n({city.City.repos[repo].id} has no tower here; you came out at {city.City.repos[door.repoIndex].id}'s.)" : "";
             if (deploying)
             {
-                // The clock starts now. With no contract to take (nothing to repair here), the exit opens right away.
-                runs.Session.Arrived(contracts);
+                // The clock starts now (in a lobby, as he steps out). With no contract to take (nothing to repair here), the
+                // exit opens right away.
+                if (lobby) { clockWaits = true; clockContracts = contracts; }
+                else runs.Session.Arrived(contracts);
                 runs.BeginRun(cameOut); // the Logbook gets the whole brief; he gives the short one
                 yield break;
             }
@@ -839,6 +853,34 @@ namespace RepoCity
             busy = false;
         }
 
+        // A mission that starts in its arrival tower's lobby: its clock waits for the street, and the contracts it starts with.
+        bool clockWaits;
+        List<Run.ContractDef> clockContracts;
+        /// <summary>For tests: he's in a mission's starting lobby, its clock waiting for him to step out.</summary>
+        public bool ClockWaitsForStreet => clockWaits;
+
+        // In the tower's lobby (a mission that starts inside: the Nov 26 evening playtest's mission 4 put him inside a
+        // building's walls, which draw only from outside), facing its door, the city hidden as inside any tower; E at the
+        // door takes him out as usual.
+        void StartInLobby(CityDoors.Door door)
+        {
+            insideRepo = door.repoIndex;
+            var repo = city.City.repos[insideRepo];
+            interior = InteriorBuilder.Build(repo, DistrictColor(repo), glowMaterial, interiorFloor, city.Bugs.OpenBugs(insideRepo));
+            fixedThisVisit = 0;
+            currentFloor = 0;
+            city.SetVisible(false);
+            realCity.SetVisible(false);
+            contributionMan.gameObject.SetActive(false);
+            var toDoor = interior.exit.position - interior.spawn;
+            toDoor.y = 0f;
+            player.Teleport(interior.spawn, toDoor.sqrMagnitude > 0.01f ? Quaternion.LookRotation(toDoor.normalized) : interior.spawnRotation);
+            if (player.board != null) player.board.Raise = 0f;
+            player.boardAllowed = false;
+            if (player.cameraRig != null) player.cameraRig.SnapBehind();
+            hud.SetTitle(repo.id);
+        }
+
         IEnumerator Leave()
         {
             busy = true;
@@ -860,11 +902,24 @@ namespace RepoCity
                 player.cameraRig.SetPitch(-22f);
                 player.cameraRig.distance = 9f;
             }
-            else player.Teleport(door.position + door.outward * 2.2f + Vector3.up * 0.1f, Quaternion.LookRotation(door.outward));
+            else
+            {
+                // (out past anything the door opens into, in a real city: a podium the tower stands in, say)
+                var outward = door.outward;
+                var outAt = inRealCity ? realCity.ExitSpot(door, 2.2f, out outward) : door.position + door.outward * 2.2f;
+                player.Teleport(outAt + Vector3.up * 0.1f, Quaternion.LookRotation(outward));
+            }
             player.boardAllowed = true;
             hud.SetTitle("");
             insideRepo = -1;
             yield return FadeTo(0f, 0.35f);
+            // A mission that started in this lobby: its clock starts as he steps out onto the street.
+            if (clockWaits)
+            {
+                clockWaits = false;
+                runs.Session.Arrived(clockContracts);
+                clockContracts = null;
+            }
             if (fixedSome)
             {
                 var id = city.City.repos[left].id;
