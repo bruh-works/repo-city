@@ -115,6 +115,7 @@ namespace RepoCity
             testRequests = 0;
             Doors.Clear();
             DoorClearance.Clear();
+            groundGrid = null;
             DoorOut.Clear();
             DoorOpensClear.Clear();
 
@@ -458,6 +459,23 @@ namespace RepoCity
             return at;
         }
 
+        // The city's buildings on the ground about a person (from under his head to over his knees), by 40 m cell: for the
+        // doors' way out, and for where a free-roam uplink can open (InBuilding).
+        const float GroundCell = 40f;
+        Dictionary<long, List<RealBuilding>> groundGrid;
+        static long GroundKey(int x, int y) => ((long)x << 32) ^ (uint)y;
+
+        /// <summary>A person here (world) would stand inside one of this city's buildings: within its outline (a courtyard
+        /// counts as the building's: it's walled in all round), the building on the ground about him.</summary>
+        public bool InBuilding(Vector3 world)
+        {
+            if (groundGrid == null) return false;
+            var p = new Vector2(world.x - Origin.x, world.z - Origin.z);
+            if (!groundGrid.TryGetValue(GroundKey(Mathf.FloorToInt(p.x / GroundCell), Mathf.FloorToInt(p.y / GroundCell)), out var list)) return false;
+            foreach (var b in list) if (Contains(b.rings[0], p)) return true;
+            return false;
+        }
+
         // Each door's way out to clear ground, on the city as built (its floating parts filled in): along the door's outward
         // line, the first spot a person would stand on with nothing of any building's around them, and staying clear a step
         // further on.
@@ -466,9 +484,9 @@ namespace RepoCity
             DoorOut.Clear();
             DoorAway.Clear();
             DoorOpensClear.Clear();
-            const float Cell = 40f;
-            var grid = new Dictionary<long, List<RealBuilding>>();
-            long Key(int x, int y) => ((long)x << 32) ^ (uint)y;
+            const float Cell = GroundCell;
+            var grid = groundGrid = new Dictionary<long, List<RealBuilding>>();
+            long Key(int x, int y) => GroundKey(x, y);
             foreach (var b in buildings)
             {
                 // (on the ground about him: from under his head to over his knees; a part held up higher, he walks under)

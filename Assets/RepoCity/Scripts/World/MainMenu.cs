@@ -37,26 +37,30 @@ namespace RepoCity
         static readonly Color Green = new Color(0.224f, 0.827f, 0.325f);
 
         Font font;
-        GameObject backdrop, title, controls, pause, confirm, returnConfirm;
-        Selectable titleFirst, pauseFirst, controlsBack, confirmCancel, returnButton, returnCancel;
+        GameObject backdrop, title, controls, pause, confirm, returnConfirm, returnFree;
+        Selectable titleFirst, pauseFirst, controlsBack, confirmCancel, returnButton, returnCancel, returnFreeCancel;
         Selectable[] pauseButtons;
         Selectable continueButton, newGameButton, controlsButton, creditsButton, quitButton;
         bool controlsFromPause;
 
         public bool IsOpen => backdrop.activeSelf;
-        public bool InSubPanel => controls.activeSelf || logbook.activeSelf || confirm.activeSelf || returnConfirm.activeSelf;
+        public bool InSubPanel => controls.activeSelf || logbook.activeSelf || confirm.activeSelf || returnConfirm.activeSelf || returnFree.activeSelf;
         /// <summary>For tests: the title offers Continue (there's a save), and New Game's question is up.</summary>
         public bool ContinueShown => title.activeSelf && continueButton.gameObject.activeSelf;
         public bool ConfirmOpen => confirm.activeSelf;
         /// <summary>For tests: the pause menu offers Return to Repo City; its question is up, and what the question says.</summary>
         public bool ReturnShown => pause.activeSelf && returnButton.gameObject.activeSelf;
-        public bool ReturnConfirmOpen => returnConfirm.activeSelf;
+        public bool ReturnConfirmOpen => returnConfirm.activeSelf || returnFree.activeSelf;
+        /// <summary>For tests: the question up is free roam's (Head home?), not a run's.</summary>
+        public bool ReturnFreeOpen => returnFree.activeSelf;
+        /// <summary>Whether Return to Repo City is free roam's (its own question: nothing's at stake), not a run's.</summary>
+        public Func<bool> returnFreeRoam;
         public string ReturnConfirmText
         {
             get
             {
                 var sb = new StringBuilder();
-                foreach (var t in returnConfirm.GetComponentsInChildren<Text>(true)) sb.Append(t.text).Append('\n');
+                foreach (var t in (returnFree.activeSelf ? returnFree : returnConfirm).GetComponentsInChildren<Text>(true)) sb.Append(t.text).Append('\n');
                 return sb.ToString();
             }
         }
@@ -139,6 +143,7 @@ namespace RepoCity
                 { "Hoverboard", "H", "Y" },
                 { "Enter, fix, pick up, listen", "E", "X" },
                 { "Extract (in the ring)", "Hold Shift", "Hold RT" },
+                { "Call an uplink home (free roam)", "Hold U", "Hold D-pad up" },
                 { "Silence a mast", "Hold E", "Hold X" },
                 { "Revert pulse (missions)", "F", "RB" },
                 { "Patch Module (missions)", "R", "LB" },
@@ -155,12 +160,12 @@ namespace RepoCity
             };
             for (int r = 0; r < rows.GetLength(0); r++)
                 for (int c = 0; c < 3; c++)
-                    Label(controls.transform, rows[r, c], 24, r == 0 ? Dim : (c == 0 ? Ink : Green), new Vector2(156 + c * 300, 292 - r * 27));
+                    Label(controls.transform, rows[r, c], 24, r == 0 ? Dim : (c == 0 ? Ink : Green), new Vector2(156 + c * 300, 292 - r * 26));
             Label(controls.transform, "Dispatch, the green kiosk in the middle of the plaza, sends you on missions. Fix or find what it asks,", 22, Dim, new Vector2(156, -322));
             Label(controls.transform, "then hold Shift in an uplink's ring till its bar fills, and stay till the push ends. Free roam has no clock.", 22, Dim, new Vector2(156, -352));
             controlsBack = Button(controls.transform, "Back", new Vector2(156, -425), () => { if (controlsFromPause) ShowPause(); else ShowTitle(); });
 
-            // Pause. Return to Repo City shows only during a run (LayoutPause).
+            // Pause. Return to Repo City shows only during a run or in free roam (LayoutPause).
             pause = Group(backdrop.transform, "Pause");
             Label(pause.transform, "PAUSED", 72, Green, new Vector2(150, 200));
             var resume = Button(pause.transform, "Resume", new Vector2(156, 60), () => onResume?.Invoke());
@@ -186,6 +191,14 @@ namespace RepoCity
             var goHome = Button(returnConfirm.transform, "Return to Repo City", new Vector2(156, -60), () => onReturnToCity?.Invoke());
             returnCancel = Button(returnConfirm.transform, "Keep going", new Vector2(156, -150), ShowPause);
             Chain(goHome, returnCancel);
+
+            // In free roam (the Nov 26 evening playtest, item 4): going home keeps everything. Keep exploring is chosen first.
+            returnFree = Group(backdrop.transform, "Head home");
+            Label(returnFree.transform, "HEAD HOME?", 64, Green, new Vector2(150, 230));
+            Label(returnFree.transform, "Free roam keeps what you found.", 28, Ink, new Vector2(156, 140));
+            var freeHome = Button(returnFree.transform, "Return to Repo City", new Vector2(156, -60), () => onReturnToCity?.Invoke());
+            returnFreeCancel = Button(returnFree.transform, "Keep exploring", new Vector2(156, -150), ShowPause);
+            Chain(freeHome, returnFreeCancel);
 
             BuildLogbook(root);
         }
@@ -238,7 +251,11 @@ namespace RepoCity
         }
 
         /// <summary>The pause menu's Return to Repo City: it asks first.</summary>
-        public void ReturnPressed() => Show(returnConfirm, returnCancel);
+        public void ReturnPressed()
+        {
+            if (returnFreeRoam?.Invoke() == true) Show(returnFree, returnFreeCancel);
+            else Show(returnConfirm, returnCancel);
+        }
 
         /// <summary>For tests: answer Return to Repo City's question (true: home, nothing kept; false: Keep going).</summary>
         public void AnswerReturn(bool go)
@@ -268,14 +285,14 @@ namespace RepoCity
         {
             if (controls.activeSelf) { if (controlsFromPause) ShowPause(); else ShowTitle(); }
             else if (confirm.activeSelf) ShowTitle();
-            else if (returnConfirm.activeSelf) ShowPause();
+            else if (returnConfirm.activeSelf || returnFree.activeSelf) ShowPause();
             else if (logbook.activeSelf) { if (logbookFromKey) onResume?.Invoke(); else ShowPause(); }
         }
 
         void Show(GameObject group, Selectable first)
         {
             backdrop.SetActive(true);
-            foreach (var g in new[] { title, controls, pause, logbook, confirm, returnConfirm }) g.SetActive(g == group);
+            foreach (var g in new[] { title, controls, pause, logbook, confirm, returnConfirm, returnFree }) g.SetActive(g == group);
             EventSystem.current?.SetSelectedGameObject(first != null ? first.gameObject : null);
         }
 

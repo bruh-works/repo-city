@@ -147,7 +147,8 @@ namespace RepoCity.Run
             if (leadHere && StoryLines.Has(side.id + ".lead")) brief.Append($"\n\nFollowing: {side.title}\nContribution Man: \"{StoryLines.Get(side.id + ".lead")}\"\n{LeadObjective(side)}");
             OpenLog("free", leadHere ? $"Free roam: {side.title}" : "Free roam", cityName, brief.ToString());
             game.Comm?.Interrupt();
-            hud.Toast($"{cityName}   Free roam   Brief in Logbook", 5f);
+            hud.Toast($"{cityName}   Free roam   Hold U for an uplink home   Brief in Logbook", 5f);
+            visitStarted = Time.time;
             if (leadHere && StoryLines.Has(side.id + ".lead")) Brief(side.id + ".lead", 4f);
             else
             {

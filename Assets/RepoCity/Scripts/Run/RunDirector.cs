@@ -450,6 +450,7 @@ namespace RepoCity.Run
                 StartCoroutine(OfferMenu());
             UpdatePendingExits();
             UpdateExtraction();
+            UpdateFreeUplink();
             UpdateTowerPage();
             UpdateTransmitters();
             UpdateTools();
@@ -1253,7 +1254,7 @@ namespace RepoCity.Run
                 if (hubTip.Length > 0) body = body.Length > 0 ? $"{body}\n{hubTip}" : hubTip;
                 hud.SetRunBox(header, body, Squad.Incident ? Warning : Calm);
                 hud.SetClock("", "", Color.white);
-                hud.SetShiftBar(false, 0f, false, -1);
+                hud.SetShiftBar(free && ShiftBarShown, ShiftBarFill, ShiftBarFull, -1); // (a free-roam uplink's: no countdown)
                 hud.SetBars(false, 1f, 0, "", null, 1f, RunSession.FullIntegrity, mapShown);
                 return;
             }

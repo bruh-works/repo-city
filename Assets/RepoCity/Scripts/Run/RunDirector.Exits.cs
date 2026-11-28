@@ -47,6 +47,7 @@ namespace RepoCity.Run
             foreach (var p in pages) if (!p.taken) into.Add((p.at, PageColor, false));
             if (shardMarker != null) into.Add((shardAt, KeyColor, false));
             foreach (var m in masts) if (!m.silenced) into.Add((m.at, MastRed, false));
+            if (freeMarker != null) into.Add((freeAt, Gold, true)); // (free roam's uplink home)
         }
         /// <summary>Repo Man is standing in an uplink's ring.</summary>
         public bool InRing { get; private set; }

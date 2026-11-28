@@ -187,6 +187,7 @@ namespace RepoCity.Run
             {
                 GuideLandmark(me);
                 if (!s.InRun) GuideLead(me);
+                if (!s.InRun) GuideUplink();
             }
             if (!game.InRealCity && !game.Inside && !s.InRun) GuidePlaza(me);
             // What wasn't looked at this check (he's inside, or somewhere else) doesn't hold: coming back to it is a moment.
@@ -260,6 +261,15 @@ namespace RepoCity.Run
             if (key != progressKey) { progressKey = key; progressAt = Time.time; bestDistance = d; }
             else if (d < bestDistance - 20f) { bestDistance = d; progressAt = Time.time; }
             return Time.time - progressAt >= StuckSeconds;
+        }
+
+        // Free roam: once a save, a minute into a visit, his word on how to get home from out here (the Nov 26 evening
+        // playtest, item 4: the free-roam uplink).
+        float visitStarted;
+        void GuideUplink()
+        {
+            if (Store.Data.seen.Contains("free.uplink.hint") || Time.time - visitStarted < 60f) return;
+            Guide("free.uplink.hint", "free.uplink.hint", !FreeUplinkOpen, () => !Session.InRun && game.InRealCity && !FreeUplinkOpen, once: true);
         }
 
         // Free roam, following a lead: its marker hasn't come any closer for a while (two hints a visit).

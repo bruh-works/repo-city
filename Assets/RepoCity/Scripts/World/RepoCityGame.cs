@@ -211,7 +211,8 @@ namespace RepoCity
             menu.hasProgress = () => HasProgress;
             menu.onStartOver = () => StartOver();
             menu.onBackToTitle = BackToTitle;
-            menu.canReturn = () => runs.Session.ClockRunning && inRealCity;
+            menu.canReturn = () => inRealCity && (runs.Session.ClockRunning || !runs.Session.InRun); // (a run, or free roam)
+            menu.returnFreeRoam = () => inRealCity && !runs.Session.InRun;
             menu.onReturnToCity = ReturnToCity;
             menu.onQuit = Quit;
             menu.onCredits = () => StartCoroutine(TitleCredits());
@@ -397,10 +398,12 @@ namespace RepoCity
             }
         }
 
-        /// <summary>Return to Repo City (the pause menu, mid-run, once it's confirmed): home at once, nothing from the run kept.</summary>
+        /// <summary>Return to Repo City (the pause menu, once it's confirmed): mid-run, home at once, nothing from the run kept;
+        /// in free roam (the Nov 26 evening playtest), home to the plaza with everything found kept.</summary>
         void ReturnToCity()
         {
             SetPaused(false);
+            if (inRealCity && !runs.Session.InRun) { StartCoroutine(HomeFromRoam()); return; }
             if (!runs.Session.ClockRunning) return;
             CloseMap();
             runs.Withdraw();
@@ -800,6 +803,18 @@ namespace RepoCity
             CloseMap();
             insideRepo = -1;
             yield return Shift(to);
+        }
+
+        /// <summary>
+        /// Home from free roam (the pause menu's Return to Repo City, or a free-roam uplink: the Nov 26 evening playtest): to
+        /// the plaza, the visit's end said and filed as from a tower's table, everything found kept.
+        /// </summary>
+        public IEnumerator HomeFromRoam()
+        {
+            if (busy || !gameStarted || !inRealCity || runs.Session.InRun) yield break;
+            CloseMap();
+            insideRepo = -1;
+            yield return Shift(null, dispatched: true); // (dispatched home: the plaza)
         }
 
         /// <summary>For the web build's run test: out of the building he's in, by its door, as E at the exit does it.</summary>

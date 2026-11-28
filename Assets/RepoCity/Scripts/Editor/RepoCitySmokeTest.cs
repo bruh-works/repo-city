@@ -3728,6 +3728,112 @@ namespace RepoCity.EditorTools
             RealCity.KeepParts = false;
         }
 
+        // A way home from free roam (the Nov 26 evening playtest, item 4). The pause menu's Return to Repo City in free roam, with
+        // its own question, home with nothing lost; the uplink he calls with U: a gold ring on open street 25 to 40 m off with
+        // its waypoint, calling again pointing to it, closing when he walks 150 m off, and Shift in it filling the bar in 3 s,
+        // then home; and U doing nothing on a run.
+        static IEnumerator FreeHomeChecks(RepoCityGame game, PlayerController player)
+        {
+            var runs = game.Runs;
+            var session = runs.Session;
+            var menu = UnityEngine.Object.FindAnyObjectByType<MainMenu>();
+            var d = runs.Store.Data;
+            MissionBook.Complete(d, MissionBook.Get("m1"));
+            d.extractions = 1;
+            runs.Store.Save();
+            runs.RefreshTerminals();
+            var toronto = Array.Find(game.Real.Index.cities, c => c.slug == "toronto");
+            IEnumerator Trip()
+            {
+                game.StartCoroutine(game.Travel(toronto));
+                for (int i = 0; i < 240 && !(game.InRealCity && !game.Busy && !player.Frozen); i++) yield return 0.1f;
+                yield return 1.0f;
+            }
+            IEnumerator Home()
+            {
+                for (int i = 0; i < 160 && (game.InRealCity || player.Frozen || game.Busy); i++) yield return 0.25f;
+                yield return 0.6f;
+            }
+
+            // 1. The pause menu.
+            yield return Trip();
+            int score0 = d.score, banked0 = 0;
+            foreach (var n in d.banked) banked0 += n;
+            game.SetPaused(true);
+            yield return 0.4f;
+            bool offered = menu.ReturnShown;
+            menu.ReturnPressed();
+            yield return 0.3f;
+            string question = menu.ReturnConfirmText;
+            Check(offered && menu.ReturnFreeOpen && question.Contains("HEAD HOME?") && question.Contains("Free roam keeps what you found.") &&
+                  question.Contains("Return to Repo City") && question.Contains("Keep exploring"),
+                  $"in free roam the pause menu offers Return to Repo City, with its own question: \"{question.Replace("\n", " / ").Trim()}\"");
+            GameViewShot("free-return.png");
+            menu.AnswerReturn(true);
+            yield return Home();
+            int banked1 = 0;
+            foreach (var n in d.banked) banked1 += n;
+            Check(!game.InRealCity && runs.Said.Contains("free.leave") && d.score == score0 && banked1 == banked0 && !session.InRun,
+                  $"home on the plaza, the visit's end said (\"{StoryLines.Get("free.leave")}\"), nothing lost (score {d.score}, {banked1} banked)");
+
+            // 2. The uplink.
+            yield return Trip();
+            var from = player.transform.position;
+            runs.TestCallUplink();
+            yield return 0.6f;
+            var at = runs.FreeUplinkAt;
+            float away = new Vector2(at.x - from.x, at.z - from.z).magnitude;
+            string inWhat = InsideWhat(game, at, true);
+            var wp = game.ActiveWaypoint;
+            Check(runs.FreeUplinkOpen && away >= RunDirector.FreeNear - 0.5f && away <= RunDirector.FreeFar + 0.5f && inWhat.Length == 0 &&
+                  wp != null && wp.label == "Uplink home" && (wp.position - at).sqrMagnitude < 0.01f && runs.Said.Contains("free.uplink.open"),
+                  $"U: a gold ring opens on open street {away:0} m off ({(inWhat.Length > 0 ? "in " + inWhat : "clear")}), the waypoint on it, and " +
+                  $"\"{StoryLines.Get("free.uplink.open")}\"");
+            GameViewShot("free-uplink.png");
+            runs.TestCallUplink();
+            yield return 0.6f;
+            Check(runs.FreeUplinkOpen && (runs.FreeUplinkAt - at).sqrMagnitude < 0.01f && runs.Said.Contains("free.uplink.already"),
+                  $"U again while it's open points to it: \"{StoryLines.Get("free.uplink.already")}\"");
+            player.Teleport(at + (at - from).normalized * (RunDirector.FreeDrop + 15f) + Vector3.up * 0.1f, player.transform.rotation);
+            yield return 0.6f;
+            Check(!runs.FreeUplinkOpen && (game.ActiveWaypoint == null || game.ActiveWaypoint.label != "Uplink home"),
+                  $"walking {RunDirector.FreeDrop:0} m off closes it, and its waypoint goes");
+            player.Teleport(from + Vector3.up * 0.1f, player.transform.rotation);
+            yield return 0.6f;
+            runs.TestCallUplink();
+            yield return 0.6f;
+            at = runs.FreeUplinkAt;
+            player.Teleport(at + Vector3.up * 0.1f, player.transform.rotation);
+            yield return 0.6f;
+            string prompt = UnityEngine.Object.FindAnyObjectByType<GameHud>().PromptText;
+            float t0 = Time.realtimeSinceStartup, fullAt = -1f;
+            RunDirector.TestFreeHold = true;
+            for (int i = 0; i < 120 && game.InRealCity; i++)
+            {
+                if (fullAt < 0f && runs.FreeUplinkFill >= 0.999f) fullAt = Time.realtimeSinceStartup - t0;
+                yield return 0.05f;
+            }
+            RunDirector.TestFreeHold = false;
+            yield return Home();
+            Check(prompt.StartsWith("Hold Shift") && fullAt > 2.5f && fullAt < 3.8f && !game.InRealCity && !runs.FreeUplinkOpen,
+                  $"in it, \"{prompt}\": held Shift fills the bar in {fullAt:0.0} s, with no countdown, and he's home");
+
+            // 3. On a run, U does nothing.
+            game.StartCoroutine(game.Deploy(toronto));
+            yield return WaitActive(session, player);
+            runs.TestCallUplink();
+            yield return 0.6f;
+            Check(session.ClockRunning && !runs.FreeUplinkOpen, "on a run, U does nothing (runs keep their own uplinks)");
+            game.SetPaused(true);
+            yield return 0.3f;
+            menu.ReturnPressed();
+            yield return 0.3f;
+            Check(menu.ReturnConfirmOpen && !menu.ReturnFreeOpen, "and on a run Return to Repo City asks the run's own question");
+            menu.AnswerReturn(true);
+            for (int i = 0; i < 160 && (game.InRealCity || player.Frozen || session.State != RunState.Hub); i++) yield return 0.25f;
+            runs.DismissScreen();
+        }
+
         // What holds a spot in the real city: the building outlines around it (parts standing from below head height to above
         // the knees there, for him; any part for the camera), and, for him, the colliders a person there would touch.
         static string InsideWhat(RepoCityGame game, Vector3 at, bool person, int notRepo = -1)
@@ -4437,6 +4543,7 @@ namespace RepoCity.EditorTools
             else if (part == "music") yield return MusicChecks(game, player, interiorField);
             else if (part == "keepers") yield return KeeperChecks(game, player);
             else if (part == "arrivals") yield return ArrivalChecks(game, player);
+            else if (part == "freehome") yield return FreeHomeChecks(game, player);
             else if (part == "push")
             {
                 // The push on a held Shift (the Nov 26 amendments): mission 1 on a fresh save, its crack fixed, then the ring.
@@ -5588,7 +5695,8 @@ namespace RepoCity.EditorTools
                     // (And the Nov 26 amendments' new and reworded ones: the push on Shift's, and his word on progress.)
                     static bool Waiting(string id) => id.StartsWith("hint.") || id.StartsWith("ctx.") || id.StartsWith("lm.") || id.StartsWith("run.") ||
                                                       id == "hub.bugs" || id == "m5.end" || id.EndsWith(".start") || id.EndsWith(".start.2") ||
-                                                      id == "push.full" || id == "push.letgo" || id.StartsWith("p.") || id.StartsWith("x.") || id.StartsWith("n.");
+                                                      id == "push.full" || id == "push.letgo" || id.StartsWith("p.") || id.StartsWith("x.") || id.StartsWith("n.") ||
+                                                      id.StartsWith("free.uplink."); // (the Nov 26 evening playtest's: voiced with the keepers' re-voice)
                     var waiting = unvoiced.FindAll(Waiting);
                     unvoiced.RemoveAll(Waiting);
                     int clips = 0, badClips = 0;
