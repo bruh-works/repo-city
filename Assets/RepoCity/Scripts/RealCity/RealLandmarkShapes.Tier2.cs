@@ -898,5 +898,34 @@ namespace RepoCity
             }
             return m.ToMesh("Hangzhou Olympic Sports Expo Centre Stadium");
         }
+
+        // ---------- tier 3: markers ----------
+
+        /// <summary>A monument's marker where the map has nothing at its point (a memorial, a statue, a fountain): a plinth
+        /// 3 m square and 1.2 m high, a lit line round its top, a slab on it to 4.2 m, its face toward <paramref name="front"/>:
+        /// part 0 the stone, part 1 the line.</summary>
+        public static Mesh MonumentMarker(Vector2 front)
+        {
+            var m = new RealShapes.Builder(2);
+            var f = front.normalized;
+            var s = new Vector2(-f.y, f.x);
+            Block(m, 0, Stone * 1.4f, Vector2.zero, f, s, 1.5f, 1.5f, 0f, 1.2f);
+            Block(m, 1, Lit * 0.3f, Vector2.zero, f, s, 1.53f, 1.53f, 1.05f, 1.2f, false);
+            Block(m, 0, Stone * 1.4f, Vector2.zero, f, s, 0.3f, 0.9f, 1.2f, 4.2f);
+            return m.ToMesh("Monument marker");
+        }
+
+        /// <summary>A building's plain block where the map gave no outline: half <paramref name="hw"/> along <paramref name="u"/>
+        /// and <paramref name="hd"/> across, <paramref name="h"/> tall, a lit band of windows round it: part 0 its walls and roof,
+        /// part 1 the band.</summary>
+        public static Mesh PlainBlock(Vector2 u, float hw, float hd, float h)
+        {
+            var m = new RealShapes.Builder(2);
+            u = u.normalized;
+            var v = new Vector2(-u.y, u.x);
+            Block(m, 0, Stone * 1.2f, Vector2.zero, u, v, hw, hd, 0f, h);
+            Block(m, 1, Lit * 0.3f, Vector2.zero, u, v, hw + 0.05f, hd + 0.05f, h * 0.45f, h * 0.45f + 1.2f, false);
+            return m.ToMesh("Plain block");
+        }
     }
 }

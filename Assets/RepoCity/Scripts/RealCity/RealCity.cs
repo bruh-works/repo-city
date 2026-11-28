@@ -199,6 +199,7 @@ namespace RepoCity
             AddTowers(towers, city, glow);
             ClearDoors(buildings);
             AddShapes(shaped, glow);
+            AddMarkers(landmarks, buildings, glow);
             var namesGo = new GameObject("Street names");
             namesGo.transform.SetParent(root.transform, false);
             Names = namesGo.AddComponent<RealStreets>();
@@ -1239,6 +1240,137 @@ namespace RepoCity
                     Shaped.Add((b.shape, b.shapeSize, half * 2f, go));
                 }
             }
+        }
+
+        /// <summary>For tests: tier 3's account of every label not built to its own shape (the Nov 26 evening playtest: "no
+        /// sign may point at empty ground"): its name, what's at its point, and the marker built there, if one was.</summary>
+        public readonly List<(string name, string at, GameObject marker)> Markers = new List<(string, string, GameObject)>();
+
+        // An attraction or monument by its name that's a street, square, park, district, garden or campus: the sign alone is
+        // right (a building's name may hold a park's: Menlo Park City Hall, Oracle Park). And whatever its kind, an open-air
+        // bowl, a turntable in the road, a lab on a pier.
+        static readonly System.Text.RegularExpressions.Regex SignAlone = new System.Text.RegularExpressions.Regex(
+            @"\b(street|square|park|harbour|chinatown|seaport|campus|district|gardens?|plaza|university)\b",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        static readonly System.Text.RegularExpressions.Regex AlwaysAlone = new System.Text.RegularExpressions.Regex(
+            @"\b(amphitheat\w*|turntable|wetlab)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        // A monument by its name: a memorial, a statue, a fountain, the anchors on show, a well's structure.
+        static readonly System.Text.RegularExpressions.Regex MonumentLike = new System.Text.RegularExpressions.Regex(
+            @"\b(monument|memorial|statue|fountain|anchors|well|salute)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        // Tier 3: every other labelled building or monument has something solid at its point. Most already do: the map's own
+        // building holds it (for a building, its walls within 15 m of its label count). Where nothing does, a monument gets a
+        // plinth and a slab, a building a plain block of about its kind's size, in the code skin, never on a road, at a door or
+        // in another building (it moves off them, up to 20 m, or its sign stands alone). Streets, squares, parks, districts,
+        // gardens and campuses, and open-air fields, keep their sign alone.
+        void AddMarkers(List<RealLandmarks.Landmark> landmarks, List<RealBuilding> buildings, Material glow)
+        {
+            Markers.Clear();
+            foreach (var l in landmarks)
+            {
+                if (Array.IndexOf(Shapes, l.name) >= 0) continue;
+                var at = new Vector2(l.position.x - Origin.x, l.position.z - Origin.z);
+                bool monument = l.kind == "monument" || MonumentLike.IsMatch(l.name);
+                bool named = l.kind == "attraction" || l.kind == "monument"; // (the kinds whose names say what they are)
+                if (l.kind == "park" || l.kind == "college" || AlwaysAlone.IsMatch(l.name) || (named && SignAlone.IsMatch(l.name) && !MonumentLike.IsMatch(l.name)))
+                {
+                    Markers.Add((l.name, "its sign alone (a street, square, park, district, garden or campus, or an open-air place)", null));
+                    continue;
+                }
+                RealBuilding holder = null;
+                float nearest = float.MaxValue;
+                foreach (var b in buildings)
+                {
+                    if (b.shape != null || b.rings.Count == 0 || b.bottom > 1f || b.top < 2.5f || (b.center - at).sqrMagnitude > 250f * 250f) continue;
+                    if (Contains(b.rings[0], at)) { holder = b; break; }
+                    if (!monument) nearest = Mathf.Min(nearest, RingDistance(b.rings[0], at));
+                }
+                if (holder != null || nearest <= 15f)
+                {
+                    Markers.Add((l.name, holder != null ? "its building" : $"its building, {nearest:0} m off", null));
+                    continue;
+                }
+                if (!monument && l.kind == "stadium")
+                {
+                    Markers.Add((l.name, "its sign alone (an open-air field)", null));
+                    continue;
+                }
+                float hw = 10f, hd = 7f, h = 10f;
+                if (l.kind == "government" || l.kind == "townhall") { hw = 15f; hd = 10f; h = 18f; }
+                else if (l.kind == "worship") { hw = 12f; hd = 8f; h = 16f; }
+                else if (l.kind == "museum" || l.kind == "arts" || l.kind == "theatre") { hw = 14f; hd = 10f; h = 14f; }
+                float clear = monument ? 3f : Mathf.Sqrt(hw * hw + hd * hd) + 2f;
+                // Off the roads and the doors: straight away from the nearest one, a step at a time, up to 20 m.
+                var spot = at;
+                for (int k = 0; k < 8; k++)
+                {
+                    float road = RoadClearance(spot, out var offRoad), door = DoorGap(spot, out var offDoor);
+                    if (road >= clear && door >= clear) break;
+                    spot += road < clear ? offRoad * (clear - road + 0.5f) : offDoor * (clear - door + 0.5f);
+                }
+                if ((spot - at).magnitude > 20f || RoadClearance(spot, out _) < clear - 0.01f || DoorGap(spot, out _) < clear - 0.01f ||
+                    buildings.Exists(b => b.shape == null && b.rings.Count > 0 && b.bottom < 1f && b.top > 2.5f && (b.center - spot).sqrMagnitude < 250f * 250f &&
+                                          (Contains(b.rings[0], spot) || RingDistance(b.rings[0], spot) < (monument ? 1.6f : Mathf.Max(hw, hd)))))
+                {
+                    Markers.Add((l.name, "its sign alone (no room for a marker off the road)", null));
+                    continue;
+                }
+                // Turned to the nearest road, its face to it.
+                var way = RoadWay(spot, 80f, 0f);
+                if (way == Vector2.zero) way = Vector2.right;
+                RoadClearance(spot, out var fromRoad);
+                var mesh = monument ? RealLandmarkShapes.MonumentMarker(-fromRoad) : RealLandmarkShapes.PlainBlock(way, hw, hd, h);
+                var go = Shape(l.name + " (marker)", new Vector3(spot.x, 0f, spot.y), mesh, glow, 2);
+                go.AddComponent<MeshCollider>().sharedMesh = mesh;
+                Skin(go, mesh, monument ? new Vector2(0.12f, 0.17f) : new Vector2(0.3f, 0.42f));
+                Markers.Add((l.name, monument ? "a monument's plinth and slab" : "a plain block", go));
+            }
+            Debug.Log($"Repo City: tier 3's labels: {string.Join("; ", Markers.ConvertAll(x => $"{x.name}: {x.at}"))}");
+        }
+
+        // How far a point is from the edge of the nearest road (negative: on it), and the way straight off it.
+        float RoadClearance(Vector2 p, out Vector2 away)
+        {
+            away = Vector2.right;
+            float best = float.MaxValue;
+            foreach (var r in Roads)
+            {
+                if (r.points == null) continue;
+                for (int i = 0; i + 1 < r.points.Length; i++)
+                {
+                    Vector2 a = r.points[i], b = r.points[i + 1];
+                    if ((a - p).sqrMagnitude > 600f * 600f && (b - p).sqrMagnitude > 600f * 600f) continue;
+                    float d = SegmentDistance(p, a, b, out var q) - r.width * 0.5f;
+                    if (d < best)
+                    {
+                        best = d;
+                        away = (p - q).sqrMagnitude > 1e-4f ? (p - q).normalized : new Vector2(-(b - a).y, (b - a).x).normalized;
+                    }
+                }
+            }
+            return best;
+        }
+
+        // How far a point is from the nearest tower's door, and the way straight away from it.
+        float DoorGap(Vector2 p, out Vector2 away)
+        {
+            away = Vector2.right;
+            float best = float.MaxValue;
+            foreach (var d in Doors)
+            {
+                var q = new Vector2(d.position.x - Origin.x, d.position.z - Origin.z);
+                float g = (p - q).magnitude;
+                if (g < best) { best = g; away = g > 1e-3f ? (p - q) / g : Vector2.right; }
+            }
+            return best;
+        }
+
+        // How far a point is from an outline's nearest edge.
+        static float RingDistance(Vector2[] ring, Vector2 p)
+        {
+            float best = float.MaxValue;
+            for (int i = 0; i < ring.Length; i++) best = Mathf.Min(best, SegmentDistance(p, ring[i], ring[(i + 1) % ring.Length], out _));
+            return best;
         }
 
         // Tier 2's shapes (RealLandmarkShapes.Tier2): each built where its plan puts it, a collider of its own mesh (the

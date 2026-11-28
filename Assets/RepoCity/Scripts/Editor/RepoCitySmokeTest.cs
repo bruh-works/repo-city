@@ -4005,6 +4005,59 @@ namespace RepoCity.EditorTools
             RealCity.KeepParts = false;
         }
 
+        // Tier 3 of the Nov 26 evening playtest's landmarks ("no sign may point at empty ground"): in every city, every label
+        // not built to its own shape: its building holds its point, or a marker stands there (a plinth and slab, a plain block:
+        // straight down onto its point, it's met), or it's a street, square, park, district, campus or open-air field whose
+        // sign stands alone. A shot of a marker in each city that has one.
+        static IEnumerator MarkerChecks(RepoCityGame game, PlayerController player)
+        {
+            var real = game.Real;
+            foreach (var slug in new[] { "toronto", "washington-dc", "sydney", "new-york-city", "dubai", "san-francisco", "palo-alto", "hangzhou" })
+            {
+                var entry = Array.Find(real.Index.cities, c => c.slug == slug);
+                game.StartCoroutine(game.Travel(entry));
+                for (int i = 0; i < 200 && (!game.InRealCity || player.Frozen || real.Manifest?.slug != slug); i++) yield return 0.25f;
+                yield return 1.5f;
+                int held = 0, marked = 0, alone = 0;
+                var bad = new List<string>();
+                var each = new List<string>();
+                GameObject one = null;
+                foreach (var (name, what, marker) in real.Markers)
+                {
+                    if (marker != null)
+                    {
+                        var p = marker.transform.position;
+                        bool met = Physics.Raycast(p + Vector3.up * 60f + new Vector3(0.2f, 0f, 0.2f), Vector3.down, out var hit, 61f) && hit.collider.gameObject == marker;
+                        if (met) { marked++; if (one == null) one = marker; }
+                        else bad.Add(name);
+                    }
+                    else if (what.StartsWith("its building")) held++;
+                    else alone++;
+                    each.Add($"{name}: {what}");
+                }
+                Check(bad.Count == 0 && real.Markers.Count > 0,
+                      $"{slug}'s other {real.Markers.Count} labels: {held} held by their building, {marked} markers, {alone} signs alone" +
+                      (bad.Count > 0 ? $"; nothing met at: {string.Join(", ", bad)}" : "") + $" ({string.Join("; ", each)})");
+                if (one != null)
+                {
+                    var cam = Camera.main;
+                    var rig = cam.GetComponent<ThirdPersonCamera>();
+                    player.enabled = false;
+                    if (rig != null) rig.enabled = false;
+                    var p = one.transform.position;
+                    cam.transform.position = p + new Vector3(14f, 6f, -14f);
+                    cam.transform.LookAt(p + Vector3.up * 3f);
+                    yield return 0.8f;
+                    GameViewShot($"marker-{slug}.png");
+                    yield return 0.3f;
+                    if (rig != null) rig.enabled = true;
+                    player.enabled = true;
+                }
+                game.StartCoroutine(game.ShiftFromRepo(null, real.Doors.Count > 0 ? real.Doors[0].repoIndex : -1));
+                for (int i = 0; i < 120 && (game.InRealCity || player.Frozen); i++) yield return 0.25f;
+            }
+        }
+
         // What holds a spot in the real city: the building outlines around it (parts standing from below head height to above
         // the knees there, for him; any part for the camera), and, for him, the colliders a person there would touch.
         static string InsideWhat(RepoCityGame game, Vector3 at, bool person, int notRepo = -1)
@@ -4758,6 +4811,7 @@ namespace RepoCity.EditorTools
             else if (part == "arrivals") yield return ArrivalChecks(game, player);
             else if (part == "freehome") yield return FreeHomeChecks(game, player);
             else if (part == "landprobe") yield return LandmarkProbe(game, player);
+            else if (part == "markers") yield return MarkerChecks(game, player);
             else if (part == "push")
             {
                 // The push on a held Shift (the Nov 26 amendments): mission 1 on a fresh save, its crack fixed, then the ring.
