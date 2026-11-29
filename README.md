@@ -112,6 +112,12 @@ level near it and a label on the map. English names where the map has them; Chin
    **Repo City > Save Hazard Shots** writes a corruption dome (`hazard-*.png`) and Repo Man at falling Integrity
    (`figure-integrity-*.png`).
 
+## License
+
+Our code is [MIT](LICENSE). Our own story, characters, music, sounds, voices and film are © 2026 Blaze & Bongy Jr,
+all rights reserved. [LICENSE-ASSETS.md](LICENSE-ASSETS.md) says exactly what each covers. Third-party code, data and
+assets keep their own licenses, listed below.
+
 ## Credits
 
 [CREDITS.md](CREDITS.md) lists everything by category, and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) has the
