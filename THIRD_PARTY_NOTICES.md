@@ -405,7 +405,8 @@ voice "Knox", directed to an Australian accent; the kiosk keepers' each in one p
 tag on every line: Folio's (the Archive's keeper, the `folio.*` lines) in "Willow"; Vela's (Dispatch's keeper, the
 `vela.*` lines) in "Helena", 20 of them retaken in that voice with other delivery tags after the project owner's
 review; Rivet's (the Upgrade kiosk's keeper, the `rivet.*` lines) in "Juno"; Combo's (STREAKFALL's keeper, the
-`combo.*` lines) in "Pixie". Vela's and Folio's lines are levelled in loudness. No real person's voice was cloned.
+`combo.*` lines) in "Pixie". Vela's, Folio's and Rivet's lines are levelled in loudness. No real person's voice was
+cloned.
 
 ## Patterns we followed
 
