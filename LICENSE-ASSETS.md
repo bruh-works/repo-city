@@ -3,7 +3,7 @@
 **Our code is MIT** ([LICENSE](LICENSE)). That covers the C# scripts, shaders and Unity scene setup in `Assets/RepoCity`, and the
 tools in `Tools/` that we wrote (the bake, the notices, the music and sound renderers' drivers).
 
-**Our own creative assets are not MIT.** They are © 2026 Blaze & Bongy Jr, all rights reserved:
+**Our own creative assets are not MIT.** They are © 2026 Blaze & BongyJr, all rights reserved:
 
 - Repo City's story, mission scripts, dialogue and subtitles, and its characters (Repo Man, Contribution Man, the
   Overwriters, and the kiosk keepers Vela, Folio, Rivet and Combo), their names and their looks

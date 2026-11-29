@@ -1,6 +1,6 @@
 # Credits
 
-A game by **Blaze & Bongy Jr**
+A game by **Blaze & BongyJr**
 
 Repo City is built from public GitHub repositories and open data. Everything below either ships in the game or made
 something that does. The full license texts are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
