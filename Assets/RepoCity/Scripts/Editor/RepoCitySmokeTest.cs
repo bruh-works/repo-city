@@ -4622,7 +4622,7 @@ namespace RepoCity.EditorTools
         }
 
         // What's in the end credits: all of CREDITS.md (the game's copy equals it): every section; every credit's words,
-        // license and everything it links; names in capitals a fifth larger than the role titles; the maker's credit
+        // license and everything it links; names in capitals (but the makers, as written) a fifth larger than the role titles; the maker's credit
         // first, with no account name anywhere; REPO CITY at both ends; every line centered.
         static void CreditsContentChecks(CreditsRoll roll)
         {
@@ -4675,14 +4675,14 @@ namespace RepoCity.EditorTools
             bool caps = roll.Names.Count > 0, sizes = roll.Roles.Count > 0, centered = true;
             foreach (var t in roll.Names)
             {
-                if (t.text != t.text.ToUpperInvariant()) caps = false;
+                if (t != roll.Maker && t.text != t.text.ToUpperInvariant()) caps = false; // the makers keep their own spelling
                 if (t != roll.Maker && t.fontSize != CreditsRoll.NameSize) sizes = false;
             }
             foreach (var t in roll.Roles) if (t.fontSize != CreditsRoll.TitleSize) sizes = false;
             foreach (var t in roll.All) if (t.alignment != TextAnchor.UpperCenter) centered = false;
             float ratio = CreditsRoll.NameSize / (float)CreditsRoll.TitleSize;
             Check(caps && sizes && ratio > 1.15f && ratio < 1.25f && roll.Roles.Count > 30,
-                  $"names in capitals, {ratio:0.00} times the size of the role titles, which are in mixed case ({roll.Names.Count} names, {roll.Roles.Count} role titles)");
+                  $"names in capitals (the makers as written), {ratio:0.00} times the size of the role titles, which are in mixed case ({roll.Names.Count} names, {roll.Roles.Count} role titles)");
             bool lines3 = shown.Exists(s => s.Contains("Every building is a real public repo")) && shown.Exists(s => s.Contains("Made with Unity 6 for GitHub Game Off 2026")) &&
                           shown.Exists(s => s.Contains("THIRD_PARTY_NOTICES"));
             Check(roll.MakerTitle != null && roll.MakerTitle.text == "A game by" && roll.Maker != null && roll.Maker.text == "Blaze & BongyJr" &&
