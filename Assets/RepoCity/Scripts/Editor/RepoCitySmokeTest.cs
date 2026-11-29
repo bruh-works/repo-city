@@ -790,7 +790,7 @@ namespace RepoCity.EditorTools
                   $"the Assessment picked out; Folio says \"{runs.KeeperSaid}\" in her bubble, and nothing's on a screen panel");
             GameViewShot("archive-counter.png");
             {
-                // Her voice (Imogen's, the user's pick): every one of her lines recorded, and her greeting playing now.
+                // Her voice (Willow's, the user's pick): every one of her lines recorded, and her greeting playing now.
                 var hers = new List<string>();
                 foreach (var id in StoryLines.Ids) if (StoryLines.IsKeepers(id) == "Folio") hers.Add(id);
                 var silent = hers.FindAll(id => !VoiceLines.Has(id));
@@ -6014,9 +6014,9 @@ namespace RepoCity.EditorTools
                       "Contracts and Travel on the counter for later");
                 GameViewShot("dispatch-counter.png");
                 {
-                    // Her voice (Sloane's, the user's pick): every one of her lines recorded (her 24 send-offs by mission and
-                    // city, her shifts, her returning greetings and goodbyes: all in the keepers' re-voice of the Nov 26 evening
-                    // playtest, one delivery for every line), and her greeting playing now.
+                    // Her voice (Helena's, the user's pick): every one of her lines recorded (her 24 send-offs by mission and
+                    // city, her shifts, her returning greetings and goodbyes: all in the keepers' re-voice in their new voices,
+                    // one delivery for every line), and her greeting playing now.
                     var hers = new List<string>();
                     foreach (var id in StoryLines.Ids)
                         if (StoryLines.IsKeepers(id) == "Vela") hers.Add(id);
