@@ -14,7 +14,8 @@ namespace RepoCity
     /// The end credits (Nov 26, the user's ask): film-style end credits over Repo City at night, out of focus. Every line
     /// is centered and the whole roll moves slowly up at one steady pace, so each credit has its moment (a line takes
     /// <see cref="CrossSeconds"/> to cross the screen). Role titles are in mixed case and the credits' blue-grey; names are
-    /// in capitals, a fifth larger, in the Relay's cyan; section heads are in the game's green; and a REPO CITY card opens
+    /// in capitals, a fifth larger, in the Relay's cyan, except the makers, who are written as they write themselves
+    /// ("Blaze & BongyJr", Nov 29); section heads are in the game's green; and a REPO CITY card opens
     /// and closes it, held in the middle. Set in Archivo Condensed (SIL OFL 1.1, github.com/Omnibus-Type/Archivo),
     /// Regular and SemiBold.
     /// Its words are all of CREDITS.md, read from the game's copy of it (Resources/Credits.txt, which the build and the
@@ -83,7 +84,7 @@ namespace RepoCity
                 string p = paragraph.ToString();
                 paragraph.Clear();
                 var maker = MakerLine.Match(p);
-                if (maker.Success) items.Add(new Item { kind = Kind.Maker, role = "A game by", name = Clean(maker.Groups[1].Value).ToUpperInvariant() });
+                if (maker.Success) items.Add(new Item { kind = Kind.Maker, role = "A game by", name = Clean(maker.Groups[1].Value) });
                 else items.Add(new Item { kind = Kind.Paragraph, text = Clean(p) });
             }
             for (int i = 0; i < lines.Length; i++)

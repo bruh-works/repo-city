@@ -4685,10 +4685,10 @@ namespace RepoCity.EditorTools
                   $"names in capitals, {ratio:0.00} times the size of the role titles, which are in mixed case ({roll.Names.Count} names, {roll.Roles.Count} role titles)");
             bool lines3 = shown.Exists(s => s.Contains("Every building is a real public repo")) && shown.Exists(s => s.Contains("Made with Unity 6 for GitHub Game Off 2026")) &&
                           shown.Exists(s => s.Contains("THIRD_PARTY_NOTICES"));
-            Check(roll.MakerTitle != null && roll.MakerTitle.text == "A game by" && roll.Maker != null && roll.Maker.text == "BLAZE & BONGYJR" &&
+            Check(roll.MakerTitle != null && roll.MakerTitle.text == "A game by" && roll.Maker != null && roll.Maker.text == "Blaze & BongyJr" &&
                   roll.OpeningCard.text == "REPO CITY" && roll.ClosingCard.text == "REPO CITY" && centered && lines3 &&
                   !shown.Exists(s => System.Array.Exists(System.IO.File.Exists("UserSettings/RepoCity.private-names.txt") ? System.IO.File.ReadAllLines("UserSettings/RepoCity.private-names.txt") : new string[0], n => n.Trim().Length > 0 && s.ToLowerInvariant().Contains(n.Trim().ToLowerInvariant()))),
-                  "they open and close on a REPO CITY card; the first credit is \"A game by\" over BLAZE & BONGYJR (no account name anywhere); " +
+                  "they open and close on a REPO CITY card; the first credit is \"A game by\" over Blaze & BongyJr, as written (no account name anywhere); " +
                   "the real-repos, Unity and license-texts lines are there; every line centered");
         }
 
