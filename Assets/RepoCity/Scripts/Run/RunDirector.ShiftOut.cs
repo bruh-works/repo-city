@@ -136,7 +136,11 @@ namespace RepoCity.Run
             var stepTo = kt.TransformPoint(HisSpot);
             stepTo.y = standAt.y;
             yield return StepTo(player, stepTo, Quaternion.LookRotation(-k.Facing), 0.6f);
-            for (float t = 0f; t < 1f && !keeper.Posed; t += Time.deltaTime) yield return null;
+            // She's at the counter's edge, turned to him and stood up from any work she was at, before anything's aimed from
+            // where she is: her hands' rest, her lean, where their hands meet (Nov 28: once the meeting point was taken from
+            // her shoulder while she was still on one knee over a fix, and her hand stopped short of his). At the counter
+            // already, she's there before he's stepped up; from the far end of the kiosk it's about two and a half seconds.
+            for (float t = 0f; t < 4f && !keeper.PoseSettled; t += Time.deltaTime) yield return null;
 
             // Hands on the counter (the Nov 26 evening playtest: he looked to be walking on the spot, hands at his sides):
             // his left on his side of it and his right too till it reaches for hers; her left on her side.

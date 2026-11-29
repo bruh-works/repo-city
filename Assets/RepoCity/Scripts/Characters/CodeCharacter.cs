@@ -220,6 +220,19 @@ namespace RepoCity
             Animator.SetTrigger(DoActionId);
         }
 
+        /// <summary>Out of any action, back to standing (a keeper called away from her work: Vela to the shift's handshake,
+        /// whose hand can't be aimed from a shoulder still bent over a fix). Nothing changes if she's standing already.</summary>
+        public void StopAction(float fade = 0.2f)
+        {
+            if (Animator == null) return;
+            Animator.ResetTrigger(DoActionId);
+            if (!Standing) Animator.CrossFadeInFixedTime(LocomotionId, fade, 0);
+        }
+
+        /// <summary>In the stand-and-walk blend: no action playing, and not on the way into or out of one.</summary>
+        public bool Standing => Animator == null || (!Animator.IsInTransition(0) && Animator.GetCurrentAnimatorStateInfo(0).shortNameHash == LocomotionId);
+        static readonly int LocomotionId = Animator.StringToHash("Locomotion");
+
         /// <summary>Standing still, as he is this many seconds into that pose: the opening film ends on it and play
         /// begins on it, so the two pictures are the same one (RepoCityGame.PoseArrival).</summary>
         public void Rewind(float seconds = 0f)

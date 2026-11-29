@@ -4237,8 +4237,34 @@ namespace RepoCity.EditorTools
                   (player.transform.position - spot).magnitude < 0.3f && !player.character.Body.enabled && !player.Posed && runs.HerHand.Weight == 0f,
                   $"Esc: \"{StoryLines.Get("vela.shift.cancel")}\", her hand comes down, and he's at the counter again where he stood, nothing deployed");
 
-            // Again: she waits, then his hand to hers.
+            // Again, starting while she's still at her work at the far end of her rounds (the shelves, her back to him, down
+            // on one knee over a fix) and on her way back to the counter: she stands, comes to the counter's edge and turns
+            // to him before her hand goes out, so it meets his wherever she was (Nov 28: once, the meeting point was taken
+            // from her shoulder while she was still in her work, and her hand stopped 8 cm short of it). Then she waits, and
+            // his hand comes to hers.
+            var farSpot = new Vector3(-1.0f, 0.08f, -0.55f); // (KioskKeeper's shelves: of its work spots, the farthest from the counter)
+            keeper.transform.localPosition = farSpot;
+            keeper.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            keeper.Character.Play(CodeCharacter.Action.FixBug);
+            keeper.PoseAt = null; // (on her way back to the counter for him)
+            var farFrom = keeper.transform.position;
+            yield return 0.4f;
+            var herAnim = keeper.Character.Animator;
+            bool walking = !keeper.Arrived, kneeling = herAnim.GetCurrentAnimatorStateInfo(0).IsName("fixing-kneeling") ||
+                                                       herAnim.GetNextAnimatorStateInfo(0).IsName("fixing-kneeling");
             runs.DispatchStory();
+            for (int i = 0; i < 80 && runs.ShiftScene != "ask"; i++) yield return 0.1f;
+            for (int i = 0; i < 20 && runs.HerHand.Weight < 0.92f; i++) yield return 0.05f;
+            yield return 0.3f;
+            float farOff = (runs.HerHand.Palm - runs.HerHand.Target).magnitude;
+            float herReach = (runs.HerHand.Shoulder - runs.ShiftMeet).magnitude, hisReach = (runs.HisHand.Shoulder - runs.ShiftMeet).magnitude;
+            bool standing = herAnim.GetCurrentAnimatorStateInfo(0).IsName("Locomotion") && !herAnim.IsInTransition(0);
+            Check(walking && kneeling && runs.ShiftScene == "ask" && keeper.Posed && standing && runs.HerHand.Weight > 0.9f && farOff < 0.06f &&
+                  herReach < runs.HerHand.Length && hisReach < runs.HisHand.Length,
+                  $"started with her kneeling at the far end of her rounds and walking ({walking}, {kneeling}): she stands, walks " +
+                  $"{(keeper.transform.position - farFrom).magnitude:0.0} m to the counter's edge first (standing {standing}), then her hand's out to where " +
+                  $"they meet (her palm {farOff * 100f:0} cm from its spot; her shoulder {herReach:0.00} m from it, his {hisReach:0.00} m, their arms " +
+                  $"{runs.HerHand.Length:0.00} m and {runs.HisHand.Length:0.00} m)");
             for (int i = 0; i < 60 && !runs.ShiftTakes; i++) yield return 0.1f;
             int waitsBefore = runs.Said.FindAll(id => id == "vela.shift.wait").Count;
             for (int i = 0; i < 160 && runs.Said.FindAll(id => id == "vela.shift.wait").Count == waitsBefore; i++) yield return 0.1f;

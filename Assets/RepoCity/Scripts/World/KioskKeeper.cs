@@ -178,11 +178,21 @@ namespace RepoCity
         public Vector3? PoseAt
         {
             get => poseAt;
-            set { poseAt = value; arrived = false; }
+            set
+            {
+                poseAt = value;
+                arrived = false;
+                facing = false;
+                if (value.HasValue) Character?.StopAction(); // (called from her work: she stands as she comes)
+            }
         }
         Vector3? poseAt;
+        bool facing;
         /// <summary>Standing on her posed spot.</summary>
         public bool Posed => poseAt.HasValue && arrived;
+        /// <summary>On her posed spot, turned to Repo Man and standing still (no work of hers left playing, her walk
+        /// stopped): her shoulders are where they'll stay, so the shift's hands can be aimed from them.</summary>
+        public bool PoseSettled => Posed && facing && (Character == null || (Character.Standing && Character.Speed == 0f));
 
         void Step()
         {
@@ -206,8 +216,11 @@ namespace RepoCity
                 if (player != null)
                 {
                     var at0 = t.parent.InverseTransformPoint(player.position) - t.localPosition;
-                    Face(Mathf.Atan2(at0.x, at0.z) * Mathf.Rad2Deg);
+                    float yaw0 = Mathf.Atan2(at0.x, at0.z) * Mathf.Rad2Deg;
+                    Face(yaw0);
+                    facing = Mathf.Abs(Mathf.DeltaAngle(t.localEulerAngles.y, yaw0)) < 1f;
                 }
+                else facing = true;
                 return;
             }
             var target = stations[station];
