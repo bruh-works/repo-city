@@ -2491,13 +2491,14 @@ namespace RepoCity.EditorTools
 
         // Going into buildings (the Nov 26 playtest: he hung in the air on coming in, then settled): three of Repo City's
         // towers on foot and one from the board, then two of Toronto's the same ways, each a first visit. From the frame he's
-        // inside, his feet (his body as drawn) against the lobby's floor, frame by frame.
+        // inside, his feet (his body as drawn) against the lobby's floor, frame by frame. And from the frame he can move there,
+        // out of the door-opening and walking (the Nov 29 playtest: he glided into every lobby, still opening the door).
         static IEnumerator EntryChecks(RepoCityGame game, PlayerController player, FieldInfo interiorField)
         {
             var doors = game.city.Doors;
             var results = new List<string>();
-            float worst = 0f;
-            int entries = 0;
+            float worst = 0f, leastSwing = float.MaxValue;
+            int entries = 0, walking = 0;
             for (int k = 0; k < 4 && doors != null && doors.Count > 0; k++)
             {
                 var door = doors[(k * doors.Count / 4 + 3) % doors.Count];
@@ -2506,6 +2507,8 @@ namespace RepoCity.EditorTools
                 results.Add($"{game.city.City.repos[door.repoIndex].id} {(k == 3 ? "from the board" : "on foot")}: {probe}");
                 worst = Mathf.Max(worst, probe.Off);
                 entries += probe.Inside ? 1 : 0;
+                walking += probe.Walking ? 1 : 0;
+                leastSwing = Mathf.Min(leastSwing, probe.Swing);
                 yield return LeaveTower(game, player, interiorField);
                 yield return 0.5f;
             }
@@ -2522,6 +2525,8 @@ namespace RepoCity.EditorTools
                 results.Add($"Toronto, {game.city.City.repos[door.repoIndex].id} {(k == 1 ? "from the board" : "on foot")}: {probe}");
                 worst = Mathf.Max(worst, probe.Off);
                 entries += probe.Inside ? 1 : 0;
+                walking += probe.Walking ? 1 : 0;
+                leastSwing = Mathf.Min(leastSwing, probe.Swing);
                 yield return LeaveTower(game, player, interiorField);
                 yield return 0.5f;
             }
@@ -2529,14 +2534,29 @@ namespace RepoCity.EditorTools
             Check(entries == 6 && worst <= EntryProbe.Standing,
                   $"in through six doors (Repo City and Toronto, on foot and stepping off the board), his feet are on the floor: on the street (its surface, 3 cm up), from " +
                   $"the first frame inside the lobby, and after a few steps (at most {worst * 100f:0.0} cm off it; within {EntryProbe.Standing * 100f:0} cm is standing)");
+            if (entries == 0) leastSwing = 0f;
+            Check(entries == 6 && walking == 6 && leastSwing >= EntryProbe.Stride,
+                  $"through the same six doors, from the frame he can move in the lobby he's out of the door-opening, standing in the walk blend " +
+                  $"({walking} of 6), and his first steps there are a walk, not a glide: his feet swing {leastSwing * 100f:0} cm or more front to back " +
+                  $"(a pose held while he moves swings under {EntryProbe.Stride * 100f:0})");
         }
 
         /// <summary>One way in through a door, as a player goes in: 1.4 m out from it, E; then his feet over the floor, from
-        /// the first frame inside for 1.5 s (as drawn: his body baked each frame, its lowest point).</summary>
+        /// the first frame inside for 1.5 s (as drawn: his body baked each frame, its lowest point); and from the frame he can
+        /// move inside, whether he's in the walk blend, and how far his feet swing in his first steps.</summary>
         class EntryProbe
         {
             /// <summary>His feet this near the floor (over or into it) are standing on it: the idle pose's own foot lift.</summary>
             public const float Standing = 0.03f;
+            /// <summary>Walking, his feet pass each other at least this far front to back over his first steps; a pose held
+            /// while he moves (the door-opening, gliding) swings them far less.</summary>
+            public const float Stride = 0.25f;
+            /// <summary>In the walk blend from the first frame he can move inside, every frame after it through his first steps.</summary>
+            public bool Walking => Inside && ControlSeen && WalkingAtControl && OutOfWalk == 0;
+            public bool ControlSeen, WalkingAtControl;
+            public int OutOfWalk, ControlFrames;
+            public float ControlAfter, Swing;
+            public string ClipAtControl = "-";
             public bool Inside;
             public float Highest = float.MinValue, Lowest = float.MaxValue, First, SettledAfter = -1f;
             /// <summary>The farthest his feet were off the floor (over or under it) anywhere it measured.</summary>
@@ -2583,14 +2603,32 @@ namespace RepoCity.EditorTools
                     if (Frames < 12 || Frames % 10 == 0)
                         trace.Append($"{(EditorApplication.timeSinceStartup - t0) * 1000:0}ms {feet * 100f:0.0}cm{(cc.isGrounded ? "" : " air")} " +
                                      $"y{(player.transform.position.y - floor) * 100f:0.0}; ");
+                    Control(player, t0);
                     Frames++;
                     yield return null;
                 }
-                for (int i = 0; i < 20 && player.Frozen; i++) yield return 0.1f;
-                // A few steps into the lobby, then standing again.
+                for (double w = EditorApplication.timeSinceStartup; player.Frozen && EditorApplication.timeSinceStartup - w < 2.0; ) yield return null;
+                Control(player, t0);
+                // A few steps into the lobby, then standing again: his feet's gap front to back each frame as he goes (walking,
+                // they pass each other; a pose held while he moves keeps them where they are).
+                var footL = Bone(player.character, "foot_l");
+                var footR = Bone(player.character, "foot_r");
+                float ahead = 0f, behind = 0f;
+                bool gaps = false;
                 player.TestDriving = true;
                 player.TestMove = new Vector2(0f, 1f);
-                yield return 0.7f;
+                double s0 = EditorApplication.timeSinceStartup;
+                while (EditorApplication.timeSinceStartup - s0 < 0.7)
+                {
+                    yield return null;
+                    Control(player, t0);
+                    if (footL == null || footR == null) continue;
+                    float gap = Vector3.Dot(footL.position - footR.position, player.transform.forward);
+                    if (!gaps) { ahead = behind = gap; gaps = true; }
+                    ahead = Mathf.Max(ahead, gap);
+                    behind = Mathf.Min(behind, gap);
+                }
+                Swing = ahead - behind;
                 player.TestMove = Vector2.zero;
                 yield return 0.5f;
                 player.TestDriving = false;
@@ -2600,6 +2638,37 @@ namespace RepoCity.EditorTools
             }
 
             public float Street, StreetY, Walked, WalkedY;
+
+            // Each frame from the first he can move inside: whether he's in the walk blend (CodeCharacter.Standing: no action
+            // playing, nor blending into or out of one).
+            void Control(PlayerController player, double t0)
+            {
+                if (player.Frozen) return;
+                var c = player.character;
+                bool walking = c == null || c.Standing;
+                ControlFrames++;
+                if (ControlSeen) { if (!walking) OutOfWalk++; return; }
+                ControlSeen = true;
+                ControlAfter = (float)(EditorApplication.timeSinceStartup - t0);
+                WalkingAtControl = walking;
+                ClipAtControl = Clip(c);
+            }
+
+            // What his animator's playing: the walk blend, or the door-opening and how far through it.
+            static string Clip(CodeCharacter c)
+            {
+                if (c == null || c.Animator == null) return "-";
+                var s = c.Animator.GetCurrentAnimatorStateInfo(0);
+                string clip = s.IsName("Locomotion") ? "the walk blend" : s.IsName("open-door") ? $"the door-opening, {s.normalizedTime * 100f:0}% through" : "another clip";
+                return c.Animator.IsInTransition(0) ? clip + ", blending" : clip;
+            }
+
+            static Transform Bone(CodeCharacter c, string name)
+            {
+                if (c == null || c.Body == null) return null;
+                foreach (var b in c.Body.bones) if (b != null && b.name == name) return b;
+                return null;
+            }
 
             static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
 
@@ -2622,7 +2691,8 @@ namespace RepoCity.EditorTools
                 !Inside ? "never got inside" :
                 $"on the street before: feet {Street * 100f:0.0} cm (him {StreetY * 100f:0.0}); inside, feet {First * 100f:0.0} cm over the floor at first, {Lowest * 100f:0.0} to {Highest * 100f:0.0} cm, " +
                 $"standing after {(SettledAfter < 0f ? "never" : $"{SettledAfter:0.00} s")}, after a few steps {Walked * 100f:0.0} cm (him {WalkedY * 100f:0.0}), " +
-                $"{Airborne} of {Frames} frames off the ground; {trace}";
+                $"{Airborne} of {Frames} frames off the ground; he can move {(ControlSeen ? $"{ControlAfter:0.00} s in, in {ClipAtControl} then" : "never")}, " +
+                $"out of the walk blend {OutOfWalk} of {ControlFrames} frames since, his feet swinging {Swing * 100f:0} cm front to back in his first steps; {trace}";
         }
 
         // STREAKFALL, the plaza's arcade machine: E at the cabinet plays it (the commits are the city's real open issues), a

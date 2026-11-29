@@ -861,6 +861,10 @@ namespace RepoCity
             contributionMan.gameObject.SetActive(false);
             player.Teleport(interior.spawn, interior.spawnRotation);
             if (player.board != null) player.board.Raise = 0f; // (on the lobby's floor from this frame)
+            // Out of the door-opening while the screen is black, so he's standing as it fades in and walks from his first
+            // step (the Nov 29 playtest: he glided into every lobby). Its clip runs 4.5 s and hands back to walking only
+            // at its end, about 2.8 s after he can move in here; on the street it plays as before.
+            player.character.StopAction(0f);
             hud.SetTitle(repo.id);
 
             yield return FadeTo(0f, 0.35f);
