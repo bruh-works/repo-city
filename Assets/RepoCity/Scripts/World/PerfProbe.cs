@@ -411,7 +411,19 @@ namespace RepoCity
             yield return new WaitForSecondsRealtime(1.5f);
             CommLog("C_STORY", runs);
             yield return new WaitForSecondsRealtime(1f);
-            runs.DispatchClose();
+            // Going back at the counter with the browser's own keys and mouse (Nov 29, the user's ask to confirm Backspace
+            // and a right click): with the dossier up close, K_BACK_ASK has the tour press a real Backspace (it goes back on
+            // the counter), K_AWAY_ASK another (he steps away); then E and the dossier again, and R_BACK_ASK and R_AWAY_ASK
+            // the same with a real right click in the middle of the screen.
+            yield return BackInBrowser(game, false);
+            player.Teleport(runs.DispatchSpot + Vector3.up * 0.1f, Quaternion.LookRotation(-runs.DispatchKiosk.Facing));
+            yield return new WaitForSecondsRealtime(0.5f);
+            player.Current?.run?.Invoke();
+            yield return new WaitForSecondsRealtime(1.2f);
+            runs.CounterPress("open");
+            yield return new WaitForSecondsRealtime(1.2f);
+            yield return BackInBrowser(game, true);
+            if (runs.CounterOpen) runs.DispatchClose();
             yield return new WaitForSecondsRealtime(0.5f);
 
             // The console on its own, with the mouse: M_POINT says where light (1, 1) is on the screen, and the browser
@@ -756,6 +768,34 @@ namespace RepoCity
         }
 
         static string B(bool v) => v ? "true" : "false";
+
+        // Back from the thing up close at a counter, then away from the counter, by the tour's real Backspace or right click
+        // (5 s each; if it doesn't come, the test's own back press, and "real": false).
+        IEnumerator BackInBrowser(RepoCityGame game, bool click)
+        {
+            var runs = game.Runs;
+            var hud = UnityEngine.Object.FindAnyObjectByType<GameHud>();
+            string kind = click ? "R" : "K";
+            string opened = runs.CounterFocus, prompt = hud != null ? hud.PromptText : "";
+            RunLog($"{kind}_BACK_ASK", click ? $"{{\"x\":{Screen.width * 0.5f:0},\"y\":{Screen.height * 0.5f:0},\"w\":{Screen.width},\"h\":{Screen.height}}}" : "{}");
+            float t0 = Time.realtimeSinceStartup;
+            while (runs.CounterFocus != "" && Time.realtimeSinceStartup - t0 < 5f) yield return null;
+            bool real = runs.CounterFocus == "" && runs.CounterOpen;
+            if (runs.CounterFocus != "") { runs.CounterPress("back"); yield return new WaitForSecondsRealtime(0.6f); }
+            yield return new WaitForSecondsRealtime(0.4f);
+            string counterPrompt = hud != null ? hud.PromptText : "";
+            RunLog($"{kind}_BACK", $"{{\"real\":{B(real)},\"opened\":\"{Esc(opened)}\",\"prompt\":\"{Esc(prompt)}\",\"counter\":{B(runs.CounterOpen)},\"counterPrompt\":\"{Esc(counterPrompt)}\"}}");
+            yield return new WaitForSecondsRealtime(0.6f);
+            RunLog($"{kind}_AWAY_ASK", "{}");
+            t0 = Time.realtimeSinceStartup;
+            while (runs.CounterOpen && Time.realtimeSinceStartup - t0 < 5f) yield return null;
+            real = !runs.CounterOpen;
+            if (runs.CounterOpen) runs.CounterPress("back");
+            t0 = Time.realtimeSinceStartup;
+            while ((runs.CounterOpen || game.Player.Frozen) && Time.realtimeSinceStartup - t0 < 4f) yield return null;
+            RunLog($"{kind}_AWAY", $"{{\"real\":{B(real)},\"counter\":{B(runs.CounterOpen)},\"free\":{B(!game.Player.Frozen)}}}");
+            yield return new WaitForSecondsRealtime(0.5f);
+        }
         static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
 
         static void RunLog(string kind, string json) => Debug.Log($"REPO_CITY_RUN {kind} {json}");

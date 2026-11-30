@@ -116,7 +116,7 @@ namespace RepoCity.Run
             {
                 for (int i = 0; i < upgradeItems.Count; i++) upgradeItems[i].SetSelected(i == pick);
                 CounterPicked = upgradeItems[pick].Key;
-                hud.SetPrompt($"{Buttons.Across} choose   {Buttons.Interact} look closer   {Buttons.Back} leave");
+                hud.SetPrompt($"{Buttons.Across} choose   {Buttons.Interact} look closer   {Buttons.KioskBack} leave");
                 var keys = ReadCounter(upgradeItems);
                 if (UpgradeTestHooks()) break;
                 if (keys.hover >= 0 && (keys.moved || keys.click)) pick = keys.hover;
@@ -175,7 +175,7 @@ namespace RepoCity.Run
                 sb.Append("\nIt's yours from the next mission on.");
                 upgradeSheet.ShowNote(def.name, sb.ToString());
                 CounterText = def.name + "\n" + sb;
-                hud.SetPrompt(price > 0 ? (spend >= price ? $"{Buttons.Interact} buy   {Buttons.Back} put it back" : $"{Buttons.Back} put it back   (not enough score yet)") : $"{Buttons.Back} put it back");
+                hud.SetPrompt(price > 0 ? (spend >= price ? $"{Buttons.Interact} buy   {Buttons.KioskBack} put it back" : $"{Buttons.KioskBack} put it back   (not enough score yet)") : $"{Buttons.KioskBack} put it back");
                 if (keys.open) TryBuy(def);
                 if (keys.back) break;
                 yield return null;

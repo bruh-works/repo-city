@@ -115,7 +115,7 @@ namespace RepoCity.Run
                 for (int i = 0; i < archiveItems.Count; i++) archiveItems[i].SetSelected(i == pick);
                 ArchiveSection = pick;
                 CounterPicked = ArchiveBook.SectionKeys[pick];
-                hud.SetPrompt($"{Buttons.Across} choose   {Buttons.Interact} look closer   {Buttons.Back} leave");
+                hud.SetPrompt($"{Buttons.Across} choose   {Buttons.Interact} look closer   {Buttons.KioskBack} leave");
                 var keys = ReadCounter(archiveItems);
                 if (testArchiveSection.HasValue) { pick = Mathf.Clamp(testArchiveSection.Value, 0, archiveItems.Count - 1); testArchiveSection = null; keys.open = true; }
                 if (testArchiveClose) { testArchiveClose = false; break; }
@@ -180,14 +180,14 @@ namespace RepoCity.Run
                 if (testArchiveSection.HasValue) break; // (a test's other section: back to the counter, which opens it)
                 if (book)
                 {
-                    hud.SetPrompt($"{Buttons.Across} turn the page   {Buttons.Back} put it back");
+                    hud.SetPrompt($"{Buttons.Across} turn the page   {Buttons.KioskBack} put it back");
                     if (keys.side != 0) archiveBook.Turn(keys.side);
                     MarkPagesRead(d);
                     if (keys.back) break;
                 }
                 else if (section == ArchiveBook.Ledger)
                 {
-                    hud.SetPrompt($"{Buttons.Back} put it back");
+                    hud.SetPrompt($"{Buttons.KioskBack} put it back");
                     archiveSheet.ShowNote(StoryLines.Get("archive.sec.ledger"), LedgerText(d));
                     if (keys.back) break;
                 }
@@ -196,7 +196,7 @@ namespace RepoCity.Run
                     var entries = ArchiveBook.In(d, section);
                     if (reading == null)
                     {
-                        hud.SetPrompt(entries.Count > 0 ? $"{Buttons.UpDown} choose   {Buttons.Interact} read   {Buttons.Back} put it back" : $"{Buttons.Back} put it back");
+                        hud.SetPrompt(entries.Count > 0 ? $"{Buttons.UpDown} choose   {Buttons.Interact} read   {Buttons.KioskBack} put it back" : $"{Buttons.KioskBack} put it back");
                         ArchivePick = Mathf.Clamp(ArchivePick + keys.step, 0, Mathf.Max(0, entries.Count - 1));
                         var rows = new List<string>();
                         foreach (var e in entries)
@@ -210,7 +210,7 @@ namespace RepoCity.Run
                     }
                     if (reading != null)
                     {
-                        hud.SetPrompt($"{Buttons.Back} back to the list");
+                        hud.SetPrompt($"{Buttons.KioskBack} back to the list");
                         var entry = entries.Find(e => e.id == reading);
                         bool firstRead = entry != null && !entry.read;
                         if (entry != null && !entry.read) { entry.read = true; Store.Save(); }

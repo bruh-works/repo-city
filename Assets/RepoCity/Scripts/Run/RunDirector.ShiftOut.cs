@@ -184,7 +184,7 @@ namespace RepoCity.Run
                     askTime = SayTime(ask, StoryLines.Get(ask));
                 }
                 ShiftTakes = HerHand.Weight > 0.9f && (!firstEver || (askedAt >= 0f && Time.time - askedAt >= askTime));
-                hud.SetPrompt(ShiftTakes ? $"{(hold ? $"Hold {Buttons.Shift}" : Buttons.Shift)}  SHIFT TO {city.ToUpperInvariant()}   {Buttons.Back} not yet" : $"{Buttons.Back} not yet");
+                hud.SetPrompt(ShiftTakes ? $"{(hold ? $"Hold {Buttons.Shift}" : Buttons.Shift)}  SHIFT TO {city.ToUpperInvariant()}   {Buttons.KioskBack} not yet" : $"{Buttons.KioskBack} not yet");
                 var kb = Keyboard.current;
                 var pad = Gamepad.current;
                 bool back = testShiftBack || (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame)) ||

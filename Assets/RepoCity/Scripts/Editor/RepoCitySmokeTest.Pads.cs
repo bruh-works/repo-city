@@ -67,15 +67,7 @@ namespace RepoCity.EditorTools
             var hud = Object.FindAnyObjectByType<GameHud>();
             var menu = Object.FindAnyObjectByType<MainMenu>();
             // The pad's input goes to the game while the editor is in the background (as it is when this runs).
-            var settings = InputSystem.settings;
-            if (!padSettingsSaved)
-            {
-                padSettingsSaved = true;
-                savedBackground = settings.backgroundBehavior;
-                savedInPlayMode = settings.editorInputBehaviorInPlayMode;
-            }
-            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
-            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            TestInputBegin();
             if (!musicSaved) { musicSaved = true; musicWas = GameMusic.On; } // (the pause menu's Music is a saved setting)
             Buttons.Pinned = null; // (the other parts hold the keyboard's names; this one follows the input)
             RunDirector.AutoShift = false; // Vela's shift is the pad's RT here

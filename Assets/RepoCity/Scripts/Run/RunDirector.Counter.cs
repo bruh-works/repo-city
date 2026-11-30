@@ -8,8 +8,9 @@ namespace RepoCity.Run
     // At a kiosk's counter (the Nov 24 second batch, item 4): what the four kiosks share. E at a counter puts Repo Man's
     // view at the counter (his eyes, looking at the things on it and the keeper behind it), his own body out of the way.
     // A and D (or the d-pad, or the pointer) pick one of the things; E (or a click, or A) takes it up close: the camera
-    // moves in, the focus blur softens what's around it, and it opens (a list, a note, a book). Esc (or B) puts it back,
-    // and Esc again leaves the counter. The keeper says the copy, in a bubble over the counter and in their own voice;
+    // moves in, the focus blur softens what's around it, and it opens (a list, a note, a book). Backspace (or Esc, Q, a
+    // right click, B) puts it back, and again leaves the counter; the prompts name Backspace (the user's ask, Nov 29). The
+    // keeper says the copy, in a bubble over the counter and in their own voice;
     // nothing's in a panel on the screen. The keys are on the prompt line at the bottom.
     public partial class RunDirector
     {
@@ -425,8 +426,10 @@ namespace RepoCity.Run
                         if (items[i] != null && hit.collider != null && hit.collider.gameObject == items[i].gameObject) { keys.hover = i; break; }
                 keys.click = !his && mouse.leftButton.wasPressedThisFrame;
                 keys.moved = mouse.delta.ReadValue().sqrMagnitude > 0.5f; // (a pointer at rest doesn't undo A and D)
-                if (mouse.rightButton.wasPressedThisFrame) keys.back = true;
             }
+            // A right click goes back, as Backspace does: with something opened as well as at the counter itself (Nov 29:
+            // teammates found it worked at the counter, not once a thing was up close).
+            if (mouse != null && mouse.rightButton.wasPressedThisFrame) keys.back = true;
             switch (testCounterKey)
             {
                 case "left": keys.side--; break;

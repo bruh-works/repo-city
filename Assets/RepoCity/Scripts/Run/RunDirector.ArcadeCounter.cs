@@ -97,7 +97,7 @@ namespace RepoCity.Run
             {
                 for (int i = 0; i < arcadeItems.Count; i++) arcadeItems[i].SetSelected(i == pick);
                 CounterPicked = arcadeItems[pick].Key;
-                hud.SetPrompt($"{Buttons.Across} choose   {Buttons.Interact} " + (pick == 0 ? "play" : "look closer") + $"   {Buttons.Back} leave");
+                hud.SetPrompt($"{Buttons.Across} choose   {Buttons.Interact} " + (pick == 0 ? "play" : "look closer") + $"   {Buttons.KioskBack} leave");
                 var keys = ReadCounter(arcadeItems);
                 if (keys.hover >= 0 && (keys.moved || keys.click)) pick = keys.hover;
                 if (keys.side != 0) pick = Mathf.Clamp(pick + keys.side, 0, arcadeItems.Count - 1);
@@ -165,8 +165,8 @@ namespace RepoCity.Run
                                        "Every commit that falls is one of the city's real open issues. A full row ships a week into the year." : "No games yet. Press PLAY.")
                 : Buttons.Pad
                 ? $"The d-pad or the left stick: move\n{Buttons.Jump}: turn\nDown: drop faster\n{Buttons.Interact}: drop\n" +
-                  $"{Buttons.Pick("", "LB or RB", "L1 or R1")}: stash a commit (once a drop)\n{Buttons.Back} or {Buttons.Pause}: leave the game"
-                : "A / D or the arrows: move\nW or Up: turn\nS or Down: drop faster\nSpace: drop\nShift: stash a commit (once a drop)\nEsc: leave the game\n\n" +
+                  $"{Buttons.Pick("", "LB or RB", "L1 or R1")}: stash a commit (once a drop)\n{Buttons.KioskBack} or {Buttons.Pause}: leave the game"
+                : "A / D or the arrows: move\nW or Up: turn\nS or Down: drop faster\nSpace: drop\nShift: stash a commit (once a drop)\nBackspace: leave the game\n\n" +
                   "Gamepad: d-pad or stick to move, A to turn, X to drop, LB / RB to stash, B or Start to leave.";
             sheet.ShowNote(title, body);
             CounterText = title + "\n" + body;
@@ -174,7 +174,7 @@ namespace RepoCity.Run
             {
                 CloseUpFrame(held, sheet.Rect);
                 var keys = ReadCounter(null);
-                hud.SetPrompt($"{Buttons.Back} put it back");
+                hud.SetPrompt($"{Buttons.KioskBack} put it back");
                 if (keys.back) break;
                 yield return null;
             }

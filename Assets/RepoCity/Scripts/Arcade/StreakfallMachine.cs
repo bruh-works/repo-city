@@ -10,7 +10,8 @@ namespace RepoCity.Arcade
     /// and a wide SHIFT key for the stash) and its screen (piece 2), drawn with uGUI over everything while he plays. The
     /// falling commits are the city's real open issues. Its best contributions and best streak go in the save. Built
     /// in code, our own; the Less/More Amusement Co. is made up.
-    /// Keys: A/D or arrows move, W or Up turns, S or Down drops faster, Space drops, Shift stashes, Esc leaves.
+    /// Keys: A/D or arrows move, W or Up turns, S or Down drops faster, Space drops, Shift stashes, Backspace leaves (Esc and
+    /// a right click too).
     /// Gamepad: D-pad or stick, A turns, X drops, LB/RB stash, B or Start leaves.
     /// </summary>
     public class StreakfallMachine : MonoBehaviour
@@ -211,7 +212,9 @@ namespace RepoCity.Arcade
             float dt = GameClock.UnscaledDelta;
             var kb = Keyboard.current;
             var pad = Gamepad.current;
-            bool leave = closeRequested || (kb != null && kb.escapeKey.wasPressedThisFrame) ||
+            var mouse = Mouse.current;
+            bool leave = closeRequested || (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame)) ||
+                         (mouse != null && mouse.rightButton.wasPressedThisFrame) || // (as at the kiosks' counters)
                          (pad != null && (pad.buttonEast.wasPressedThisFrame || pad.startButton.wasPressedThisFrame));
             if (leave) { Close(); return; }
             if (play.Over)
@@ -296,7 +299,7 @@ namespace RepoCity.Arcade
             GameFonts.Set(stashText, play.Stashed != null ? Wrap(play.Stashed.message, GameFonts.NeedsHan(play.Stashed.message) ? 17 : 30) : "(empty)");
             if (play.News.Length > 0) { news.text = play.News; play.News = ""; newsUntil = GameClock.UnscaledTime + 2f; }
             else if (GameClock.UnscaledTime > newsUntil) news.text = "";
-            overText.text = play.Over ? $"QUARTER FULL\n{play.Contributions:N0} contributions, {play.WeeksShipped} weeks shipped\n\n{Buttons.Confirm}  Play again      {Buttons.Back}  Leave" : "";
+            overText.text = play.Over ? $"QUARTER FULL\n{play.Contributions:N0} contributions, {play.WeeksShipped} weeks shipped\n\n{Buttons.Confirm}  Play again      {Buttons.KioskBack}  Leave" : "";
         }
 
         void ShowPiece(Image[] cells, Streakfall.Commit commit)
@@ -382,8 +385,8 @@ namespace RepoCity.Arcade
             MakeText("NOW", 20, TextAnchor.UpperLeft, new Vector2(-760, 300), new Vector2(420, 30), Dim);
             nowText = MakeText("", 22, TextAnchor.UpperLeft, new Vector2(-760, 270), new Vector2(420, 130), Ink);
             ButtonText.Bind(MakeText("", 18, TextAnchor.UpperLeft, new Vector2(-760, -250), new Vector2(460, 140), Dim), () => Buttons.Pad
-                ? $"D-pad or stick  move   {Buttons.Jump}  turn\nDown  faster   {Buttons.Interact}  drop\n{Buttons.Pick("", "LB/RB", "L1/R1")}  stash   {Buttons.Back}  leave"
-                : "A/D move   W turn   S faster   Space drop\nShift stash   Esc leave\n\nGamepad: D-pad, A turn, X drop,\nLB/RB stash, B leave");
+                ? $"D-pad or stick  move   {Buttons.Jump}  turn\nDown  faster   {Buttons.Interact}  drop\n{Buttons.Pick("", "LB/RB", "L1/R1")}  stash   {Buttons.KioskBack}  leave"
+                : "A/D move   W turn   S faster   Space drop\nShift stash   Backspace leave\n\nGamepad: D-pad, A turn, X drop,\nLB/RB stash, B leave");
             MakeText("NEXT COMMIT", 20, TextAnchor.UpperLeft, new Vector2(330, 300), new Vector2(400, 30), Dim);
             nextCells = Piece(new Vector2(340, 190));
             nextText = MakeText("", 18, TextAnchor.UpperLeft, new Vector2(480, 270), new Vector2(380, 110), Ink);

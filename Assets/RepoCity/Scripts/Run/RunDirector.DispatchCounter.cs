@@ -150,7 +150,7 @@ namespace RepoCity.Run
                     for (int i = 0; i < dispatchItems.Count; i++) dispatchItems[i].SetSelected(i == pick);
                     CounterPicked = dispatchItems[pick].Key;
                     if (pick < 4) Tab = (DispatchTab)pick;
-                    hud.SetPrompt($"{Buttons.Across} choose   {Buttons.Interact} look closer   {Buttons.Back} leave");
+                    hud.SetPrompt($"{Buttons.Across} choose   {Buttons.Interact} look closer   {Buttons.KioskBack} leave");
                     var keys = ReadCounter(dispatchItems);
                     DispatchTestHooks(cities);
                     if (DispatchSettled) break;
@@ -306,13 +306,13 @@ namespace RepoCity.Run
                 {
                     title = ((DispatchTab)item).ToString();
                     body = $"Opens after mission 1. Finish the dossier's mission first.";
-                    prompt = $"{Buttons.Back} put it back";
+                    prompt = $"{Buttons.KioskBack} put it back";
                 }
                 else if (item == 0)
                 {
                     title = next != null ? $"Mission {next.number}" : "The story";
                     body = StoryTab(next) + (next != null ? $"\n\n<color=#9fd9ae>Loadout: {LoadoutText(Loadouts()[Mathf.Clamp(loadoutPick, 0, Loadouts().Count - 1)])}</color>" : "");
-                    prompt = next != null ? $"{Buttons.Interact} stamp it and deploy   {Buttons.Back} put it back" : StoryDone ? $"{Buttons.Interact} start the story over   {Buttons.Back} put it back" : $"{Buttons.Back} put it back";
+                    prompt = next != null ? $"{Buttons.Interact} stamp it and deploy   {Buttons.KioskBack} put it back" : StoryDone ? $"{Buttons.Interact} start the story over   {Buttons.KioskBack} put it back" : $"{Buttons.KioskBack} put it back";
                     if (keys.open)
                     {
                         if (next != null)
@@ -346,7 +346,7 @@ namespace RepoCity.Run
                     sb.Append($"\n\n<color=#9fd9ae>Loadout: {LoadoutText(Loadouts()[Mathf.Clamp(loadoutPick, 0, Loadouts().Count - 1)])}</color>");
                     title = "Contracts";
                     body = sb.ToString();
-                    prompt = $"{Buttons.UpDown} choose   {Buttons.Interact} deploy   {Buttons.Back} put it back";
+                    prompt = $"{Buttons.UpDown} choose   {Buttons.Interact} deploy   {Buttons.KioskBack} put it back";
                     if (keys.open) { dispatchChosen = byContracts[contractPick]; KeeperSay(SendOff(false, dispatchChosen.slug)); }
                 }
                 else if (item == 2)
@@ -358,7 +358,7 @@ namespace RepoCity.Run
                           .Append(i == travelPick ? "</b>" : "").Append('\n');
                     title = "Travel";
                     body = sb.ToString();
-                    prompt = $"{Buttons.UpDown} choose   {Buttons.Interact} travel   {Buttons.Back} put it back";
+                    prompt = $"{Buttons.UpDown} choose   {Buttons.Interact} travel   {Buttons.KioskBack} put it back";
                     if (keys.open) { dispatchChosen = byName[travelPick]; dispatchTravel = true; KeeperSay(SendOff(true, dispatchChosen.slug)); }
                 }
                 else if (item == 3)
@@ -384,7 +384,7 @@ namespace RepoCity.Run
                     }
                     title = "Leads";
                     body = sb.ToString();
-                    prompt = leads.Count > 0 ? $"{Buttons.UpDown} choose   {Buttons.Interact} follow   {Buttons.Back} put it back" : $"{Buttons.Back} put it back";
+                    prompt = leads.Count > 0 ? $"{Buttons.UpDown} choose   {Buttons.Interact} follow   {Buttons.KioskBack} put it back" : $"{Buttons.KioskBack} put it back";
                     if (keys.open && leads.Count > 0) FollowLead(leads[leadPick], cities);
                 }
                 else
@@ -399,7 +399,7 @@ namespace RepoCity.Run
                         sb.Append(i == loadoutPick ? "<b>>  " : "    ").Append(LoadoutText(loadouts[i])).Append(i == loadoutPick ? "</b>" : "").Append('\n');
                     title = "Loadout";
                     body = sb.ToString();
-                    prompt = loadouts.Count > 1 ? $"{Buttons.UpDown} choose   {Buttons.Back} put it back" : $"{Buttons.Back} put it back";
+                    prompt = loadouts.Count > 1 ? $"{Buttons.UpDown} choose   {Buttons.KioskBack} put it back" : $"{Buttons.KioskBack} put it back";
                 }
                 dispatchSheet.ShowNote(title, body);
                 CounterText = title + "\n" + body;

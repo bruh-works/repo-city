@@ -4301,7 +4301,7 @@ namespace RepoCity.EditorTools
             for (int i = 0; i < 80 && !runs.ShiftTakes; i++) yield return 0.1f;
             yield return 0.2f;
             string prompt = gameHud.PromptText;
-            Check(runs.ShiftTakes && runs.Said.Contains("vela.shift.ask.first") && prompt.StartsWith("Hold Shift  SHIFT TO TORONTO") && prompt.Contains("Esc not yet"),
+            Check(runs.ShiftTakes && runs.Said.Contains("vela.shift.ask.first") && prompt.StartsWith("Hold Shift  SHIFT TO TORONTO") && prompt.Contains("Backspace not yet"),
                   $"once she's asked, Shift takes, held (the handshake's a held shift): \"{prompt}\"");
             GameViewShot("shift-ask.png");
             yield return 0.4f;
@@ -4836,6 +4836,16 @@ namespace RepoCity.EditorTools
                       $"an Overwriter 12 m off brings the tool circle up; open, it shows \"{hud.Wheel.PatchText}\" and \"{hud.Wheel.RevertText}\"");
                 GameViewShot("tool-circle.png");
                 yield return 0.5f;
+            }
+            else if (part == "kioskback")
+            {
+                // Backspace and a right click at the kiosks, with real key and button events (RepoCitySmokeTest.KioskBack.cs).
+                var d = game.Runs.Store.Data;
+                foreach (var id in new[] { "m1", "m2", "m3" }) MissionBook.Complete(d, MissionBook.Get(id));
+                d.extractions = 3;
+                game.Runs.Store.Save();
+                game.Runs.RefreshTerminals();
+                yield return KioskBackChecks(game, player);
             }
             else if (part == "kiosks")
             {

@@ -149,6 +149,9 @@ namespace RepoCity
         public static string Shift => Pick("Shift", "RT", "R2");
         /// <summary>Back, leave, put it back, cancel (Esc).</summary>
         public static string Back => Pick("Esc", "B", "Circle");
+        /// <summary>Back at a kiosk's counter, in what's opened there, at Vela's shift and at STREAKFALL: the keyboard's is
+        /// Backspace there (the user's ask, Nov 29: Esc, Q and a right click work too).</summary>
+        public static string KioskBack => Pick("Backspace", "B", "Circle");
         /// <summary>Pause (Esc).</summary>
         public static string Pause => Pick("Esc", "Start", "Options");
         /// <summary>The map (M).</summary>
