@@ -379,28 +379,56 @@ namespace RepoCity
             center += before - WorldOf(screen); // keep the spot under the cursor where it was
         }
 
+        // Two fingers down on a touch screen: where between them, and how much nearer they've come since the last frame
+        // (the zoom's factor: over 1 out, under 1 in).
+        float pinchWas = -1f;
+        bool Pinch(out Vector2 at, out float factor)
+        {
+            at = Vector2.zero;
+            factor = 1f;
+            var ts = Touchscreen.current;
+            UnityEngine.InputSystem.Controls.TouchControl a = null, b = null;
+            if (ts != null)
+                foreach (var t in ts.touches)
+                    if (t.press.isPressed) { if (a == null) a = t; else { b = t; break; } }
+            if (a == null || b == null) { pinchWas = -1f; return false; }
+            var pa = a.position.ReadValue();
+            var pb = b.position.ReadValue();
+            float d = (pa - pb).magnitude;
+            at = (pa + pb) * 0.5f;
+            if (pinchWas > 1f && d > 1f) factor = pinchWas / d;
+            pinchWas = d;
+            return true;
+        }
+
         Vector2 CursorPosition()
         {
             if (testCursor.HasValue) return ScreenOf(testCursor.Value);
-            var mouse = Mouse.current;
-            if (Buttons.Pad || mouse == null) return new Vector2(Screen.width, Screen.height) * 0.5f; // (a pad's is the middle)
-            return mouse.position.ReadValue();
+            var pointer = Pointer.current; // (the mouse, or a finger)
+            if (TouchControls.Phone && pointer != null) return pointer.position.ReadValue(); // (a phone: where the finger is or was)
+            if (Buttons.Pad || pointer == null) return new Vector2(Screen.width, Screen.height) * 0.5f; // (a pad's is the middle)
+            return pointer.position.ReadValue();
         }
 
         void HandleInput()
         {
             var mouse = Mouse.current;
+            var pointer = Pointer.current; // (the mouse, or a finger)
             var kb = Keyboard.current;
             var pad = Gamepad.current;
             float dt = GameClock.UnscaledDelta;
             var middle = new Vector2(Screen.width, Screen.height) * 0.5f;
+            bool padCursor = Buttons.Pad && !TouchControls.Phone; // (a phone's touch controls work a pad: its finger's the cursor)
             var cursor = CursorPosition();
             // The filter panel takes the clicks and the wheel over it, and the keys while its search box is in use.
             bool overPanel = !testCursor.HasValue && panel.Covers(cursor);
             if (panel.TakesKeys) kb = null;
-            cursorOnMap = testCursor.HasValue || Buttons.Pad ||
-                          (mouse != null && !overPanel && cursor.x >= 0f && cursor.y >= 0f && cursor.x <= Screen.width && cursor.y <= Screen.height);
-            if (reticle != null && reticle.gameObject.activeSelf != (Buttons.Pad && !testCursor.HasValue)) reticle.gameObject.SetActive(Buttons.Pad && !testCursor.HasValue);
+            cursorOnMap = testCursor.HasValue || padCursor ||
+                          (pointer != null && !overPanel && cursor.x >= 0f && cursor.y >= 0f && cursor.x <= Screen.width && cursor.y <= Screen.height);
+            if (reticle != null && reticle.gameObject.activeSelf != (padCursor && !testCursor.HasValue)) reticle.gameObject.SetActive(padCursor && !testCursor.HasValue);
+            // Two fingers pinch: zoom about their middle (and no one-finger drag meanwhile).
+            bool pinching = Pinch(out var pinchAt, out float pinchBy);
+            if (pinching) { dragging = false; if (pinchBy != 1f) ZoomAt(pinchAt, pinchBy); }
 
             // Zoom: the wheel and + - keep the spot under the cursor in place; the triggers zoom on the middle.
             float steps = 0f;
@@ -433,21 +461,21 @@ namespace RepoCity
             if (pad != null) pan += pad.leftStick.ReadValue();
             center += new Vector3(pan.x, 0f, pan.y) * (zoom * 1.1f * dt);
 
-            if (mouse != null && !testCursor.HasValue)
+            if (pointer != null && !testCursor.HasValue && !pinching)
             {
-                if (mouse.leftButton.wasPressedThisFrame && !overPanel) { dragging = true; dragFrom = cursor; dragCenter = center; dragMoved = 0f; }
+                if (pointer.press.wasPressedThisFrame && !overPanel) { dragging = true; dragFrom = cursor; dragCenter = center; dragMoved = 0f; }
                 if (dragging)
                 {
                     dragMoved = Mathf.Max(dragMoved, (cursor - dragFrom).magnitude);
                     float mpp = MetersPerPixel;
                     if (dragMoved > 5f) center = dragCenter - new Vector3((cursor.x - dragFrom.x) * mpp, 0f, (cursor.y - dragFrom.y) * mpp);
-                    if (!mouse.leftButton.isPressed)
+                    if (!pointer.press.isPressed)
                     {
                         dragging = false;
                         if (dragMoved <= 5f) { UpdateHover(); Click(); }
                     }
                 }
-                if (mouse.rightButton.wasPressedThisFrame && !overPanel) game.ClearWaypoint();
+                if (mouse != null && mouse.rightButton.wasPressedThisFrame && !overPanel) game.ClearWaypoint();
             }
             if ((kb != null && kb.cKey.wasPressedThisFrame) || (pad != null && pad.buttonNorth.wasPressedThisFrame))
                 center = Flat(game.Player.transform.position);

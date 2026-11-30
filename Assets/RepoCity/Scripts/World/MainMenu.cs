@@ -212,6 +212,30 @@ namespace RepoCity
 
         static string MusicLabel => GameMusic.On ? "Music: On" : "Music: Off";
 
+        /// <summary>For a phone's thumb (TouchControls): the menu buttons taller (70 to 86, as the space between them allows)
+        /// and wider, their words bigger, the Logbook's rows and tabs a little taller. Nothing moves: a phone held sideways
+        /// has no height to spare (the menus already fill it).</summary>
+        public void ForThumbs()
+        {
+            if (thumbs) return;
+            thumbs = true;
+            foreach (var b in GetComponentsInChildren<UnityEngine.UI.Button>(true))
+            {
+                var rt = (RectTransform)b.transform;
+                float h = rt.sizeDelta.y;
+                if (Mathf.Approximately(h, 70f)) rt.sizeDelta = new Vector2(rt.sizeDelta.x + 40f, 86f);
+                else if (Mathf.Approximately(h, 68f)) rt.sizeDelta = new Vector2(rt.sizeDelta.x, 74f);
+                else if (Mathf.Approximately(h, 56f)) rt.sizeDelta = new Vector2(rt.sizeDelta.x + 20f, 66f);
+                else continue;
+                foreach (var t in b.GetComponentsInChildren<Text>(true))
+                    if (t.fontSize == 38) t.fontSize = 44;
+                    else if (t.fontSize == 30) t.fontSize = 34;
+            }
+        }
+        bool thumbs;
+        /// <summary>For tests: the menu's buttons are a thumb's size.</summary>
+        public bool ForThumbsOn => thumbs;
+
         // A cell of the Controls' pad column: the family in the player's hands, else the one plugged in, else both (and a
         // PlayStation 4 pad's Share where the 5's has Create).
         static string PadCell(string[,] rows, int row)
@@ -379,6 +403,11 @@ namespace RepoCity
             logSel = Mathf.Clamp(index, 0, Mathf.Max(0, count - 1));
             if (logSel < logFirst) logFirst = logSel;
             if (logSel >= logFirst + LogRows) logFirst = logSel - LogRows + 1;
+            if (TouchControls.Phone) // (no wheel on a finger: the rows at the list's edges scroll it a row)
+            {
+                if (logSel == logFirst + LogRows - 1 && logSel < count - 1) logFirst++;
+                else if (logSel == logFirst && logFirst > 0) logFirst--;
+            }
             for (int i = 0; i < LogRows; i++)
             {
                 int n = logFirst + i;

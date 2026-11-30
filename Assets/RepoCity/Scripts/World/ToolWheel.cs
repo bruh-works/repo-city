@@ -160,7 +160,7 @@ namespace RepoCity
             }
             var kb = Keyboard.current;
             var pad = Gamepad.current;
-            var mouse = Mouse.current;
+            var mouse = Pointer.current; // (the mouse, or a finger on a phone)
             bool free = Cursor.lockState != CursorLockMode.Locked;
             Vector2 at = mouse != null ? mouse.position.ReadValue() : new Vector2(-1f, -1f);
             bool overHub = free && mouse != null && RectTransformUtility.RectangleContainsScreenPoint(hub, at, null);
@@ -170,7 +170,7 @@ namespace RepoCity
                     if (t.exists && Over(t, at)) over = t;
             // The pointer is the circle's while it's open, or over its middle: a click there doesn't grab the mouse.
             if (Open || overHub || over != null) ThirdPersonCamera.LendPointer();
-            bool click = mouse != null && mouse.leftButton.wasPressedThisFrame;
+            bool click = mouse != null && mouse.press.wasPressedThisFrame;
             bool toggle = (kb != null && kb.qKey.wasPressedThisFrame) || (pad != null && pad.leftTrigger.wasPressedThisFrame) || (click && overHub);
             if (toggle)
             {

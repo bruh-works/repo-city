@@ -418,14 +418,15 @@ namespace RepoCity.Run
                 keys.open |= (!his && pad.buttonSouth.wasPressedThisFrame) || pad.buttonWest.wasPressedThisFrame;
                 keys.back |= pad.buttonEast.wasPressedThisFrame || pad.startButton.wasPressedThisFrame;
             }
-            if (mouse != null && items != null && Camera.main != null)
+            var pointer = Pointer.current; // (the mouse, or a finger on a phone: a tap on a thing picks and opens it)
+            if (pointer != null && items != null && Camera.main != null)
             {
-                var ray = Camera.main.ScreenPointToRay(mouse.position.ReadValue());
+                var ray = Camera.main.ScreenPointToRay(pointer.position.ReadValue());
                 if (Physics.Raycast(ray, out var hit, 4f))
                     for (int i = 0; i < items.Count; i++)
                         if (items[i] != null && hit.collider != null && hit.collider.gameObject == items[i].gameObject) { keys.hover = i; break; }
-                keys.click = !his && mouse.leftButton.wasPressedThisFrame;
-                keys.moved = mouse.delta.ReadValue().sqrMagnitude > 0.5f; // (a pointer at rest doesn't undo A and D)
+                keys.click = !his && pointer.press.wasPressedThisFrame;
+                keys.moved = pointer.delta.ReadValue().sqrMagnitude > 0.5f; // (a pointer at rest doesn't undo A and D)
             }
             // A right click goes back, as Backspace does: with something opened as well as at the counter itself (Nov 29:
             // teammates found it worked at the counter, not once a thing was up close).

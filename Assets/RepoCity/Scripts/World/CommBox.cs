@@ -782,8 +782,9 @@ namespace RepoCity
             bool enter = kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame);
             bool space = kb != null && kb.spaceKey.wasPressedThisFrame;
             bool padA = pad != null && pad.buttonSouth.wasPressedThisFrame;
-            bool click = mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked;
-            bool onBox = click && RectTransformUtility.RectangleContainsScreenPoint(box, mouse.position.ReadValue(), null);
+            var pointer = Pointer.current; // (the mouse, or a finger on a phone)
+            bool click = pointer != null && pointer.press.wasPressedThisFrame && (!(pointer is Mouse) || Cursor.lockState != CursorLockMode.Locked);
+            bool onBox = click && RectTransformUtility.RectangleContainsScreenPoint(box, pointer.position.ReadValue(), null);
             switch (current.mode)
             {
                 case Mode.Screen: return enter || space || padA || click;

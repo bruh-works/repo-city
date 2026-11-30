@@ -4795,6 +4795,12 @@ namespace RepoCity.EditorTools
                 yield return PadRun(game, player, typeof(RepoCityGame).GetField("interior", BindingFlags.NonPublic | BindingFlags.Instance));
                 yield break;
             }
+            if (part == "touchtap")
+            {
+                // Every screen by touch, from the title (RepoCitySmokeTest.TouchTap.cs).
+                yield return TouchTapRun(game, player);
+                yield break;
+            }
             if (part == "touch")
             {
                 // From the title, on a touch screen alone (RepoCitySmokeTest.Touch.cs).

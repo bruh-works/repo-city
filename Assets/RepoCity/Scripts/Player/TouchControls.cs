@@ -101,7 +101,7 @@ namespace RepoCity
         RectTransform root;
         MainMenu menu;
         GameHud hud;
-        bool shown, touchMode;
+        bool shown, touchMode, menuScaled;
         GamepadState sent;
         bool anySent;
         Font font;
@@ -168,19 +168,27 @@ namespace RepoCity
             var br = new Vector2(1f, 0f);
             var tr = new Vector2(1f, 1f);
             Func<bool> playing = () => !Screens();
-            Button("JUMP", GamepadButton.South, br, new Vector2(-150f, 150f), 80f, () => true);
-            var useBtn = Button("USE", GamepadButton.West, br, new Vector2(-330f, 125f), 88f, () => true);
-            useBtn.text = UseWord;
-            Button("BOARD", GamepadButton.North, br, new Vector2(-150f, 335f), 62f, () => playing() && !game.Inside);
+            Func<bool> arcade = () => Arcade.StreakfallMachine.IsOpen;
+            // Each button's word for the screen it's working: STREAKFALL's TURN, DROP and STASH; a console's UNDO, HINT and
+            // RESTART; the map's SEARCH; OK where USE chooses on a screen.
+            var jumpBtn = Button("JUMP", GamepadButton.South, br, new Vector2(-150f, 150f), 80f, () => playing() || arcade());
+            jumpBtn.text = () => arcade() ? "TURN" : "JUMP";
+            var useBtn = Button("USE", GamepadButton.West, br, new Vector2(-330f, 125f), 88f, () => !TapScreen());
+            useBtn.text = () => arcade() ? "DROP" : Screens() ? "OK" : UseWord();
+            var boardBtn = Button("BOARD", GamepadButton.North, br, new Vector2(-150f, 335f), 62f, () => (playing() && !game.Inside) || ConsoleOpen());
+            boardBtn.text = () => ConsoleOpen() ? "RESTART" : "BOARD";
             Button("SHIFT", GamepadButton.RightTrigger, br, new Vector2(-330f, 315f), 66f, () => playing() && HoldWord() == null); // (HOLD has it then)
             var holdBtn = Button("HOLD", GamepadButton.RightTrigger, br, new Vector2(-510f, 150f), 76f, () => HoldWord() != null);
             holdBtn.text = () => HoldWord() ?? "HOLD";
             holdBtn.which = () => HoldButton();
             Button("UPLINK", GamepadButton.DpadUp, br, new Vector2(-150f, 500f), 52f, () => playing() && FreeRoam() && !(runs?.FreeUplinkOpen ?? false));
             Button("TOOLS", GamepadButton.LeftTrigger, br, new Vector2(-510f, 330f), 54f, () => hud?.Wheel != null && hud.Wheel.Shown);
-            Button("PATCH", GamepadButton.LeftShoulder, br, new Vector2(-660f, 400f), 48f, () => (hud?.Wheel != null && hud.Wheel.Shown) || Arcade.StreakfallMachine.IsOpen);
-            Button("REVERT", GamepadButton.RightShoulder, br, new Vector2(-560f, 480f), 48f, () => (hud?.Wheel != null && hud.Wheel.Shown) || Arcade.StreakfallMachine.IsOpen ||
-                                                                                                         (game.Map != null && game.Map.IsOpen));
+            var patchBtn = Button("PATCH", GamepadButton.LeftShoulder, br, new Vector2(-660f, 400f), 48f,
+                                  () => (hud?.Wheel != null && hud.Wheel.Shown) || arcade() || ConsoleOpen());
+            patchBtn.text = () => ConsoleOpen() ? "UNDO" : arcade() ? "STASH" : "PATCH";
+            var revertBtn = Button("REVERT", GamepadButton.RightShoulder, br, new Vector2(-560f, 480f), 48f,
+                                   () => (hud?.Wheel != null && hud.Wheel.Shown) || arcade() || ConsoleOpen() || MapOpen());
+            revertBtn.text = () => ConsoleOpen() ? "HINT" : arcade() ? "STASH" : MapOpen() ? "SEARCH" : "REVERT";
             Button("PAUSE", GamepadButton.Start, tr, new Vector2(-80f, -78f), 50f, () => true);
             Button("MAP", GamepadButton.Select, tr, new Vector2(-205f, -78f), 50f, () => playing() || (game.Map != null && game.Map.IsOpen));
             Button("BACK", GamepadButton.East, tr, new Vector2(-80f, -205f), 54f, () => Screens());
@@ -305,6 +313,11 @@ namespace RepoCity
             (runs?.Console != null && runs.Console.IsOpen) || (runs?.Pipes != null && runs.Pipes.IsOpen);
 
         bool FreeRoam() => game.Started && game.InRealCity && runs != null && !runs.Session.InRun;
+        bool ConsoleOpen() => (runs?.Console != null && runs.Console.IsOpen) || (runs?.Pipes != null && runs.Pipes.IsOpen);
+        bool MapOpen() => game.Map != null && game.Map.IsOpen;
+        // A screen worked by tapping it (a console, the map): the stick and the look drag step aside. (A kiosk's counter
+        // keeps them: its lists up close take the stick, and a tap on a thing there works all the same.)
+        bool TapScreen() => ConsoleOpen() || MapOpen();
 
         // USE's word now: the prompt's verb ("X  Enter ..." is ENTER), else USE.
         string UseWord()
@@ -343,6 +356,23 @@ namespace RepoCity
             bool want = (Phone || touchMode) && game.Started && !(menu != null && menu.IsOpen) && !OpeningFilm.Active && !CreditsRoll.Active;
             if (want != shown) SetShown(want);
             if (!shown) { Send(new GamepadState()); return; }
+
+            // A phone's menus for a thumb: their buttons taller and their words bigger (MainMenu.ForThumbs).
+            if (Phone && !menuScaled && menu != null)
+            {
+                menuScaled = true;
+                menu.ForThumbs();
+            }
+            // On a screen worked by tapping, the stick and the look drag step aside (their touches go to it).
+            bool zones = !TapScreen();
+            if (stickZone.gameObject.activeSelf != zones)
+            {
+                stickZone.gameObject.SetActive(zones);
+                lookZone.gameObject.SetActive(zones);
+                stickBase.gameObject.SetActive(zones);
+                stickKnob.gameObject.SetActive(zones);
+                stickPointer = lookPointer = int.MinValue;
+            }
 
             // The stick: its base where the thumb came down (or resting bottom left), the knob as far as the thumb's gone.
             Vector2 half = root.rect.size * 0.5f;
@@ -437,6 +467,8 @@ namespace RepoCity
                 if (b.word == word) return RectTransformUtility.WorldToScreenPoint(null, b.rt.TransformPoint(b.rt.rect.center));
             return new Vector2(-1f, -1f);
         }
+        /// <summary>For tests: the stick and the look drag are taking touches (not stepped aside for a screen).</summary>
+        public bool ZonesShown => stickZone != null && stickZone.gameObject.activeSelf;
         /// <summary>For tests: the stick's move now.</summary>
         public Vector2 Move => move;
     }

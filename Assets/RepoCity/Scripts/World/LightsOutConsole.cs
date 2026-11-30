@@ -236,13 +236,14 @@ namespace RepoCity
                 bool click = false, rightClick = testRightClick;
                 Vector2? pointer = null;
                 if (testPointer.HasValue) { pointer = testPointer; click = testClick; }
-                else if (mouse != null)
+                else if (UnityEngine.InputSystem.Pointer.current != null) // (the mouse, or a finger on a phone)
                 {
-                    var at = mouse.position.ReadValue();
+                    var finger = UnityEngine.InputSystem.Pointer.current;
+                    var at = finger.position.ReadValue();
                     bool moved = (at - lastPointer).sqrMagnitude > 1f;
                     lastPointer = at;
-                    bool left = mouse.leftButton.wasPressedThisFrame;
-                    rightClick |= mouse.rightButton.wasPressedThisFrame;
+                    bool left = finger.press.wasPressedThisFrame;
+                    rightClick |= mouse != null && mouse.rightButton.wasPressedThisFrame;
                     if (moved || left) { pointer = at; click = left; }
                 }
                 if (pointer.HasValue)

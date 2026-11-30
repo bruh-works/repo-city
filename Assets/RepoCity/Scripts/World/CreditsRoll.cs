@@ -429,7 +429,8 @@ namespace RepoCity
             var kb = Keyboard.current;
             var pad = Gamepad.current;
             bool skip = skipRequested || (skipWhen != null && skipWhen()) ||
-                        (kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame);
+                        (kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame) ||
+                        (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame); // (a tap, on a phone)
             if (skip && phase != Phase.Out) Out(SkipFade);
             switch (phase)
             {
