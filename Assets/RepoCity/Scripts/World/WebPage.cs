@@ -27,6 +27,7 @@ namespace RepoCity
             string url = Application.absoluteURL ?? "";
             int query = url.IndexOf('?');
             if (query >= 0 && url.Substring(query).Contains("mute")) AudioListener.volume = 0f;
+            WebSound.Listen(); // (the sound wakes on a touch's end, a click or a key too: Nov 30)
         }
 
         /// <summary>The page says its pointer is a finger (a phone or a tablet): the phone's controls and settings.</summary>

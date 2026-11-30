@@ -9,8 +9,8 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 namespace RepoCity.EditorTools
 {
-    // A phone, stage B (Nov 29): every screen by touch. `parttest touchtap`, on a simulated touch screen: a tap skips the
-    // end credits; a counter's thing tapped is picked and opened (the stick and the look drag step aside meanwhile, BACK
+    // A phone, stage B (Nov 29): every screen by touch. `parttest touchtap`, on a simulated touch screen: the end credits'
+    // SKIP button skips them, a bare tap doesn't (Nov 30); a counter's thing tapped is picked and opened (the stick and the look drag step aside meanwhile, BACK
     // puts it back and leaves); a console's light tapped is pressed and UNDO takes it back (its buttons read UNDO, HINT,
     // RESTART); the map's repo tapped gets a waypoint, two fingers pinch it nearer, one drags it; the pause menu is a
     // thumb's size, and its Logbook, Back and Resume work by tapping.
@@ -28,17 +28,22 @@ namespace RepoCity.EditorTools
             var middle = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
             yield return 0.3f;
 
-            // The end credits from the title: a tap skips them.
+            // The end credits from the title: a bare tap doesn't skip them (Nov 30); their SKIP button does.
             menu.ShowTitle();
             yield return 0.5f;
             menu.CreditsPressed();
             for (int i = 0; i < 30 && !CreditsRoll.Active; i++) yield return 0.1f;
             yield return 2.5f;
-            bool rolling = CreditsRoll.Active;
+            var credits = CreditsRoll.Current;
+            bool rolling = credits != null, skipUp = credits != null && credits.SkipButton != null && credits.SkipButton.Shown;
             yield return Tap(middle);
+            yield return 0.6f;
+            bool kept = CreditsRoll.Active && CreditsRoll.Current == credits;
+            if (skipUp) yield return Tap(credits.SkipButton.ScreenPoint);
             for (int i = 0; i < 50 && CreditsRoll.Active; i++) yield return 0.1f;
             yield return 0.5f;
-            Check(rolling && !CreditsRoll.Active && menu.IsOpen, "on a touch screen a tap skips the end credits, back to the title");
+            Check(rolling && skipUp && kept && !CreditsRoll.Active && menu.IsOpen,
+                  $"on a touch screen the end credits show SKIP ({skipUp}); a bare tap doesn't skip them ({kept}); SKIP does, back to the title");
 
             // Into play, all four kiosks open (missions 1 to 3 done).
             var d = runs.Store.Data;

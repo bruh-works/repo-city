@@ -13,7 +13,8 @@ namespace RepoCity.EditorTools
 {
     // A phone (Part 2, stage A, Nov 29: "optimize for phone"). `parttest touch` plays on a simulated touch screen alone,
     // its touches the only input (the long walks are teleports, as elsewhere here): the title's New Game tapped, the film
-    // skipped by a tap, the on-screen stick walking and running, a drag on the right looking round, JUMP and BOARD, MAP and
+    // (Nov 30: its picture muted and its sound through the game's audio; a tap on the picture doesn't skip it, nor does
+    // "Tap for sound" when the browser holds the sound, and its SKIP button does), the on-screen stick walking and running, a drag on the right looking round, JUMP and BOARD, MAP and
     // BACK, PAUSE and the pause menu's Resume tapped; then Dispatch with USE (its word DISPATCH), the dossier and its stamp,
     // HOLD at Vela's shift (its word SHIFT), and mission 1 in Toronto: USE at the door (ENTER), by the crack (FIX) and at
     // the exit (LEAVE), HOLD in the ring (PUSH) till it's done. The phone's quality settings aren't tried here (the editor's
@@ -55,24 +56,36 @@ namespace RepoCity.EditorTools
             var tc = TouchControls.Instance;
             yield return 0.3f;
 
-            // The title, by touch: New Game tapped, the film skipped by a tap.
+            // The title, by touch: New Game tapped; the film (its picture muted, its sound through the game's audio): a tap
+            // on the picture doesn't skip it, nor one while "Tap for sound" shows (the browser holding the sound, made up
+            // here), and its SKIP button does. (An editor in the background holds the video at its first frame, so all
+            // this is done before the film's 4 s wait for a picture that never moves.)
             menu.ShowTitle();
             yield return 0.6f;
             bool title = menu.IsOpen && !game.Started && !TouchControls.Shown;
             var newGame = GameObject.Find("Button: New Game");
             if (newGame != null) yield return Tap(ScreenOf((RectTransform)newGame.transform));
             for (int i = 0; i < 60 && OpeningFilm.Current == null; i++) yield return 0.1f;
-            bool film = OpeningFilm.Current != null;
+            var film = OpeningFilm.Current;
+            bool filmUp = film != null; // (once skipped it's destroyed, and a destroyed film reads as null)
             for (int i = 0; i < 60 && OpeningFilm.Active && (OpeningFilm.Current == null || !OpeningFilm.Current.Started); i++) yield return 0.25f;
-            yield return 1.2f;
-            string filmHint = "";
-            foreach (var t in Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsInactive.Exclude)) if (t.text.EndsWith("  Skip")) filmHint = t.text;
+            WebSound.TestRunning = false;
+            yield return 1.1f;
+            string filmHint = "", cue = film != null ? film.CueShown : "";
+            foreach (var t in Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsInactive.Exclude)) if (t.enabled && t.text.EndsWith("  Skip")) filmHint = t.text;
+            bool muted = film != null && film.VideoMuted && film.OwnSound, skipUp = film != null && film.SkipButton != null && film.SkipButton.Shown;
             yield return Tap(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));
+            WebSound.TestRunning = null;
+            yield return 0.2f;
+            bool kept = OpeningFilm.Active && OpeningFilm.Current == film && film != null && film.Outcome == "", cueGone = film != null && film.CueShown == "";
+            if (skipUp) yield return Tap(film.SkipButton.ScreenPoint);
             for (int i = 0; i < 80 && (!game.Started || player.Frozen); i++) yield return 0.25f;
             yield return 0.5f;
-            Check(title && film && filmHint == "Tap  Skip" && game.Started && !player.Frozen && TouchControls.Shown && tc.ShowingButtons.Contains("JUMP"),
-                  $"on a touch screen alone: New Game tapped, the film's hint \"{filmHint}\", a tap skips it ({OpeningFilm.LastOutcome}), and play starts " +
-                  $"with the phone's controls up ({tc.ShowingButtons})");
+            Check(title && filmUp && muted && skipUp && filmHint == "" && cue == "Tap for sound" && kept && cueGone && OpeningFilm.LastOutcome == "skipped" &&
+                  game.Started && !player.Frozen && TouchControls.Shown && tc.ShowingButtons.Contains("JUMP"),
+                  $"on a touch screen alone: New Game tapped; the film's picture muted ({muted}) with its sound through the game's audio; SKIP up " +
+                  $"({skipUp}) and no hint (\"{filmHint}\"); \"{cue}\" while the sound's held; a tap on the picture doesn't skip it ({kept}), " +
+                  $"SKIP does ({OpeningFilm.LastOutcome}); play starts with the phone's controls up ({tc.ShowingButtons})");
 
             // The stick: a thumb down on the left, pushed part way walks, all the way runs; let go, he stops.
             player.Teleport(game.PlazaSpawn + Vector3.up * 0.1f, Quaternion.identity);

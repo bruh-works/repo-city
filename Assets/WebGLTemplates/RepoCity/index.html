@@ -59,7 +59,7 @@
         var game = document.getElementById("game");
         var canvas = document.getElementById("unity-canvas");
         var params = new URLSearchParams(location.search);
-        var testing = ["runtest", "cities", "glitch", "perf"].some(function (k) { return params.has(k); });
+        var testing = ["runtest", "cities", "glitch", "perf", "filmtest"].some(function (k) { return params.has(k); });
         var unity = null;
         var page = window.repoCityPage = { fullscreen: false, keyLocked: false, lockError: "", entered: 0, escapesPassedOn: 0, testing: testing };
         var escSeenAt = -1e9; // (when the page last saw Esc itself: the game saw that one too)
@@ -121,6 +121,9 @@
           document.getElementById("hint").textContent = canFull ? "Tap to play full screen" : "Tap to play";
           document.getElementById("padhint").style.display = "none";
           canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+          // An iPhone's ring/silent switch mutes a page's own sound (the game's, and since Nov 30 a phone's film sound)
+          // but not a film's: the page asks to be played like one, as media (Safari 16.4 and on; elsewhere nothing).
+          try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { }
           document.addEventListener("fullscreenchange", function () {
             if (isFull() && screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(function () { });
           });

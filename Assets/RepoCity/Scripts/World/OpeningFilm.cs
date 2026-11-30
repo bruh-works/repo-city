@@ -32,10 +32,19 @@ namespace RepoCity
     /// Skipped before that shot, or if it can't load, the film fades to black and the game comes up from black, as
     /// before; skipped during it, play begins at once. Played with no arrival call (tests, the benchmark), the video
     /// shows its own last shot; with only the arrive call, it holds its last frame and dissolves into the game.
+    ///
+    /// On a phone (Nov 30, the user's phone test: the film was silent until a tap, and that tap skipped it). A browser
+    /// starts a muted film by itself, but one with sound only on a tap of its own. So a phone's picture plays muted and
+    /// the film's sound (the same soundtrack, as a clip: <see cref="SoundPath"/>) plays through the game's own audio,
+    /// which the player's first tap has already let in, kept in step with the picture. A tap on the picture never skips
+    /// (nor the click a browser makes of it); a SKIP button in the corner does (<see cref="TouchSkip"/>), instead of the
+    /// hint. If the browser still holds the sound or the film, a line at the top says "Tap for sound" or "Tap to play".
     /// </summary>
     public class OpeningFilm : MonoBehaviour
     {
         public const string FilmPath = "Video/opening_shift_v2.mp4", SubtitlePath = "Video/opening_shift_v2.srt";
+        /// <summary>The film's soundtrack as a clip in Resources (taken from the film, as long as it): a phone's sound.</summary>
+        public const string SoundPath = "Film/opening_shift_v2_sound";
         const float PrepareSeconds = 8f, FadeSeconds = 0.6f, DissolveSeconds = 0.45f, FlashSeconds = 0.45f;
         static readonly Color Green = new Color32(0x39, 0xd3, 0x53, 0xff); // the film's own flash, and COMPILING...
         /// <summary>The film's length as cut (cinematic/opening/src/assemble_v2.py prints it): 20 shots, the last of
@@ -69,17 +78,33 @@ namespace RepoCity
         public static bool Silent;
         /// <summary>For tests: skip it, as any key would.</summary>
         public void Skip() => skipRequested = true;
+        /// <summary>For tests: a phone's film, its picture muted and its sound through the game's own audio, and how that
+        /// keeps in step: playing, its time less the picture's, the seeks that put it back, the widest drift in between.</summary>
+        public bool OwnSound => sound != null;
+        public bool VideoMuted => player != null && player.audioOutputMode == VideoAudioOutputMode.None;
+        public bool SoundPlaying => sound != null && sound.isPlaying;
+        public double SoundOffset => sound != null && player != null ? sound.time - player.time : 0;
+        public int SoundFixes { get; private set; }
+        public float SoundDriftMax { get; private set; }
+        /// <summary>For tests: a phone's SKIP button, and the line at the top ("Tap for sound", "Tap to play").</summary>
+        public TouchSkip SkipButton => skipButton;
+        public string CueShown => cue != null && cue.enabled ? cue.text : "";
 
         struct Cue { public double from, to; public string text; }
         readonly List<Cue> cues = new List<Cue>();
         VideoPlayer player;
         RenderTexture texture;
         CanvasGroup group;
-        Text subtitle, hint, compiling;
+        Text subtitle, hint, compiling, cue;
         Image backdrop, flash;
         RawImage picture;
         AspectRatioFitter fit;
         bool skipRequested, ended;
+        TouchSkip skipButton;
+        AudioSource sound; // (a phone's film sound)
+        AudioClip soundClip;
+        double lastTime;
+        float stillFor, quietFor, fixedAt = -10f;
 
         /// <summary>
         /// Plays the film over everything, then removes itself. Yields until it's over.
@@ -107,6 +132,8 @@ namespace RepoCity
         IEnumerator Run(System.Action arrive, System.Action<float> arrival)
         {
             Build();
+            bool phone = TouchControls.Phone;
+            if (phone) PrepareSound();
             yield return LoadSubtitles();
             player = gameObject.AddComponent<VideoPlayer>();
             player.playOnAwake = false;
@@ -115,7 +142,7 @@ namespace RepoCity
             player.waitForFirstFrame = true;
             player.source = VideoSource.Url;
             player.url = StreamingUrl(FilmPath);
-            player.audioOutputMode = Silent ? VideoAudioOutputMode.None : VideoAudioOutputMode.Direct;
+            player.audioOutputMode = Silent || sound != null ? VideoAudioOutputMode.None : VideoAudioOutputMode.Direct; // (a phone's: muted)
             player.timeUpdateMode = VideoTimeUpdateMode.UnscaledGameTime; // not the audio clock, which a hidden tab or editor can hold
             player.renderMode = VideoRenderMode.RenderTexture;
             texture = new RenderTexture(1920, 1080, 0) { name = "Opening film" };
@@ -134,6 +161,10 @@ namespace RepoCity
                 yield break;
             }
             if (player.width > 0 && player.height > 0) fit.aspectRatio = player.width / (float)player.height;
+            // A phone's sound is decoded while the film loads: a moment more if it isn't ready (without it the film plays
+            // on, and the sound comes in in step once it's ready).
+            float s0 = GameClock.UnscaledTime;
+            while (soundClip != null && soundClip.loadState == AudioDataLoadState.Loading && GameClock.UnscaledTime - s0 < 3f) yield return null;
             player.Play();
             Started = true;
             t0 = GameClock.UnscaledTime;
@@ -141,15 +172,17 @@ namespace RepoCity
             {
                 float since = GameClock.UnscaledTime - t0;
                 // A browser that won't start it (a phone's, a film with sound not started by a tap): after 4 s still on its
-                // first frame, the game comes up from black, as when it can't load.
-                if (since > 4f && player.time <= 0.01 && Outcome == "")
+                // first frame, the game comes up from black, as when it can't load. A phone's browser that holds the film
+                // for a tap ("Tap to play" says so) gets 15 s.
+                bool held = phone && WebSound.FilmHeld;
+                if (since > (held ? 15f : 4f) && player.time <= 0.01 && Outcome == "")
                 {
                     Outcome = "stalled";
                     Debug.LogWarning("Repo City: the opening film didn't start playing; starting the game.");
                     yield return Close();
                     yield break;
                 }
-                if (since > 1f && !hint.enabled) hint.enabled = true;
+                if (since > 1f) ShowSkip();
                 if (since > 0.5f && (skipRequested || SkipPressed())) { Outcome = "skipped"; break; }
                 if (player.length > 0 && player.time >= player.length - 0.05) break;
                 // Its last shot begins that shot's length before its end (a player that can't say how long its
@@ -159,6 +192,8 @@ namespace RepoCity
                 if (!MusicOn && player.time >= ArrivalAt) Arrived(arrival != null);
                 if (Live) DrawnLive((float)(player.time - ArrivalAt), arrival);
                 ShowSubtitle(player.time);
+                KeepSoundInStep();
+                if (phone) ShowCue(held);
                 yield return null;
             }
             bool watched = Outcome == "";
@@ -234,21 +269,81 @@ namespace RepoCity
             {
                 group.alpha = 1f - t / FadeSeconds;
                 if (player != null) player.SetDirectAudioVolume(0, 1f - t / FadeSeconds);
+                if (sound != null) sound.volume = 1f - t / FadeSeconds;
                 yield return null;
             }
             if (player != null) player.Stop();
+            if (sound != null) sound.Stop();
             if (texture != null) { texture.Release(); Destroy(texture); }
         }
 
+        // After a moment: the hint (a key, or the pad's button), or on a phone its SKIP button instead.
+        void ShowSkip()
+        {
+            if (TouchControls.Phone) skipButton.Show(true);
+            else if (!hint.enabled) hint.enabled = true;
+        }
+
+        // A phone's film sound: the soundtrack as a clip, decoded while the film loads, played by the game's own audio.
+        // Without the clip the film keeps its own sound.
+        void PrepareSound()
+        {
+            soundClip = Resources.Load<AudioClip>(SoundPath);
+            if (soundClip == null) { Debug.LogWarning("Repo City: the opening film's sound clip is missing; the film plays its own."); return; }
+            if (soundClip.loadState == AudioDataLoadState.Unloaded) soundClip.LoadAudioData();
+            sound = gameObject.AddComponent<AudioSource>();
+            sound.clip = soundClip;
+            sound.playOnAwake = false;
+            sound.loop = false;
+            sound.spatialBlend = 0f;
+            sound.priority = 0;
+            sound.mute = Silent;
+        }
+
+        // The sound follows the picture: it starts when the picture moves, stops while the picture waits (the browser
+        // still fetching the film) and starts again where the picture is, and when the two drift more than a tenth of a
+        // second apart it's put back where the picture is (at most once a second). While the browser holds the sound
+        // it isn't started (a browser's Unity queues every start till then): it starts, in step, once the sound runs.
+        void KeepSoundInStep()
+        {
+            if (sound == null || soundClip.loadState != AudioDataLoadState.Loaded) return;
+            double t = player.time;
+            bool moving = t > lastTime + 0.0005;
+            stillFor = moving ? 0f : stillFor + GameClock.UnscaledDelta;
+            lastTime = t;
+            float now = GameClock.UnscaledTime;
+            if (t >= soundClip.length - 0.1) return; // (its last moment: the sound runs out by itself)
+            if (!sound.isPlaying)
+            {
+                if (moving && WebSound.Running) { sound.Play(); sound.time = (float)t; fixedAt = now; }
+                return;
+            }
+            if (stillFor > 0.25f) { sound.Stop(); return; }
+            if (!WebSound.Running || now - fixedAt < 1f) return;
+            float drift = Mathf.Abs(sound.time - (float)t);
+            if (drift > 0.1f) { sound.time = (float)t; fixedAt = now; SoundFixes++; }
+            else SoundDriftMax = Mathf.Max(SoundDriftMax, drift);
+        }
+
+        // A phone whose browser still holds the film or its sound (rare: after the first tap a muted film and the game's
+        // sound both start by themselves) says at the top what a tap does. A tap there never skips.
+        void ShowCue(bool held)
+        {
+            quietFor = sound != null && !WebSound.Running ? quietFor + GameClock.UnscaledDelta : 0f;
+            string text = held ? "Tap to play" : quietFor > 0.4f ? "Tap for sound" : "";
+            if (cue.text != text) cue.text = text;
+            cue.enabled = text.Length > 0;
+        }
+
+        // Any key, a click, or the pad's A, B or Start. On a phone neither a tap nor the click a browser makes of one (a
+        // tap may only be asking for sound): its SKIP button skips there.
         static bool SkipPressed()
         {
             var kb = Keyboard.current;
-            var mouse = Mouse.current;
+            var mouse = TouchControls.Phone ? null : Mouse.current;
             var pad = Gamepad.current;
-            var touch = Touchscreen.current;
             return (kb != null && kb.anyKey.wasPressedThisFrame) ||
                    (mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame)) ||
-                   (touch != null && touch.primaryTouch.press.wasPressedThisFrame) || // (a tap, on a phone)
                    (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.buttonEast.wasPressedThisFrame || pad.startButton.wasPressedThisFrame));
         }
 
@@ -302,7 +397,8 @@ namespace RepoCity
             if (subtitle.text != text) subtitle.text = text;
         }
 
-        // Black over everything; the picture letterboxed in it; the subtitles under it; the skip hint in the corner.
+        // Black over everything; the picture letterboxed in it; the subtitles under it; the skip hint in the corner (a
+        // phone's SKIP button there instead, and its line at the top).
         void Build()
         {
             var canvas = gameObject.AddComponent<Canvas>();
@@ -343,9 +439,14 @@ namespace RepoCity
             compiling.text = "COMPILING...";
             compiling.color = new Color(Green.r, Green.g, Green.b, 0f);
             hint = MakeText("Skip", 24, TextAnchor.LowerRight, new Vector2(1f, 0f), new Vector2(-40f, 24f), new Vector2(600f, 40f));
-            ButtonText.Bind(hint, () => TouchControls.Phone ? "Tap  Skip" : Buttons.Pad ? $"{Buttons.Jump}  Skip" : "Any key  Skip");
+            ButtonText.Bind(hint, () => Buttons.Pad ? $"{Buttons.Jump}  Skip" : "Any key  Skip");
             hint.color = new Color(1f, 1f, 1f, 0.55f);
             hint.enabled = false;
+            skipButton = TouchSkip.Make(transform, Skip);
+            if (TouchControls.Phone) gameObject.AddComponent<GraphicRaycaster>(); // (its taps: the button's, and nothing under the film)
+            cue = MakeText("Cue", 30, TextAnchor.UpperCenter, new Vector2(0.5f, 1f), new Vector2(0f, -34f), new Vector2(1000f, 48f));
+            cue.color = new Color(1f, 1f, 1f, 0.8f);
+            cue.enabled = false;
         }
 
         Text MakeText(string name, int size, TextAnchor anchor, Vector2 pivot, Vector2 at, Vector2 box)
@@ -376,6 +477,7 @@ namespace RepoCity
         void OnDestroy()
         {
             if (Current == this) { Current = null; Active = false; MusicOn = false; }
+            if (soundClip != null) soundClip.UnloadAudioData(); // (a phone's decoded sound, freed till the film plays again)
         }
     }
 }

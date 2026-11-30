@@ -51,6 +51,14 @@ namespace RepoCity
             (Application.absoluteURL ?? "").Contains("camera") ||
             Array.Exists(Environment.GetCommandLineArgs(), a => a == "-camera");
 
+        // index.html?filmtest (Nov 30, the user's phone test): the opening film as a phone plays it, in a browser (the web
+        // tour's phone): played to its end untouched but for a tap on the picture early on, which mustn't skip it, with
+        // its sound in step all the way; again, skipped by its SKIP button; then the end credits, a tap on them, then their
+        // SKIP. The tour taps where the F_TAP_ASK, F_SKIP_ASK, C_TAP_ASK and C_SKIP_ASK lines say, a real touch each.
+        static bool FilmTestRequested =>
+            (Application.absoluteURL ?? "").Contains("filmtest") ||
+            Array.Exists(Environment.GetCommandLineArgs(), a => a == "-filmtest");
+
         readonly Queue<float> recent = new Queue<float>();
         float firstFrameAt = -1f;
         bool showOverlay, benchRunning;
@@ -69,8 +77,8 @@ namespace RepoCity
         IEnumerator Start()
         {
             bool bench = BenchRequested, cities = CitiesRequested, glitch = GlitchRequested, runTest = RunTestRequested, mapFilter = MapFilterRequested;
-            bool camera = CameraRequested;
-            if (!bench && !cities && !glitch && !runTest && !mapFilter && !camera) yield break;
+            bool camera = CameraRequested, filmTest = FilmTestRequested;
+            if (!bench && !cities && !glitch && !runTest && !mapFilter && !camera && !filmTest) yield break;
             PlayerController player;
             while ((player = FindAnyObjectByType<PlayerController>()) == null) yield return null;
             yield return null;
@@ -82,6 +90,7 @@ namespace RepoCity
             if (runTest && game != null) yield return RunTest(game);
             if (mapFilter && game != null) yield return MapFilterTest(game);
             if (camera && game != null) yield return CameraTest(game);
+            if (filmTest && game != null) yield return PhoneFilmTest(game);
             if (cities && game != null) yield return CityTour(game, player, readyAt);
             if (bench) yield return Bench(player, readyAt);
         }
@@ -633,6 +642,91 @@ namespace RepoCity
                            $"\"musicQuiet\":{(quiet ? "true" : "false")},\"outcome\":\"{OpeningFilm.LastOutcome}\"}}");
             yield return new WaitForSecondsRealtime(0.5f);
         }
+
+        // ?filmtest: the film and the credits on a phone, by touch (see FilmTestRequested).
+        IEnumerator PhoneFilmTest(RepoCityGame game)
+        {
+            for (float w = 0f; !TouchControls.Phone && w < 6f; w += 0.25f) yield return new WaitForSecondsRealtime(0.25f);
+            RunLog("F_DEVICE", $"{{\"phone\":{B(TouchControls.Phone)},\"soundRunning\":{B(WebSound.Running)},\"screen\":\"{Screen.width}x{Screen.height}\"}}");
+            var middle = new Vector2(Screen.width * 0.5f, Screen.height * 0.55f);
+
+            // 1. Played to its end, a tap on the picture 2 s in (it mustn't skip it); its sound against its picture every 5 s.
+            StartCoroutine(OpeningFilm.Play());
+            float t0 = Time.realtimeSinceStartup;
+            while ((OpeningFilm.Current == null || !OpeningFilm.Current.Started) && OpeningFilm.Active && Time.realtimeSinceStartup - t0 < 15f) yield return null;
+            var film = OpeningFilm.Current;
+            bool started = film != null && film.Started, own = film != null && film.OwnSound, muted = film != null && film.VideoMuted;
+            yield return new WaitForSecondsRealtime(2f);
+            bool skipUp = film != null && film.SkipButton != null && film.SkipButton.Shown;
+            string cue = film != null ? film.CueShown : "";
+            bool heldBefore = !WebSound.Running;
+            float beforeTap = film != null ? (float)film.FilmTime : 0f; // (a muted picture starts by itself: no tap yet)
+            RunLog("F_TAP_ASK", Point(middle));
+            yield return new WaitForSecondsRealtime(2f);
+            bool kept = OpeningFilm.Active && OpeningFilm.Current == film && film != null && film.Outcome == "";
+            bool runningAfter = WebSound.Running, playingAfter = film != null && film.SoundPlaying;
+            string cueAfter = film != null ? film.CueShown : "";
+            var offsets = new List<string>();
+            double filmAt = 0;
+            int fixes = 0;
+            float drift = 0f, sampled = 0f;
+            bool soundLate = false;
+            while (OpeningFilm.Active && OpeningFilm.Current == film && film != null && Time.realtimeSinceStartup - t0 < 100f)
+            {
+                filmAt = film.FilmTime;
+                fixes = film.SoundFixes;
+                drift = film.SoundDriftMax;
+                if (filmAt > 50.0 && filmAt < 54.0) soundLate |= film.SoundPlaying;
+                if (Time.realtimeSinceStartup - sampled > 5f && film.SoundPlaying) { sampled = Time.realtimeSinceStartup; offsets.Add(Ms(film.SoundOffset)); }
+                yield return null;
+            }
+            float waited = Time.realtimeSinceStartup - t0;
+            while (OpeningFilm.Active && Time.realtimeSinceStartup - t0 < 105f) yield return null;
+            RunLog("F_WATCHED", $"{{\"started\":{B(started)},\"ownSound\":{B(own)},\"videoMuted\":{B(muted)},\"skipShown\":{B(skipUp)},\"cue\":\"{Esc(cue)}\"," +
+                                $"\"soundHeldBeforeTap\":{B(heldBefore)},\"filmBeforeTap\":{F(beforeTap)},\"soundRunningAfterTap\":{B(runningAfter)}," +
+                                $"\"soundPlayingAfterTap\":{B(playingAfter)},\"cueAfterTap\":\"{Esc(cueAfter)}\"," +
+                                $"\"tapKept\":{B(kept)},\"outcome\":\"{OpeningFilm.LastOutcome}\",\"filmReached\":{F((float)filmAt)},\"seconds\":{F(waited)}," +
+                                $"\"soundAt50s\":{B(soundLate)},\"fixes\":{fixes},\"driftMaxMs\":{Ms(drift)},\"offsetsMs\":[{string.Join(",", offsets)}]}}");
+            yield return new WaitForSecondsRealtime(1f);
+
+            // 2. Again, skipped by its SKIP button 2 s in.
+            StartCoroutine(OpeningFilm.Play());
+            t0 = Time.realtimeSinceStartup;
+            while ((OpeningFilm.Current == null || !OpeningFilm.Current.Started) && OpeningFilm.Active && Time.realtimeSinceStartup - t0 < 15f) yield return null;
+            film = OpeningFilm.Current;
+            yield return new WaitForSecondsRealtime(2f);
+            skipUp = film != null && film.SkipButton != null && film.SkipButton.Shown;
+            RunLog("F_SKIP_ASK", Point(skipUp ? film.SkipButton.ScreenPoint : middle));
+            float s0 = Time.realtimeSinceStartup;
+            while (OpeningFilm.Active && Time.realtimeSinceStartup - s0 < 6f) yield return null;
+            bool real = !OpeningFilm.Active;
+            if (OpeningFilm.Active) { OpeningFilm.Current?.Skip(); while (OpeningFilm.Active) yield return null; }
+            RunLog("F_SKIPPED", $"{{\"skipShown\":{B(skipUp)},\"real\":{B(real)},\"outcome\":\"{OpeningFilm.LastOutcome}\",\"seconds\":{F(Time.realtimeSinceStartup - s0)}}}");
+            yield return new WaitForSecondsRealtime(1f);
+
+            // 3. The end credits: a tap on them (it mustn't skip them), then their SKIP.
+            StartCoroutine(CreditsRoll.Play(game));
+            t0 = Time.realtimeSinceStartup;
+            while (!CreditsRoll.Active && Time.realtimeSinceStartup - t0 < 5f) yield return null;
+            yield return new WaitForSecondsRealtime(2.5f);
+            var credits = CreditsRoll.Current;
+            bool cSkipUp = credits != null && credits.SkipButton != null && credits.SkipButton.Shown;
+            RunLog("C_TAP_ASK", Point(middle));
+            yield return new WaitForSecondsRealtime(2f);
+            bool cKept = CreditsRoll.Active && CreditsRoll.Current == credits;
+            RunLog("C_SKIP_ASK", Point(cSkipUp ? credits.SkipButton.ScreenPoint : middle));
+            s0 = Time.realtimeSinceStartup;
+            while (CreditsRoll.Active && Time.realtimeSinceStartup - s0 < 6f) yield return null;
+            real = !CreditsRoll.Active;
+            if (CreditsRoll.Active) { CreditsRoll.Current?.Skip(); while (CreditsRoll.Active) yield return null; }
+            RunLog("C_SKIPPED", $"{{\"skipShown\":{B(cSkipUp)},\"tapKept\":{B(cKept)},\"real\":{B(real)},\"seconds\":{F(Time.realtimeSinceStartup - s0)}}}");
+            yield return new WaitForSecondsRealtime(1f);
+            RunLog("DONE", "{}");
+        }
+
+        // A point on the screen for the tour (Unity's pixels, from the bottom left).
+        static string Point(Vector2 p) => $"{{\"x\":{p.x:0},\"y\":{p.y:0},\"w\":{Screen.width},\"h\":{Screen.height}}}";
+        static string Ms(double seconds) => Mathf.RoundToInt((float)(seconds * 1000.0)).ToString(CultureInfo.InvariantCulture);
 
         // 9. STREAKFALL, the plaza's arcade machine, in the browser: it opens over everything, a few commits drop (the
         // city's real issues), its frame rate, and it closes.

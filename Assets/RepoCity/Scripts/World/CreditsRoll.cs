@@ -24,7 +24,8 @@ namespace RepoCity
     /// Behind it: the credits' own camera turns slowly over the plaza and draws the city at half size into a texture
     /// with mip levels, which Resources/CreditsBackdrop.shader draws across the screen through a soft blur, darker down
     /// the middle. The main camera rests meanwhile (it draws nothing, as under the map), Repo Man is hidden, the
-    /// walking camera waits, and the music plays its own song (<see cref="Song"/>). Esc (or the pad's B) skips it.
+    /// walking camera waits, and the music plays its own song (<see cref="Song"/>). Esc (or the pad's B) skips it; on a
+    /// phone its SKIP button does, and a bare tap doesn't (Nov 30, as for the opening film: <see cref="TouchSkip"/>).
     /// After the ending (RunDirector.Ending) and from the title's Credits.
     /// </summary>
     public sealed class CreditsRoll : MonoBehaviour
@@ -179,6 +180,8 @@ namespace RepoCity
 
         /// <summary>Skips to the end (as Esc and B do).</summary>
         public void Skip() => skipRequested = true;
+        /// <summary>For tests: a phone's SKIP button (null elsewhere).</summary>
+        public TouchSkip SkipButton => skipButton;
 
         enum Phase { In, Hold, Roll, End, Out }
 
@@ -194,6 +197,7 @@ namespace RepoCity
         CanvasGroup group;
         RectTransform rootRect, rollRect;
         RawImage backdrop;
+        TouchSkip skipButton;
         Material backdropMat;
         RenderTexture target;
         Camera cityCam, main;
@@ -277,6 +281,9 @@ namespace RepoCity
             rollRect = (RectTransform)roll.transform;
             rollRect.anchorMin = rollRect.anchorMax = rollRect.pivot = new Vector2(0.5f, 0.5f);
             rollRect.sizeDelta = new Vector2(Column, 10f);
+
+            // A phone's SKIP button, over the roll, fading in and out with it.
+            if (TouchControls.Phone) { skipButton = TouchSkip.Make(transform, Skip); skipButton.Show(true); }
         }
 
         void BuildRoll(List<Item> items)
@@ -429,8 +436,7 @@ namespace RepoCity
             var kb = Keyboard.current;
             var pad = Gamepad.current;
             bool skip = skipRequested || (skipWhen != null && skipWhen()) ||
-                        (kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame) ||
-                        (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame); // (a tap, on a phone)
+                        (kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame);
             if (skip && phase != Phase.Out) Out(SkipFade);
             switch (phase)
             {
