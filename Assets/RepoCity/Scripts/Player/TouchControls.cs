@@ -102,6 +102,27 @@ namespace RepoCity
         MainMenu menu;
         GameHud hud;
         bool shown, touchMode, menuScaled;
+        int laidW, laidH;
+
+        /// <summary>How far in from the right edge the right thumb's lowest buttons reach (this canvas's reference pixels: HOLD's
+        /// left edge, and a margin).</summary>
+        public const float RightButtonsReach = 610f;
+
+        // The HUD's pieces on a phone: the right thumb's buttons' reach, from this canvas (by height) into the HUD's
+        // (1920 x 1080, between width and height).
+        void PhoneHud()
+        {
+            laidW = Screen.width;
+            laidH = Screen.height;
+            float mine = Screen.height / 1080f;
+            float hudScale = Mathf.Sqrt(Screen.width / 1920f * (Screen.height / 1080f));
+            float reach = RightButtonsReach * mine / Mathf.Max(hudScale, 0.01f) + 14f;
+            hud.PhoneLayout(reach);
+            var mini = FindAnyObjectByType<MiniMap>();
+            if (mini != null) mini.PhoneLayout();
+            var comm = FindAnyObjectByType<CommBox>();
+            if (comm != null) comm.PhoneLayout(reach);
+        }
         GamepadState sent;
         bool anySent;
         Font font;
@@ -112,7 +133,7 @@ namespace RepoCity
         int stickPointer = int.MinValue;
         Vector2 stickFrom, stickAt, move;
         const float StickRadius = 120f, KnobRadius = 52f;
-        static readonly Vector2 StickRest = new Vector2(250f, 250f); // from the bottom left, while no thumb's on it
+        static readonly Vector2 StickRest = new Vector2(250f, 440f); // from the bottom left, while no thumb's on it (over his face)
 
         RectTransform lookZone;
         int lookPointer = int.MinValue;
@@ -191,7 +212,7 @@ namespace RepoCity
             revertBtn.text = () => ConsoleOpen() ? "HINT" : arcade() ? "STASH" : MapOpen() ? "SEARCH" : "REVERT";
             Button("PAUSE", GamepadButton.Start, tr, new Vector2(-80f, -78f), 50f, () => true);
             Button("MAP", GamepadButton.Select, tr, new Vector2(-205f, -78f), 50f, () => playing() || (game.Map != null && game.Map.IsOpen));
-            Button("BACK", GamepadButton.East, tr, new Vector2(-80f, -205f), 54f, () => Screens());
+            Button("BACK", GamepadButton.East, tr, new Vector2(-330f, -78f), 52f, () => Screens());
             SetShown(false);
         }
 
@@ -357,6 +378,8 @@ namespace RepoCity
             if (want != shown) SetShown(want);
             if (!shown) { Send(new GamepadState()); return; }
 
+            // A phone's HUD out of the thumbs' way (GameHud, MiniMap, CommBox), again if the screen changes size.
+            if (Phone && hud != null && (Screen.width != laidW || Screen.height != laidH)) PhoneHud();
             // A phone's menus for a thumb: their buttons taller and their words bigger (MainMenu.ForThumbs).
             if (Phone && !menuScaled && menu != null)
             {
@@ -467,6 +490,14 @@ namespace RepoCity
                 if (b.word == word) return RectTransformUtility.WorldToScreenPoint(null, b.rt.TransformPoint(b.rt.rect.center));
             return new Vector2(-1f, -1f);
         }
+        /// <summary>For tests: a button's place on the screen (Rect.zero while it's hidden), by its word as built.</summary>
+        public Rect ButtonScreenRect(string word)
+        {
+            foreach (var b in buttons) if (b.word == word) return b.on && b.rt.gameObject.activeInHierarchy ? GameHud.ScreenRect(b.rt) : Rect.zero;
+            return Rect.zero;
+        }
+        /// <summary>For tests: the stick's resting place on the screen.</summary>
+        public Rect StickRestRect => GameHud.ScreenRect(stickBase);
         /// <summary>For tests: the stick and the look drag are taking touches (not stepped aside for a screen).</summary>
         public bool ZonesShown => stickZone != null && stickZone.gameObject.activeSelf;
         /// <summary>For tests: the stick's move now.</summary>

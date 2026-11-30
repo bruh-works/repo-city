@@ -25,6 +25,15 @@ namespace RepoCity
         /// <summary>On screen, in the HUD's 1920 x 1080 reference pixels: the map's size, and its gap from the left and
         /// bottom edges.</summary>
         public const float Size = 236f, Side = 24f, Margin = 20f;
+
+        /// <summary>A phone's layout (TouchControls): the top right, under the touch controls' MAP and PAUSE (the bottom left is
+        /// the left thumb's).</summary>
+        public void PhoneLayout()
+        {
+            if (root == null) return;
+            root.anchorMin = root.anchorMax = root.pivot = new Vector2(1f, 1f);
+            root.anchoredPosition = new Vector2(-Side, -GameHud.PhoneMinimapTop);
+        }
         /// <summary>From Repo Man to the rim, in meters.</summary>
         public static float Reach = 90f;
         /// <summary>How many times a second the streets are drawn again (a full redraw each time).</summary>

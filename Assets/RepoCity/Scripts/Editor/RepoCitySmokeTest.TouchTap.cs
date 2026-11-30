@@ -51,6 +51,40 @@ namespace RepoCity.EditorTools
             yield return 1.0f;
             bool menuBig = menu.ForThumbsOn;
 
+            // The HUD on a phone, out of the thumbs' way: the minimap top right, his face bottom left, his box and the prompt
+            // clear of the right thumb's buttons, the stick's resting place clear of his face.
+            var hud = Object.FindAnyObjectByType<GameHud>();
+            var comm = CommBox.Instance;
+            comm.Silence();
+            for (int i = 0; i < 20 && comm.IsOpen; i++) yield return 0.1f;
+            comm.Say("hub.bugs", StoryLines.Get("hub.bugs"), 5f, 0f, CommBox.Kind.Event);
+            var door = game.city.Doors[game.city.Doors.Count / 3];
+            player.Teleport(door.position + door.outward * 1.4f + Vector3.up * 0.1f, Quaternion.LookRotation(-door.outward));
+            yield return 1.6f;
+            var mini = Object.FindAnyObjectByType<MiniMap>();
+            Rect miniR = mini != null ? mini.ScreenRect : Rect.zero, boxR = comm.BoxScreenRect, faceR = comm.FaceScreenRect, promptR = hud.PromptScreenRect;
+            var hits = new System.Collections.Generic.List<string>();
+            foreach (var word in new[] { "JUMP", "USE", "HOLD", "SHIFT", "BOARD", "MAP", "PAUSE", "BACK", "UPLINK" })
+            {
+                var b = tc.ButtonScreenRect(word);
+                if (b.width <= 0f) continue;
+                if (b.Overlaps(miniR)) hits.Add($"{word} on the minimap");
+                if (b.Overlaps(boxR)) hits.Add($"{word} on his box");
+                if (b.Overlaps(faceR)) hits.Add($"{word} on his face");
+                if (b.Overlaps(promptR)) hits.Add($"{word} on the prompt");
+            }
+            if (tc.StickRestRect.Overlaps(faceR)) hits.Add("the stick's rest on his face");
+            string head = Prompt(player).Split(new[] { "   " }, System.StringSplitOptions.None)[0];
+            bool laid = hud.PhoneLaid && miniR.xMin > Screen.width * 0.5f && miniR.yMin > Screen.height * 0.4f && faceR.xMax < Screen.width * 0.35f &&
+                        faceR.yMin < Screen.height * 0.2f && boxR.width > Screen.width * 0.3f && promptR.width > 0f && comm.IsOpen;
+            Check(laid && hits.Count == 0,
+                  $"the HUD on a phone, out of the thumbs' way: the minimap top right, his face bottom left, his box ({boxR.width:0} px wide) and " +
+                  $"the prompt (\"{head}\") clear of the buttons" +
+                  (hits.Count > 0 ? $"; overlapping: {string.Join(", ", hits)}" : "") +
+                  (laid ? "" : $" (laid {hud.PhoneLaid}, minimap {miniR}, face {faceR}, box {boxR}, prompt {promptR}, comm {comm.IsOpen})"));
+            comm.Silence();
+            yield return 0.5f;
+
             // A counter by tapping: USE at the Archive, then a tap on one of its things picks and opens it.
             player.Teleport(runs.ArchiveSpot + Vector3.up * 0.1f, Quaternion.LookRotation(-runs.ArchiveKiosk.Facing));
             yield return 0.6f;

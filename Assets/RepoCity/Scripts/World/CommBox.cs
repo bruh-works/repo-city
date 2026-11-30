@@ -292,7 +292,23 @@ namespace RepoCity
             voice.priority = 0;
         }
 
-        static Vector2 FacePlace() => new Vector2(-Side - AvatarSize * 0.5f, FaceBottom + AvatarSize * 0.5f);
+        Vector2 FacePlace() => phone ? new Vector2(Side + AvatarSize * 0.5f, FaceBottom + AvatarSize * 0.5f)
+                                     : new Vector2(-Side - AvatarSize * 0.5f, FaceBottom + AvatarSize * 0.5f);
+        bool phone;
+
+        /// <summary>For tests: his box and his face on the screen.</summary>
+        public UnityEngine.Rect BoxScreenRect => box.gameObject.activeInHierarchy ? GameHud.ScreenRect(box) : default; // (Rect here is CommBox's own)
+        public UnityEngine.Rect FaceScreenRect => avatar.gameObject.activeInHierarchy ? GameHud.ScreenRect(avatar) : default;
+        /// <summary>A phone's layout (TouchControls): his face in the bottom left corner (where the minimap was), his box from
+        /// it to <paramref name="buttons"/> in from the right edge (the right thumb's buttons), in reference pixels.</summary>
+        public void PhoneLayout(float buttons)
+        {
+            phone = true;
+            avatar.anchorMin = avatar.anchorMax = Vector2.zero;
+            avatar.anchoredPosition = FacePlace();
+            box.offsetMin = new Vector2(Side + AvatarSize + 14f, box.offsetMin.y);
+            box.offsetMax = new Vector2(-buttons, box.offsetMax.y);
+        }
 
         static RectTransform Rect(string name, Transform parent, Vector2 min, Vector2 max, Vector2 pivot)
         {

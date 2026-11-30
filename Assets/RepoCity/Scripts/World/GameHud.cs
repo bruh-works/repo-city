@@ -595,7 +595,8 @@ namespace RepoCity
             return text;
         }
 
-        static Rect ScreenRect(RectTransform rt)
+        /// <summary>Where a piece of a screen-space canvas is on the screen (pixels from the bottom left).</summary>
+        public static Rect ScreenRect(RectTransform rt)
         {
             var c = new Vector3[4];
             rt.GetWorldCorners(c);
@@ -710,6 +711,47 @@ namespace RepoCity
         float commLift = -1f;
         bool wheelWas;
 
+        /// <summary>A phone's layout (TouchControls.Phone): set by PhoneLayout, with how far the right thumb's buttons reach in
+        /// from the right edge (this canvas's reference pixels).</summary>
+        public bool PhoneLaid { get; private set; }
+        float phoneButtons;
+        /// <summary>The prompt's and the tool circle's middle, across: the middle of the screen, or on a phone the middle of
+        /// what the right thumb's buttons leave.</summary>
+        float BottomMiddle => PhoneLaid ? -phoneButtons * 0.5f : 0f;
+
+        /// <summary>A phone's HUD, out of the thumbs' way (TouchControls): <paramref name="buttons"/> is how far the right
+        /// thumb's buttons reach in from the right edge, in this canvas's reference pixels.</summary>
+        public void PhoneLayout(float buttons)
+        {
+            PhoneLaid = true;
+            phoneButtons = buttons;
+            foreach (var t in new[] { location, footnote })
+            {
+                var rt = t.rectTransform;
+                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 1f);
+                t.alignment = TextAnchor.UpperRight;
+            }
+            float under = PhoneMinimapTop + MiniMap.Size + 12f;
+            location.rectTransform.anchoredPosition = new Vector2(-30f, -under);
+            footnote.rectTransform.anchoredPosition = new Vector2(-30f, -under - 44f);
+            commLift = -1f; // (laid out again)
+            LayoutBottom();
+        }
+        /// <summary>For tests: the prompt's words on the screen (as wide as they're drawn).</summary>
+        public Rect PromptScreenRect
+        {
+            get
+            {
+                var r = ScreenRect(prompt.rectTransform);
+                var canvas = GetComponent<Canvas>();
+                float k = canvas != null ? canvas.scaleFactor : 1f;
+                float w = prompt.preferredWidth * k, h = prompt.preferredHeight * k;
+                return new Rect(r.center.x - w * 0.5f, r.yMin, w, h);
+            }
+        }
+        /// <summary>A phone's minimap: its top this far under the screen's top (under the touch controls' MAP and PAUSE).</summary>
+        public const float PhoneMinimapTop = 150f;
+
         /// <summary>
         /// While Contribution Man's comm box is up (0 gone .. 1 all the way in): the prompt and the tool circle move up over
         /// the box, and the street and map credit in the corner move up over his face.
@@ -718,8 +760,11 @@ namespace RepoCity
         {
             if (Mathf.Approximately(commLift, amount)) return;
             commLift = amount;
-            location.rectTransform.anchoredPosition = new Vector2(-30f, 54f + CommBox.AvatarLift * amount);
-            footnote.rectTransform.anchoredPosition = new Vector2(-30f, 24f + CommBox.AvatarLift * amount);
+            if (!PhoneLaid) // (on a phone they're at the top right, out of his way)
+            {
+                location.rectTransform.anchoredPosition = new Vector2(-30f, 54f + CommBox.AvatarLift * amount);
+                footnote.rectTransform.anchoredPosition = new Vector2(-30f, 24f + CommBox.AvatarLift * amount);
+            }
             LayoutBottom();
         }
 
@@ -734,12 +779,14 @@ namespace RepoCity
             {
                 var wrt = (RectTransform)Wheel.transform;
                 float y = Mathf.Lerp(WheelLow, WheelHigh, lift);
-                if (!Mathf.Approximately(wrt.anchoredPosition.y, y)) wrt.anchoredPosition = new Vector2(0f, y);
+                if (!Mathf.Approximately(wrt.anchoredPosition.y, y) || !Mathf.Approximately(wrt.anchoredPosition.x, BottomMiddle))
+                    wrt.anchoredPosition = new Vector2(BottomMiddle, y);
             }
             float py = Mathf.Lerp(120f, CommBox.Margin + CommBox.BoxHeight + 40f, lift);
             if (Wheel != null && Wheel.Shown) py = Mathf.Max(py, Wheel.Top + 14f);
             var prt = prompt.rectTransform;
-            if (!Mathf.Approximately(prt.anchoredPosition.y, py)) prt.anchoredPosition = new Vector2(0f, py);
+            if (!Mathf.Approximately(prt.anchoredPosition.y, py) || !Mathf.Approximately(prt.anchoredPosition.x, BottomMiddle))
+                prt.anchoredPosition = new Vector2(BottomMiddle, py);
         }
 
         /// <summary>For tests: the prompt's bottom, from the bottom of the canvas (reference pixels).</summary>
