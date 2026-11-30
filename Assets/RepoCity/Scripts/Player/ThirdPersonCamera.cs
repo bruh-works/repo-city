@@ -201,6 +201,7 @@ namespace RepoCity
                     look += new Vector2(curved.x * PadYaw, curved.y * PadPitch) * GameClock.UnscaledDelta;
                 }
             }
+            look += TouchControls.TakeLook(); // (a phone's drag on the right of the screen, in degrees)
             Yaw += look.x;
             pitch = Mathf.Clamp(pitch - look.y, -25f, 70f);
 

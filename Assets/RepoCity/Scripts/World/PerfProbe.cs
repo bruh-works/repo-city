@@ -1016,6 +1016,11 @@ namespace RepoCity
             sb.AppendLine($"Repo City: real city tour   {Screen.width}x{Screen.height}   {SystemInfo.graphicsDeviceName}");
             Tour("ENV", $"{{\"width\":{Screen.width},\"height\":{Screen.height},\"gpu\":\"{Esc(SystemInfo.graphicsDeviceName)}\",\"ready\":{F(readyAt)}," +
                         $"\"cities\":{real.Index?.cities?.Length ?? 0},\"repos\":{game.city.City.repos.Length}}}");
+            // A phone's settings (TouchControls): the quality level, its render scale and shadows, the blur, the controls.
+            var urp = QualitySettings.renderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+            Tour("DEVICE", $"{{\"phone\":{B(TouchControls.Phone)},\"quality\":\"{QualitySettings.names[QualitySettings.GetQualityLevel()]}\"," +
+                           $"\"renderScale\":{F(urp != null ? urp.renderScale : 1f)},\"shadows\":{F(urp != null ? urp.shadowDistance : -1f)}," +
+                           $"\"blurOff\":{B(FocusBlur.Off)},\"touchControls\":{B(TouchControls.Shown)}}}");
             if (real.Index?.cities == null) { Tour("DONE", "{\"error\":\"no RealCities/index.json\"}"); benchRunning = false; yield break; }
             var compass = game.compass;
             // ?cities=hangzhou,toronto tours just those; &hold=20 stays that many seconds at street level (for a look).

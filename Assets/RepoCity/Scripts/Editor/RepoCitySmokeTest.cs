@@ -216,6 +216,7 @@ namespace RepoCity.EditorTools
             inner.Clear();
             RunDirector.AutoShift = false;
             Buttons.Pinned = null;
+            TouchControls.ResetForTests();
             PadCleanup();
             RunDirector.RehearseTouch = 0f;
             RunDirector.NudgeChance = 2f / 3f;
@@ -4792,6 +4793,12 @@ namespace RepoCity.EditorTools
             {
                 // From the title, on a pad alone (RepoCitySmokeTest.Pads.cs).
                 yield return PadRun(game, player, typeof(RepoCityGame).GetField("interior", BindingFlags.NonPublic | BindingFlags.Instance));
+                yield break;
+            }
+            if (part == "touch")
+            {
+                // From the title, on a touch screen alone (RepoCitySmokeTest.Touch.cs).
+                yield return TouchRun(game, player, typeof(RepoCityGame).GetField("interior", BindingFlags.NonPublic | BindingFlags.Instance));
                 yield break;
             }
             game.StartGame(true);

@@ -29,6 +29,12 @@ namespace RepoCity
             if (query >= 0 && url.Substring(query).Contains("mute")) AudioListener.volume = 0f;
         }
 
+        /// <summary>The page says its pointer is a finger (a phone or a tablet): the phone's controls and settings.</summary>
+        public void Touch(string on)
+        {
+            if (on == "1") TouchControls.SetPhone();
+        }
+
         /// <summary>The page passes on an Esc the browser kept for itself (leaving full screen).</summary>
         public void BrowserEscape()
         {

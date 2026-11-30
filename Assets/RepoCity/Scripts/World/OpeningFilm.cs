@@ -140,6 +140,15 @@ namespace RepoCity
             while (!ended)
             {
                 float since = GameClock.UnscaledTime - t0;
+                // A browser that won't start it (a phone's, a film with sound not started by a tap): after 4 s still on its
+                // first frame, the game comes up from black, as when it can't load.
+                if (since > 4f && player.time <= 0.01 && Outcome == "")
+                {
+                    Outcome = "stalled";
+                    Debug.LogWarning("Repo City: the opening film didn't start playing; starting the game.");
+                    yield return Close();
+                    yield break;
+                }
                 if (since > 1f && !hint.enabled) hint.enabled = true;
                 if (since > 0.5f && (skipRequested || SkipPressed())) { Outcome = "skipped"; break; }
                 if (player.length > 0 && player.time >= player.length - 0.05) break;
@@ -236,8 +245,10 @@ namespace RepoCity
             var kb = Keyboard.current;
             var mouse = Mouse.current;
             var pad = Gamepad.current;
+            var touch = Touchscreen.current;
             return (kb != null && kb.anyKey.wasPressedThisFrame) ||
                    (mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame)) ||
+                   (touch != null && touch.primaryTouch.press.wasPressedThisFrame) || // (a tap, on a phone)
                    (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.buttonEast.wasPressedThisFrame || pad.startButton.wasPressedThisFrame));
         }
 
@@ -332,7 +343,7 @@ namespace RepoCity
             compiling.text = "COMPILING...";
             compiling.color = new Color(Green.r, Green.g, Green.b, 0f);
             hint = MakeText("Skip", 24, TextAnchor.LowerRight, new Vector2(1f, 0f), new Vector2(-40f, 24f), new Vector2(600f, 40f));
-            ButtonText.Bind(hint, () => Buttons.Pad ? $"{Buttons.Jump}  Skip" : "Any key  Skip");
+            ButtonText.Bind(hint, () => TouchControls.Phone ? "Tap  Skip" : Buttons.Pad ? $"{Buttons.Jump}  Skip" : "Any key  Skip");
             hint.color = new Color(1f, 1f, 1f, 0.55f);
             hint.enabled = false;
         }

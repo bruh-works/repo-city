@@ -39,11 +39,14 @@ namespace RepoCity
         }
 
         public bool IsActive => Amount > 0.001f && Material != null;
+        /// <summary>Off on a phone (TouchControls: a full-screen pass the phone can do without).</summary>
+        public static bool Off;
 
         public Material Material
         {
             get
             {
+                if (Off) return null;
                 if (material == null)
                 {
                     var shader = Resources.Load<Shader>("FocusBlur");

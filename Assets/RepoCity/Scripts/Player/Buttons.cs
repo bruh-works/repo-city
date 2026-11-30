@@ -34,6 +34,16 @@ namespace RepoCity
         public static bool Pad => Showing != Hands.KeyboardMouse;
         /// <summary>The pad plugged in, by family (the one last used if there are several); null with none.</summary>
         public static Hands? Plugged => Gamepad.current != null ? Family(Gamepad.current) : (Hands?)null;
+        /// <summary>When the last touch came down (GameClock.UnscaledTime; -100 none yet).</summary>
+        public static float LastTouch { get; private set; } = -100f;
+        /// <summary>These hands until the input says otherwise (a phone: its on-screen buttons carry the pad's names).</summary>
+        public static void Prefer(Hands hands)
+        {
+            if (Current != Hands.KeyboardMouse || hands == Hands.KeyboardMouse) return;
+            Current = hands;
+            Version++;
+            Cursor.visible = false;
+        }
         /// <summary>Raised when the hands change.</summary>
         public static event System.Action Changed;
 
@@ -44,6 +54,7 @@ namespace RepoCity
         static void Begin()
         {
             Current = Hands.KeyboardMouse;
+            LastTouch = -100f;
             pinned = null;
             Changed = null;
             shareButton = false;
@@ -64,10 +75,22 @@ namespace RepoCity
 
         static void Track()
         {
+            // A finger on a touch screen: the phone's controls, which work a pad of their own (TouchControls).
+            var touch = Touchscreen.current;
+            if (touch != null)
+                foreach (var t in touch.touches)
+                    if (t.press.wasPressedThisFrame)
+                    {
+                        LastTouch = GameClock.UnscaledTime;
+                        if (TouchControls.Instance != null) { Set(Hands.Xbox, null); return; }
+                        break;
+                    }
             var kb = Keyboard.current;
             var mouse = Mouse.current;
             bool keys = kb != null && kb.anyKey.wasPressedThisFrame;
-            bool pointer = mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame ||
+            // (a phone's taps can come as a mouse too: there, and just after a touch anywhere, the mouse doesn't count)
+            bool mouseCounts = !TouchControls.Phone && GameClock.UnscaledTime - LastTouch > 0.6f;
+            bool pointer = mouseCounts && mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame ||
                                               mouse.middleButton.wasPressedThisFrame || mouse.scroll.ReadValue().sqrMagnitude > 0.01f ||
                                               mouse.delta.ReadValue().sqrMagnitude > 9f);
             if (keys || pointer) { Set(Hands.KeyboardMouse, null); return; }

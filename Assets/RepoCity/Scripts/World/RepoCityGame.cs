@@ -181,6 +181,7 @@ namespace RepoCity
             if (city == null) city = GetComponent<CityBuilder>();
             if (city.Layout == null) city.Build();
             hud = GameHud.Create();
+            TouchControls.Ensure(this); // (a phone's on-screen controls: shown on a touch screen only)
             comm = CommBox.Create(hud, this);
             miniMap = MiniMap.Create(hud, this);
             city.Bugs.ShowBeacons(city.GeneratedRoot, glowMaterial);
