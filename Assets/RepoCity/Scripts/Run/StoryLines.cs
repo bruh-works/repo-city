@@ -86,7 +86,15 @@ namespace RepoCity.Run
         {
             if (!Lines.TryGetValue(id, out var text)) return id;
             foreach (var (key, value) in fill) text = text.Replace("{" + key + "}", value);
-            return text;
+            return text.IndexOf('{') >= 0 ? ButtonsIn(text) : text;
         }
+
+        /// <summary>
+        /// The buttons a text-only tip or HUD line names, for the hands in use: {E}, {Shift}, {H}, {M} and {AD} (the
+        /// keyboard's own names, as the tokens are). Spoken lines name keys in plain words, to match their audio.
+        /// </summary>
+        static string ButtonsIn(string text) =>
+            text.Replace("{E}", Buttons.Interact).Replace("{Shift}", Buttons.Shift).Replace("{H}", Buttons.Board).Replace("{M}", Buttons.Map)
+                .Replace("{AD}", Buttons.Pick("A and D", "left and right", "left and right"));
     }
 }

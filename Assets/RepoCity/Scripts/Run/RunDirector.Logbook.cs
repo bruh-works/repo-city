@@ -147,7 +147,7 @@ namespace RepoCity.Run
             if (leadHere && StoryLines.Has(side.id + ".lead")) brief.Append($"\n\nFollowing: {side.title}\nContribution Man: \"{StoryLines.Get(side.id + ".lead")}\"\n{LeadObjective(side)}");
             OpenLog("free", leadHere ? $"Free roam: {side.title}" : "Free roam", cityName, brief.ToString());
             game.Comm?.Interrupt();
-            hud.Toast($"{cityName}   Free roam   Hold U for an uplink home   Brief in Logbook", 5f);
+            hud.Toast($"{cityName}   Free roam   Hold {Buttons.Uplink} for an uplink home   Brief in Logbook", 5f);
             visitStarted = Time.time;
             if (leadHere && StoryLines.Has(side.id + ".lead")) Brief(side.id + ".lead", 4f);
             else
@@ -249,6 +249,9 @@ namespace RepoCity.Run
 
         // A finished run: its report into the Logbook (the commit log or the loss report, unchanged), one line off to the
         // side, and his short end brief: a story mission's own line (and what it opened), else the run's.
+        // A screen's last line, naming the button that closes it: E on the keyboard, X or Square on a pad.
+        static bool KeyLine(string line) => line.StartsWith("E  ") || line.StartsWith("X  ") || line.StartsWith("Square  ");
+
         void FileReport(RunRecord record, bool extracted, string why, out List<string> endLines)
         {
             endLines = new List<string>();
@@ -260,7 +263,7 @@ namespace RepoCity.Run
                           : LossReport(record, why, his);
             // The screens' last line told the player which key to press; the Logbook doesn't need it.
             var lines = new List<string>(report.Split('\n'));
-            while (lines.Count > 0 && (lines[lines.Count - 1].Trim().Length == 0 || lines[lines.Count - 1].StartsWith("E  "))) lines.RemoveAt(lines.Count - 1);
+            while (lines.Count > 0 && (lines[lines.Count - 1].Trim().Length == 0 || KeyLine(lines[lines.Count - 1]))) lines.RemoveAt(lines.Count - 1);
             var full = new StringBuilder(string.Join("\n", lines));
             if (his.Count > 0)
             {

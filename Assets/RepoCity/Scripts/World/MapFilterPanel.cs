@@ -43,6 +43,14 @@ namespace RepoCity
         readonly List<MapFilter.Suggestion> shown = new List<MapFilter.Suggestion>();
         int selected, padFocus = -1, focusedUntil = -1, focusedAt = -10, seenVersion = -1, togglesFor = -1;
         bool reactivate, wasEmpty = true;
+        // A pad's search (typing can't be done on one): which kind RB is listing, -1 none.
+        int browseKind = -1;
+        static readonly string[] BrowseKinds = { "language:", "country:", "city:", "repo:" };
+
+        /// <summary>A pad is picking from a kind's list (RB): the D-pad walks it, X adds the one it's on.</summary>
+        public bool Browsing => browseKind >= 0;
+        /// <summary>For tests: RB on the map, as a pad presses it.</summary>
+        public void TestBrowse() => Browse(browseKind + 1);
 
         public MapFilterPanel(MapFilter filter, RectTransform root, Font font, Sprite dot)
         {
@@ -81,6 +89,7 @@ namespace RepoCity
             if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject == input.gameObject) EventSystem.current.SetSelectedGameObject(null);
             focusedUntil = -1;
             reactivate = false;
+            browseKind = -1;
             suggestBox.gameObject.SetActive(false);
         }
 
@@ -136,8 +145,24 @@ namespace RepoCity
             }
             wasEmpty = input.text.Length == 0;
 
+            // Gamepad search: RB lists a kind's biggest, languages first, then countries, cities and repos (RB again for the
+            // next; after the repos it closes). Its D-pad then walks the list and X adds the one it's on.
+            if (input.isFocused || (Browsing && !SuggestionsOpen)) browseKind = -1;
+            if (pad != null && !input.isFocused && pad.rightShoulder.wasPressedThisFrame) Browse(browseKind + 1);
+            if (pad != null && Browsing)
+            {
+                if (pad.dpad.down.wasPressedThisFrame) Select(selected + 1);
+                if (pad.dpad.up.wasPressedThisFrame) Select(selected - 1);
+                if (pad.buttonWest.wasPressedThisFrame && shown.Count > 0)
+                {
+                    int row = selected;
+                    filter.Add(shown[Mathf.Clamp(row, 0, shown.Count - 1)].chip);
+                    Browse(browseKind); // (what's taken leaves the list)
+                    Select(row);
+                }
+            }
             // Gamepad: the D-pad walks the toggles, X flips the one it's on.
-            if (pad != null && toggles.Count > 0)
+            else if (pad != null && toggles.Count > 0)
             {
                 int move = pad.dpad.right.wasPressedThisFrame ? 1 : pad.dpad.left.wasPressedThisFrame ? -1 : 0;
                 if (move != 0) padFocus = padFocus < 0 ? 0 : (padFocus + move + toggles.Count) % toggles.Count;
@@ -150,7 +175,7 @@ namespace RepoCity
             // The suggestions stay while the box has the keyboard, or the pointer is on them (a click is landing).
             bool overRows = SuggestionsOpen && Mouse.current != null &&
                             RectTransformUtility.RectangleContainsScreenPoint(suggestBox, Mouse.current.position.ReadValue(), null);
-            if (SuggestionsOpen && !input.isFocused && !overRows && !reactivate) suggestBox.gameObject.SetActive(false);
+            if (SuggestionsOpen && !input.isFocused && !overRows && !reactivate && !Browsing) suggestBox.gameObject.SetActive(false);
             PlaceFocusFrame();
         }
 
@@ -169,6 +194,17 @@ namespace RepoCity
                 if (score < bestScore) { bestScore = score; best = i; }
             }
             return best;
+        }
+
+        // A pad's list: the biggest of one kind (the way "language:" alone lists them when typed), or none past the last.
+        void Browse(int kind)
+        {
+            browseKind = kind >= 0 && kind < BrowseKinds.Length ? kind : -1;
+            shown.Clear();
+            if (Browsing) shown.AddRange(filter.Suggest(BrowseKinds[browseKind], MaxRows));
+            selected = 0;
+            RefreshRows();
+            if (Browsing && shown.Count == 0) browseKind = -1;
         }
 
         void PlaceFocusFrame()

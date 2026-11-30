@@ -573,31 +573,31 @@ namespace RepoCity
             {
                 var repoId = city.City.repos[insideRepo].id;
                 if (Near(position, interior.exit))
-                    return new Interaction { prompt = $"E  Leave {repoId}", run = () => StartCoroutine(Leave()) };
+                    return new Interaction { prompt = $"{Buttons.Interact}  Leave {repoId}", run = () => StartCoroutine(Leave()) };
                 // The origin table: shift between Repo City and this repo's real city.
                 if (interior.origin != null && Near(position, interior.origin))
                 {
                     if (inRealCity)
                         return new Interaction
                         {
-                            prompt = runs.Session.ClockRunning ? "E  Shift back to Repo City without extracting (the run fails)" : "E  Shift back to Repo City",
+                            prompt = runs.Session.ClockRunning ? $"{Buttons.Interact}  Shift back to Repo City without extracting (the run fails)" : $"{Buttons.Interact}  Shift back to Repo City",
                             run = () => StartCoroutine(Shift(null))
                         };
                     var real = realCity.CityOf(repoId);
                     if (real != null)
-                        return new Interaction { prompt = $"E  Shift to {real.name}: walk its real streets", run = () => StartCoroutine(Shift(real)) };
+                        return new Interaction { prompt = $"{Buttons.Interact}  Shift to {real.name}: walk its real streets", run = () => StartCoroutine(Shift(real)) };
                 }
                 foreach (var floor in interior.floors)
                     if (floor.elevator != null && Near(position, floor.elevator))
                     {
                         int from = floor.elevator.elevatorFloor;
-                        return new Interaction { prompt = "E  Elevator", run = () => StartCoroutine(Elevator(from)) };
+                        return new Interaction { prompt = $"{Buttons.Interact}  Elevator", run = () => StartCoroutine(Elevator(from)) };
                     }
                 foreach (var spot in interior.spots)
                     if (spot.bug != null && !spot.bug.Fixed && Near(position, spot))
                     {
                         var bug = spot.bug;
-                        return new Interaction { prompt = "E  Fix this bug", run = () => StartCoroutine(FixBug(bug)) };
+                        return new Interaction { prompt = $"{Buttons.Interact}  Fix this bug", run = () => StartCoroutine(FixBug(bug)) };
                     }
                 return null;
             }
@@ -630,7 +630,7 @@ namespace RepoCity
             int open = city.Bugs.Remaining(ri);
             string bugs = open > 0 ? $"   {open} bug{(open == 1 ? "" : "s")}{(city.Bugs.IsFlagged(ri) ? ", flagged" : "")}"
                         : city.Bugs.AllClear(ri) ? "   all clear" : "";
-            return new Interaction { prompt = $"E  Enter {repo.id}   ({repo.stars:N0} stars)   {repo.ShortPlace}{bugs}", run = () => StartCoroutine(Enter(d)) };
+            return new Interaction { prompt = $"{Buttons.Interact}  Enter {repo.id}   ({repo.stars:N0} stars)   {repo.ShortPlace}{bugs}", run = () => StartCoroutine(Enter(d)) };
         }
 
         public Color DistrictColor(RepoInfo repo)
@@ -1007,7 +1007,7 @@ namespace RepoCity
             while (true)
             {
                 var sb = new StringBuilder("ELEVATOR\n");
-                sb.Append("W/S or 0-9 to choose, E to go, Esc to cancel\n\n");
+                sb.Append(Buttons.Pad ? $"{Buttons.UpDown} to choose, {Buttons.Confirm} to go, {Buttons.Back} to cancel\n\n" : "W/S or 0-9 to choose, E to go, Esc to cancel\n\n");
                 for (int i = count - 1; i >= 0; i--)
                 {
                     sb.Append(i == selected ? ">  " : "    ");
@@ -1032,8 +1032,8 @@ namespace RepoCity
                 }
                 if (pad != null)
                 {
-                    if (pad.dpad.up.wasPressedThisFrame) selected = Mathf.Min(count - 1, selected + 1);
-                    if (pad.dpad.down.wasPressedThisFrame) selected = Mathf.Max(0, selected - 1);
+                    if (Buttons.NavUp) selected = Mathf.Min(count - 1, selected + 1); // (the d-pad or the stick, repeating)
+                    if (Buttons.NavDown) selected = Mathf.Max(0, selected - 1);
                     if (pad.buttonEast.wasPressedThisFrame) break;
                     if (pad.buttonSouth.wasPressedThisFrame || pad.buttonWest.wasPressedThisFrame) { go = true; break; }
                 }
@@ -1134,7 +1134,8 @@ namespace RepoCity
             var pad = Gamepad.current;
             if (map != null && map.TakesKeys) kb = null; // the map's search box is being typed in: M, Tab and Esc are text
             bool esc = kb != null && kb.escapeKey.wasPressedThisFrame;
-            bool mapKey = (kb != null && (kb.mKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame)) || (pad != null && pad.selectButton.wasPressedThisFrame);
+            bool mapKey = (kb != null && (kb.mKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame)) || (pad != null && pad.selectButton.wasPressedThisFrame) ||
+                          (pad is UnityEngine.InputSystem.DualShock.DualShockGamepad ps && ps.touchpadButton.wasPressedThisFrame); // (its touchpad too, on the desktop)
             bool mapOpen = map != null && map.IsOpen;
             bool logKey = kb != null && kb.lKey.wasPressedThisFrame; // the Logbook (Dispatch has L for its loadout)
             if (CreditsRoll.Active) { } // the end credits take Esc and B for themselves (they skip), and nothing opens over them
@@ -1159,7 +1160,7 @@ namespace RepoCity
                 OpenMap();
             string prompt = player.Current?.prompt;
             if (prompt == null && !busy && runs.Prompt != null) prompt = runs.Prompt; // the extraction ring
-            if (prompt == null && interior == null && !busy) prompt = player.Riding ? "H  Step off the board" : null;
+            if (prompt == null && interior == null && !busy) prompt = player.Riding ? $"{Buttons.Board}  Step off the board" : null;
             hud.SetPrompt(prompt);
 
             // Where Repo Man is: in a real city, the street he's on (its real OpenStreetMap name) and the city.

@@ -115,6 +115,9 @@ namespace RepoCity.EditorTools
                 // At Vela's shift (Dispatch), Shift is pressed for him as soon as it takes: the scene still plays. (The
                 // "shift" part checks the scene with its own presses.)
                 RunDirector.AutoShift = true;
+                // The keyboard's names in every prompt the checks read, whatever a pad on the desk does (the pads part
+                // follows the input itself).
+                Buttons.Pinned = Hands.KeyboardMouse;
                 wakeAt = 0;
                 wakeGame = 0f;
                 passed = failed = 0;
@@ -212,6 +215,8 @@ namespace RepoCity.EditorTools
             steps = null;
             inner.Clear();
             RunDirector.AutoShift = false;
+            Buttons.Pinned = null;
+            PadCleanup();
             RunDirector.RehearseTouch = 0f;
             RunDirector.NudgeChance = 2f / 3f;
             RunDirector.HomeChance = 0.5f;
@@ -4783,6 +4788,12 @@ namespace RepoCity.EditorTools
             if (game == null || player == null) yield break;
             game.Runs.UseSaveScope(SmokeSave, fresh: true);
             yield return 1.0f;
+            if (part == "pads")
+            {
+                // From the title, on a pad alone (RepoCitySmokeTest.Pads.cs).
+                yield return PadRun(game, player, typeof(RepoCityGame).GetField("interior", BindingFlags.NonPublic | BindingFlags.Instance));
+                yield break;
+            }
             game.StartGame(true);
             yield return 1.5f;
             var interiorField = typeof(RepoCityGame).GetField("interior", BindingFlags.NonPublic | BindingFlags.Instance);

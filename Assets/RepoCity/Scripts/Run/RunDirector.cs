@@ -391,7 +391,7 @@ namespace RepoCity.Run
         {
             if (DispatchKiosk == null || game.InRealCity || game.Inside || Session.InRun || MenuOpen) return null;
             if (!DispatchKiosk.AtCounter(position)) return null;
-            return new Interaction { prompt = "E  Dispatch: choose a real city to deploy to", run = () => StartCoroutine(DispatchCounter()) };
+            return new Interaction { prompt = $"{Buttons.Interact}  Dispatch: choose a real city to deploy to", run = () => StartCoroutine(DispatchCounter()) };
         }
 
         /// <summary>For tests: pick this city in the open Dispatch menu, as if chosen and confirmed.</summary>
@@ -560,7 +560,7 @@ namespace RepoCity.Run
                 bool fits = Session.Memory.CanFit(d.item.weight);
                 return new Interaction
                 {
-                    prompt = fits ? $"E  Pick up the {d.item.Name} ({d.item.weight})" : $"No room for the {d.item.Name} ({d.item.weight}): memory {Session.Memory.Used}/{Session.Memory.Capacity}",
+                    prompt = fits ? $"{Buttons.Interact}  Pick up the {d.item.Name} ({d.item.weight})" : $"No room for the {d.item.Name} ({d.item.weight}): memory {Session.Memory.Used}/{Session.Memory.Capacity}",
                     run = () => PickUp(drop),
                 };
             }
@@ -870,7 +870,7 @@ namespace RepoCity.Run
                     sb.Append('\n');
                 }
                 if (options.Count == 1) sb.Append("\nNothing you carry frees enough room for it.\n");
-                sb.Append("\nW/S choose   E confirm");
+                sb.Append($"\n{Buttons.UpDown} choose   {Buttons.Confirm} confirm");
                 hud.SetScreen(sb.ToString());
 
                 var kb = Keyboard.current;
@@ -882,8 +882,8 @@ namespace RepoCity.Run
                 }
                 if (pad != null)
                 {
-                    if (pad.dpad.up.wasPressedThisFrame) selected = Mathf.Max(0, selected - 1);
-                    if (pad.dpad.down.wasPressedThisFrame) selected = Mathf.Min(options.Count - 1, selected + 1);
+                    if (Buttons.NavUp) selected = Mathf.Max(0, selected - 1); // (the d-pad or the stick, repeating)
+                    if (Buttons.NavDown) selected = Mathf.Min(options.Count - 1, selected + 1);
                 }
                 bool confirm = (kb != null && (kb.eKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)) ||
                                (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.buttonWest.wasPressedThisFrame));
@@ -982,10 +982,10 @@ namespace RepoCity.Run
                 if (opened.Count > 0) sb.Append($"<color=#ffd27a>Unlocked: {string.Join(", ", opened)}</color>\n");
                 if (!string.IsNullOrEmpty(m.unlockLine) && Built(m.unlockLine)) His(his, UnlockLine(m));
                 sb.Append('\n');
-                if (m.ending) { sb.Append("E  Choose what goes into Main"); return sb.ToString(); }
+                if (m.ending) { sb.Append($"{Buttons.Interact}  Choose what goes into Main"); return sb.ToString(); }
             }
             else His(his, "end.success");
-            sb.Append("E  Continue");
+            sb.Append($"{Buttons.Interact}  Continue");
             return sb.ToString();
         }
 
@@ -1018,7 +1018,7 @@ namespace RepoCity.Run
             if (mission != null) sb.Append($"<color=#ffb36b>Mission {mission.number} ({mission.title}) is still open: try it again from Dispatch.</color>\n");
             sb.Append('\n');
             His(his, Session.End == RunEnd.OutOfTime ? "end.time" : Session.End == RunEnd.IntegrityLost ? "end.decompiled" : "end.abandoned");
-            sb.Append("E  Continue");
+            sb.Append($"{Buttons.Interact}  Continue");
             return sb.ToString();
         }
 
@@ -1043,7 +1043,7 @@ namespace RepoCity.Run
             if (mission != null) sb.Append($"<color=#ffb36b>Mission {mission.number} ({mission.title}) is still open: try it again from Dispatch.</color>\n");
             sb.Append('\n');
             His(his, line);
-            sb.Append("E  Continue");
+            sb.Append($"{Buttons.Interact}  Continue");
             return sb.ToString();
         }
 

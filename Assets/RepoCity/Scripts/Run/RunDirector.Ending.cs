@@ -47,8 +47,8 @@ namespace RepoCity.Run
                 }
                 if (pad != null)
                 {
-                    if (pad.dpad.up.wasPressedThisFrame) selected = 0;
-                    if (pad.dpad.down.wasPressedThisFrame) selected = 1;
+                    if (Buttons.NavUp) selected = 0; // (the d-pad or the stick)
+                    if (Buttons.NavDown) selected = 1;
                 }
                 if (Confirmed()) choice = selected;
                 yield return null;
@@ -97,7 +97,7 @@ namespace RepoCity.Run
                 sb.Append(on ? "<color=#ffd27a>>  " : "    ").Append(StoryLines.Get($"{m.id}.commit.{k}")).Append(on ? "</color>\n" : "\n");
                 sb.Append("        <color=#8fb0c8>").Append(StoryLines.Get($"{m.id}.commit.{k}.note")).Append("</color>\n\n");
             }
-            sb.Append("W/S or 1/2  Choose      E  Commit it\n\n");
+            sb.Append(Buttons.Pad ? $"{Buttons.UpDown}  Choose      {Buttons.Interact}  Commit it\n\n" : "W/S or 1/2  Choose      E  Commit it\n\n");
             sb.Append("<color=#8fb0c8>").Append(StoryLines.Get($"{m.id}.obj.3")).Append(". It can't be changed.</color>");
             return sb.ToString();
         }

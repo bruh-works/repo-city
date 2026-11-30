@@ -132,37 +132,44 @@ namespace RepoCity
             // Controls.
             controls = Group(backdrop.transform, "Controls");
             Label(controls.transform, "CONTROLS", 64, Green, new Vector2(150, 360));
+            // The keyboard's column, and the pad's: the family in the player's hands (or plugged in), both with none.
             string[,] rows =
             {
-                { "", "Keyboard and mouse", "Gamepad" },
-                { "Move", "W A S D", "Left stick" },
-                { "Look", "Mouse (click to grab it)", "Right stick" },
-                { "Sprint, board boost", "Shift", "Click the stick, or RT" },
-                { "Walk slowly", "Ctrl", "" },
-                { "Jump", "Space", "A" },
-                { "Hoverboard", "H", "Y" },
-                { "Enter, fix, pick up, listen", "E", "X" },
-                { "Extract (in the ring)", "Hold Shift", "Hold RT" },
-                { "Call an uplink home (free roam)", "Hold U", "Hold D-pad up" },
-                { "Silence a mast", "Hold E", "Hold X" },
-                { "Revert pulse (missions)", "F", "RB" },
-                { "Patch Module (missions)", "R", "LB" },
-                { "Tool circle (when one's of use)", "Q, or click its middle", "LT" },
-                { "Dispatch: tabs, loadout", "A / D, L", "LB / RB, Y" },
-                { "Pick a floor", "W/S or 0-9, then E", "D-pad, then A" },
-                { "Consoles: press, turn", "Click it, or move and E", "D-pad, then A" },
-                { "Consoles: undo, hint", "Right click or Z, H", "LB, RB" },
-                { "Map, set a waypoint", "M or Tab, then click", "View, then A" },
-                { "Logbook: briefs, reports", "L, or pause", "Start, then Logbook" },
-                { "Search the map", "/ on the map, then type", "View, then D-pad and X" },
-                { "Pause", "Esc", "Start" },
-                { "Frame rate", "F3", "" },
+                // what, the keyboard and mouse, an Xbox pad, a PlayStation pad, both (no pad yet)
+                { "", "Keyboard and mouse", "Xbox pad", "PlayStation pad", "Xbox / PlayStation pad" },
+                { "Move", "W A S D", "Left stick", "Left stick", "Left stick" },
+                { "Look", "Mouse (click to grab it)", "Right stick", "Right stick", "Right stick" },
+                { "Sprint, board boost", "Shift", "Click the stick, or RT", "Click the stick, or R2", "Click the stick, or RT / R2" },
+                { "Walk slowly", "Ctrl", "Tilt the stick part way", "Tilt the stick part way", "Tilt the stick part way" },
+                { "Jump", "Space", "A", "Cross", "A / Cross" },
+                { "Hoverboard", "H", "Y", "Triangle", "Y / Triangle" },
+                { "Enter, fix, pick up, listen", "E", "X", "Square", "X / Square" },
+                { "Extract (in the ring)", "Hold Shift", "Hold RT", "Hold R2", "Hold RT / R2" },
+                { "Call an uplink home (free roam)", "Hold U", "Hold D-pad up", "Hold D-pad up", "Hold D-pad up" },
+                { "Silence a mast", "Hold E", "Hold X", "Hold Square", "Hold X / Square" },
+                { "Revert pulse (missions)", "F", "RB", "R1", "RB / R1" },
+                { "Patch Module (missions)", "R", "LB", "L1", "LB / L1" },
+                { "Tool circle (when one's of use)", "Q, or click its middle", "LT", "L2", "LT / L2" },
+                { "Dispatch: tabs, loadout", "A / D, L", "D-pad, or LB / RB", "D-pad, or L1 / R1", "D-pad, or LB / RB" },
+                { "Pick a floor", "W/S or 0-9, then E", "D-pad, then A", "D-pad, then Cross", "D-pad, then A / Cross" },
+                { "Consoles: press, turn", "Click it, or move and E", "D-pad, then A", "D-pad, then Cross", "D-pad, then A / Cross" },
+                { "Consoles: undo, hint", "Right click or Z, H", "LB, RB", "L1, R1", "LB, RB / L1, R1" },
+                { "Map, set a waypoint", "M or Tab, then click", "View, then A", "Create, then Cross", "View / Create, then A / Cross" },
+                { "Logbook: briefs, reports", "L, or pause", "Start, then Logbook", "Options, then Logbook", "Start / Options, then Logbook" },
+                { "Search the map", "/ on the map, then type", "View, then RB", "Create, then R1", "View / Create, then RB / R1" },
+                { "Pause", "Esc", "Start", "Options", "Start / Options" },
+                { "Frame rate", "F3", "", "", "" },
             };
             for (int r = 0; r < rows.GetLength(0); r++)
-                for (int c = 0; c < 3; c++)
+            {
+                int row = r;
+                for (int c = 0; c < 2; c++)
                     Label(controls.transform, rows[r, c], 24, r == 0 ? Dim : (c == 0 ? Ink : Green), new Vector2(156 + c * 300, 292 - r * 26));
+                ButtonText.Bind(Label(controls.transform, "", 24, r == 0 ? Dim : Green, new Vector2(156 + 2 * 300, 292 - r * 26)), () => PadCell(rows, row));
+            }
             Label(controls.transform, "Dispatch, the green kiosk in the middle of the plaza, sends you on missions. Fix or find what it asks,", 22, Dim, new Vector2(156, -322));
-            Label(controls.transform, "then hold Shift in an uplink's ring till its bar fills, and stay till the push ends. Free roam has no clock.", 22, Dim, new Vector2(156, -352));
+            ButtonText.Bind(Label(controls.transform, "", 22, Dim, new Vector2(156, -352)),
+                            () => $"then hold {Buttons.Shift} in an uplink's ring till its bar fills, and stay till the push ends. Free roam has no clock.");
             controlsBack = Button(controls.transform, "Back", new Vector2(156, -425), () => { if (controlsFromPause) ShowPause(); else ShowTitle(); });
 
             // Pause. Return to Repo City shows only during a run or in free roam (LayoutPause).
@@ -204,6 +211,16 @@ namespace RepoCity
         }
 
         static string MusicLabel => GameMusic.On ? "Music: On" : "Music: Off";
+
+        // A cell of the Controls' pad column: the family in the player's hands, else the one plugged in, else both (and a
+        // PlayStation 4 pad's Share where the 5's has Create).
+        static string PadCell(string[,] rows, int row)
+        {
+            Hands? family = Buttons.Pad ? Buttons.Showing : Buttons.Plugged;
+            if (family == Hands.Xbox) return rows[row, 2];
+            if (family == Hands.PlayStation) return Buttons.Showing == Hands.PlayStation ? rows[row, 3].Replace("Create", Buttons.Map) : rows[row, 3];
+            return rows[row, 4];
+        }
 
         public void ShowTitle()
         {
@@ -478,8 +495,9 @@ namespace RepoCity
             Label(logbook.transform, "LOGBOOK", 64, Green, new Vector2(150, 445));
             tabPages = LogTab("Pages", new Vector2(560f, 445f), () => SetLogbookMode(0));
             tabRecords = LogTab("Records", new Vector2(780f, 445f), () => SetLogbookMode(1));
-            Label(logbook.transform, "W/S or d-pad: pick      A/D or LB/RB: Pages, Records      Wheel, PgUp/PgDn or right stick: read      Esc or B: back",
-                  21, Dim, new Vector2(156, 385));
+            ButtonText.Bind(Label(logbook.transform, "", 21, Dim, new Vector2(156, 385)), () => Buttons.Pad
+                ? $"D-pad or stick: pick      {Buttons.Pick("", "LB/RB", "L1/R1")}: Pages, Records      Right stick: read      {Buttons.Back}: back"
+                : "W/S or d-pad: pick      A/D or LB/RB: Pages, Records      Wheel, PgUp/PgDn or right stick: read      Esc or B: back");
 
             // The list: the newest first, nine at a time.
             var list = new GameObject("List", typeof(RectTransform));
@@ -578,8 +596,8 @@ namespace RepoCity
             }
             if (pad != null)
             {
-                if (pad.dpad.up.wasPressedThisFrame || pad.leftStick.up.wasPressedThisFrame) move--;
-                if (pad.dpad.down.wasPressedThisFrame || pad.leftStick.down.wasPressedThisFrame) move++;
+                if (Buttons.NavUp) move--; // (the d-pad or the stick, repeating while held)
+                if (Buttons.NavDown) move++;
             }
             // The wheel over the list moves through it (over the page, the page scrolls itself).
             var mouse = Mouse.current;

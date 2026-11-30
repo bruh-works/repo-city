@@ -520,7 +520,7 @@ namespace RepoCity
             if (target != null) { target.Release(); Destroy(target); target = null; }
             if (backdropMat != null) Destroy(backdropMat);
             if (GameMusic.Override == Song) GameMusic.Override = null;
-            Cursor.visible = cursorWas;
+            Cursor.visible = cursorWas && !Buttons.Pad; // (hidden while a pad's in use)
             var player = game != null ? game.Player : null;
             if (player != null)
             {

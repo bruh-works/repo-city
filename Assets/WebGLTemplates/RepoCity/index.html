@@ -16,6 +16,10 @@
       #bar { width: min(440px, 64vw); height: 6px; background: #14231b; border-radius: 3px; overflow: hidden; }
       #fill { width: 0; height: 100%; background: #46d36a; transition: width 0.2s; }
       #hint { color: #6f907b; font: 400 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: 0; }
+      /* A pad's buttons don't count as a click for full screen in most browsers, and a browser only shows the game a pad
+         after a button on it is pressed: so a second, quieter line for pads. */
+      .hint2 { color: #557463; font: 400 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: 0; margin-top: -8px;
+               max-width: min(560px, 86vw); text-align: center; }
     </style>
   </head>
   <body>
@@ -25,6 +29,7 @@
         <div>REPO CITY</div>
         <div id="bar"><div id="fill"></div></div>
         <div id="hint">Click to play full screen</div>
+        <div id="padhint" class="hint2">With a controller: press any button on it once the game's up. Full screen still needs a click or a key.</div>
       </div>
     </div>
     <script src="Build/{{{ LOADER_FILENAME }}}"></script>

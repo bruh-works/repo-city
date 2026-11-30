@@ -332,7 +332,7 @@ namespace RepoCity
             compiling.text = "COMPILING...";
             compiling.color = new Color(Green.r, Green.g, Green.b, 0f);
             hint = MakeText("Skip", 24, TextAnchor.LowerRight, new Vector2(1f, 0f), new Vector2(-40f, 24f), new Vector2(600f, 40f));
-            hint.text = "Any key  Skip";
+            ButtonText.Bind(hint, () => Buttons.Pad ? $"{Buttons.Jump}  Skip" : "Any key  Skip");
             hint.color = new Color(1f, 1f, 1f, 0.55f);
             hint.enabled = false;
         }

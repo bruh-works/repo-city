@@ -69,7 +69,7 @@ namespace RepoCity
         Canvas canvas;
         RectTransform layer;
         Font font;
-        Text header, subheader, help, readout, credit, scaleText, tooltip;
+        Text header, subheader, help, readout, credit, scaleText, tooltip, reticle;
         Image tooltipBack, scaleBar;
         Sprite circle, ring, diamond, arrow;
 
@@ -383,7 +383,8 @@ namespace RepoCity
         {
             if (testCursor.HasValue) return ScreenOf(testCursor.Value);
             var mouse = Mouse.current;
-            return mouse != null ? mouse.position.ReadValue() : new Vector2(Screen.width, Screen.height) * 0.5f;
+            if (Buttons.Pad || mouse == null) return new Vector2(Screen.width, Screen.height) * 0.5f; // (a pad's is the middle)
+            return mouse.position.ReadValue();
         }
 
         void HandleInput()
@@ -397,8 +398,9 @@ namespace RepoCity
             // The filter panel takes the clicks and the wheel over it, and the keys while its search box is in use.
             bool overPanel = !testCursor.HasValue && panel.Covers(cursor);
             if (panel.TakesKeys) kb = null;
-            cursorOnMap = testCursor.HasValue ||
+            cursorOnMap = testCursor.HasValue || Buttons.Pad ||
                           (mouse != null && !overPanel && cursor.x >= 0f && cursor.y >= 0f && cursor.x <= Screen.width && cursor.y <= Screen.height);
+            if (reticle != null && reticle.gameObject.activeSelf != (Buttons.Pad && !testCursor.HasValue)) reticle.gameObject.SetActive(Buttons.Pad && !testCursor.HasValue);
 
             // Zoom: the wheel and + - keep the spot under the cursor in place; the triggers zoom on the middle.
             float steps = 0f;
@@ -737,7 +739,8 @@ namespace RepoCity
                 var realCity = game.Real.CityOf(repo.id);
                 string shift = game.InRealCity ? $"\nIts tower in {game.Real.Manifest.name}" : realCity != null ? $"\nIts table shifts into {realCity.name}" : "";
                 var current = game.ActiveWaypoint;
-                string action = current != null && current.repoIndex == hoverRepo ? "Click: clear the waypoint" : "Click: set a waypoint";
+                string click = Buttons.Pad ? Buttons.Confirm : "Click";
+                string action = current != null && current.repoIndex == hoverRepo ? $"{click}: clear the waypoint" : $"{click}: set a waypoint";
                 tooltip.text = $"<b>{repo.id}</b>\n{repo.stars:N0} stars   ·   {district}   ·   since {repo.CreatedYear}\n" +
                                $"{(repo.HasPlace ? repo.ShortPlace : "The Cloud")}{bugs}{shift}\n" +
                                $"{FromRepoMan(hoverDoor)} from Repo Man\n<color=#ffd65c>{action}</color>";
@@ -805,7 +808,13 @@ namespace RepoCity
             header = NewText(root, 36, TextAnchor.UpperLeft, new Vector2(0f, 1f), new Vector2(40f, -24f), Color.white);
             subheader = NewText(root, 19, TextAnchor.UpperLeft, new Vector2(0f, 1f), new Vector2(42f, -72f), new Color(0.6f, 0.95f, 0.68f));
             help = NewText(root, 18, TextAnchor.LowerLeft, new Vector2(0f, 0f), new Vector2(40f, 18f), new Color(0.58f, 0.74f, 0.64f));
-            help.text = "M / Tab / Esc  close      Wheel or + -  zoom      Drag or WASD  pan      C  find Repo Man      Click  set waypoint      Right-click  clear it      /  search";
+            ButtonText.Bind(help, () => Buttons.Pad
+                ? $"{Buttons.Map} / {Buttons.Back}  close      {Buttons.Pick("", "LT / RT", "L2 / R2")}  zoom      Left stick  pan      {Buttons.Board}  find Repo Man      " +
+                  $"{Buttons.Confirm}  set a waypoint under the cross (again: clear it)      D-pad and {Buttons.Interact}  filters      {Buttons.Pick("", "RB", "R1")}  search"
+                : "M / Tab / Esc  close      Wheel or + -  zoom      Drag or WASD  pan      C  find Repo Man      Click  set waypoint      Right-click  clear it      /  search");
+            reticle = NewText(root, 44, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, new Color(1f, 0.84f, 0.36f, 0.9f));
+            reticle.text = "+";
+            reticle.gameObject.SetActive(false);
             readout = NewText(root, 20, TextAnchor.LowerLeft, new Vector2(0f, 0f), new Vector2(40f, 52f), Ink);
             credit = NewText(root, 15, TextAnchor.LowerRight, new Vector2(1f, 0f), new Vector2(-40f, 18f), new Color(0.55f, 0.65f, 0.7f));
             scaleText = NewText(root, 18, TextAnchor.LowerRight, new Vector2(1f, 0f), new Vector2(-40f, 58f), Ink);

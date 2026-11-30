@@ -70,7 +70,7 @@ namespace RepoCity.Run
             ShiftBarFill = freeFill / FreeFillSeconds;
             ShiftBarFull = freeFill >= FreeFillSeconds;
             ShiftBarSeconds = -1;
-            Prompt = ShiftBarFull ? "Shifted. Home to Repo City" : "Hold Shift  Uplink home to Repo City";
+            Prompt = ShiftBarFull ? "Shifted. Home to Repo City" : $"Hold {Buttons.Shift}  Uplink home to Repo City";
             if (ShiftBarFull) { freeHome = true; StartCoroutine(FreeGoHome()); }
         }
 

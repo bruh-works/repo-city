@@ -277,7 +277,7 @@ namespace RepoCity.Run
             if (!ArchiveShown || game.InRealCity || game.Inside || Session.InRun || MenuOpen) return null;
             if (!ArchiveKiosk.AtCounter(position)) return null;
             int unread = ArchiveBook.Unread(Store.Data);
-            return new Interaction { prompt = unread > 0 ? $"E  Archive: {unread} new" : "E  Archive", run = () => StartCoroutine(ArchiveCounter()) };
+            return new Interaction { prompt = unread > 0 ? $"{Buttons.Interact}  Archive: {unread} new" : $"{Buttons.Interact}  Archive", run = () => StartCoroutine(ArchiveCounter()) };
         }
 
         static string Ending(string end) => end switch
@@ -294,7 +294,7 @@ namespace RepoCity.Run
         {
             if (!UpgradeShown || game.InRealCity || game.Inside || Session.InRun || MenuOpen) return null;
             if (!UpgradeKiosk.AtCounter(position)) return null;
-            return new Interaction { prompt = $"E  Upgrades: {Upgrades.Spendable(Store.Data):N0} score to spend", run = () => StartCoroutine(UpgradeCounter()) };
+            return new Interaction { prompt = $"{Buttons.Interact}  Upgrades: {Upgrades.Spendable(Store.Data):N0} score to spend", run = () => StartCoroutine(UpgradeCounter()) };
         }
 
     }

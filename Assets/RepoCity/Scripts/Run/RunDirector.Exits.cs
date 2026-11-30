@@ -400,7 +400,7 @@ namespace RepoCity.Run
                 }
                 float seconds = Session.HoldFor(here.hold);
                 ShiftBarShown = true; // empty, waiting for Shift
-                Prompt = Time.time < pushLockUntil ? "Push rejected. Start again in a moment." : $"Hold Shift  Extract: {seconds:0} seconds in the ring";
+                Prompt = Time.time < pushLockUntil ? "Push rejected. Start again in a moment." : $"Hold {Buttons.Shift}  Extract: {seconds:0} seconds in the ring";
                 if (held && Time.time >= pushLockUntil && !game.Busy && !game.Paused && !game.Player.Frozen)
                 {
                     pushing = here;
@@ -451,9 +451,9 @@ namespace RepoCity.Run
                 }
                 else
                 {
-                    Prompt = left == 0 ? "Extracting... 0 s   Hold Shift till the bar's full to finish the push"
-                           : charging ? $"Extracting... {left} s   Keep holding Shift till the bar's full"
-                           : $"Extracting... {left} s   Hold Shift: the bar isn't full yet";
+                    Prompt = left == 0 ? $"Extracting... 0 s   Hold {Buttons.Shift} till the bar's full to finish the push"
+                           : charging ? $"Extracting... {left} s   Keep holding {Buttons.Shift} till the bar's full"
+                           : $"Extracting... {left} s   Hold {Buttons.Shift}: the bar isn't full yet";
                     // Let go early: once a push, a moment after, he says to keep holding.
                     if (charging) letGoAt = -1f;
                     else if (letGoAt < 0f) letGoAt = Time.time;
@@ -653,7 +653,7 @@ namespace RepoCity.Run
             {
                 if (p.taken || p.inside || Flat(p.at - position) > 2.4f) continue;
                 var page = p;
-                return new Interaction { prompt = $"E  Recover report page {p.n} of {pages.Count}   (Assessment 35-014)", run = () => TakePage(page) };
+                return new Interaction { prompt = $"{Buttons.Interact}  Recover report page {p.n} of {pages.Count}   (Assessment 35-014)", run = () => TakePage(page) };
             }
             return null;
         }
@@ -754,7 +754,7 @@ namespace RepoCity.Run
         public Interaction ShardInteraction(Vector3 position)
         {
             if (shardMarker == null || !Session.ClockRunning || Flat(shardAt - position) > 2.6f) return null;
-            return new Interaction { prompt = $"E  Take the Core Shard ({Items.Weight(ItemKind.CoreShard)} units)", run = () => TakeShard() };
+            return new Interaction { prompt = $"{Buttons.Interact}  Take the Core Shard ({Items.Weight(ItemKind.CoreShard)} units)", run = () => TakeShard() };
         }
 
         /// <summary>Takes the mission's Core Shard (tests call it too).</summary>

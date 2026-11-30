@@ -410,10 +410,10 @@ namespace RepoCity.Run
             }
             if (pad != null)
             {
-                if (pad.dpad.left.wasPressedThisFrame || pad.leftShoulder.wasPressedThisFrame) keys.side--;
-                if (pad.dpad.right.wasPressedThisFrame || pad.rightShoulder.wasPressedThisFrame) keys.side++;
-                if (pad.dpad.up.wasPressedThisFrame) keys.step--;
-                if (pad.dpad.down.wasPressedThisFrame) keys.step++;
+                if (Buttons.NavLeft || pad.leftShoulder.wasPressedThisFrame) keys.side--; // (the d-pad or the stick, repeating)
+                if (Buttons.NavRight || pad.rightShoulder.wasPressedThisFrame) keys.side++;
+                if (Buttons.NavUp) keys.step--;
+                if (Buttons.NavDown) keys.step++;
                 keys.open |= (!his && pad.buttonSouth.wasPressedThisFrame) || pad.buttonWest.wasPressedThisFrame;
                 keys.back |= pad.buttonEast.wasPressedThisFrame || pad.startButton.wasPressedThisFrame;
             }

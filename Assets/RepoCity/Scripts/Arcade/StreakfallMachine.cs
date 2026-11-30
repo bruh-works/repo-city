@@ -115,7 +115,7 @@ namespace RepoCity.Arcade
             if (kiosk != null ? !kiosk.AtCounter(position) : (position - Spot).sqrMagnitude > 2.2f * 2.2f) return null;
             int best = game.Runs.Store.Data.arcadeBest;
             // At the kiosk: Combo's counter (PLAY, BEST, HOW TO), and the game opens from there.
-            return new Interaction { prompt = best > 0 ? $"E  STREAKFALL   (best: {best:N0} contributions)" : "E  STREAKFALL",
+            return new Interaction { prompt = best > 0 ? $"{Buttons.Interact}  STREAKFALL   (best: {best:N0} contributions)" : $"{Buttons.Interact}  STREAKFALL",
                                      run = kiosk != null ? (System.Action)game.Runs.OpenArcadeCounter : Open };
         }
 
@@ -296,7 +296,7 @@ namespace RepoCity.Arcade
             GameFonts.Set(stashText, play.Stashed != null ? Wrap(play.Stashed.message, GameFonts.NeedsHan(play.Stashed.message) ? 17 : 30) : "(empty)");
             if (play.News.Length > 0) { news.text = play.News; play.News = ""; newsUntil = GameClock.UnscaledTime + 2f; }
             else if (GameClock.UnscaledTime > newsUntil) news.text = "";
-            overText.text = play.Over ? $"QUARTER FULL\n{play.Contributions:N0} contributions, {play.WeeksShipped} weeks shipped\n\nE  Play again      Esc  Leave" : "";
+            overText.text = play.Over ? $"QUARTER FULL\n{play.Contributions:N0} contributions, {play.WeeksShipped} weeks shipped\n\n{Buttons.Confirm}  Play again      {Buttons.Back}  Leave" : "";
         }
 
         void ShowPiece(Image[] cells, Streakfall.Commit commit)
@@ -381,12 +381,14 @@ namespace RepoCity.Arcade
             // Left: the commit falling now, and the keys. Right: next, the stash, the stats.
             MakeText("NOW", 20, TextAnchor.UpperLeft, new Vector2(-760, 300), new Vector2(420, 30), Dim);
             nowText = MakeText("", 22, TextAnchor.UpperLeft, new Vector2(-760, 270), new Vector2(420, 130), Ink);
-            MakeText("A/D move   W turn   S faster   Space drop\nShift stash   Esc leave\n\nGamepad: D-pad, A turn, X drop,\nLB/RB stash, B leave",
-                     18, TextAnchor.UpperLeft, new Vector2(-760, -250), new Vector2(460, 140), Dim);
+            ButtonText.Bind(MakeText("", 18, TextAnchor.UpperLeft, new Vector2(-760, -250), new Vector2(460, 140), Dim), () => Buttons.Pad
+                ? $"D-pad or stick  move   {Buttons.Jump}  turn\nDown  faster   {Buttons.Interact}  drop\n{Buttons.Pick("", "LB/RB", "L1/R1")}  stash   {Buttons.Back}  leave"
+                : "A/D move   W turn   S faster   Space drop\nShift stash   Esc leave\n\nGamepad: D-pad, A turn, X drop,\nLB/RB stash, B leave");
             MakeText("NEXT COMMIT", 20, TextAnchor.UpperLeft, new Vector2(330, 300), new Vector2(400, 30), Dim);
             nextCells = Piece(new Vector2(340, 190));
             nextText = MakeText("", 18, TextAnchor.UpperLeft, new Vector2(480, 270), new Vector2(380, 110), Ink);
-            MakeText("STASH  (SHIFT)", 20, TextAnchor.UpperLeft, new Vector2(330, 120), new Vector2(400, 30), Dim);
+            ButtonText.Bind(MakeText("", 20, TextAnchor.UpperLeft, new Vector2(330, 120), new Vector2(400, 30), Dim),
+                            () => Buttons.Pad ? $"STASH  ({Buttons.Pick("", "LB/RB", "L1/R1")})" : "STASH  (SHIFT)");
             stashCells = Piece(new Vector2(340, 10));
             stashText = MakeText("", 18, TextAnchor.UpperLeft, new Vector2(480, 90), new Vector2(380, 110), Ink);
             stats = MakeText("", 24, TextAnchor.UpperLeft, new Vector2(330, -80), new Vector2(520, 260), Ink);

@@ -64,7 +64,10 @@ namespace RepoCity
         public LayerMask collisionMask = ~0;
 
         public float mouseSensitivity = 0.12f;
-        public float stickSensitivity = 140f;
+        public float stickSensitivity = 140f; // (the pad's look before Nov 29: PadYaw, PadPitch and PadCurve now)
+        /// <summary>The right stick at full tilt turns the camera this fast (degrees a second), across and up and down; between,
+        /// the tilt to this power (fine aim near the middle).</summary>
+        public const float PadYaw = 200f, PadPitch = 120f, PadCurve = 1.6f;
 
         /// <summary>Set by the player while he's on the board: the camera blends back and up.</summary>
         public bool Riding { get; set; }
@@ -187,7 +190,17 @@ namespace RepoCity
             Vector2 look = Vector2.zero;
             if (!lent && mouse != null && (Cursor.lockState == CursorLockMode.Locked || mouse.rightButton.isPressed))
                 look += mouse.delta.ReadValue() * mouseSensitivity;
-            if (pad != null) look += pad.rightStick.ReadValue() * stickSensitivity * GameClock.UnscaledDelta;
+            if (pad != null)
+            {
+                // A pad's look: gentle near the middle for fine aim, quick at full tilt (after the stick's own dead zone).
+                var stick = pad.rightStick.ReadValue();
+                float tilt = Mathf.Min(stick.magnitude, 1f);
+                if (tilt > 0.001f)
+                {
+                    var curved = stick / stick.magnitude * Mathf.Pow(tilt, PadCurve);
+                    look += new Vector2(curved.x * PadYaw, curved.y * PadPitch) * GameClock.UnscaledDelta;
+                }
+            }
             Yaw += look.x;
             pitch = Mathf.Clamp(pitch - look.y, -25f, 70f);
 

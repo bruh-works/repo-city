@@ -845,7 +845,7 @@ namespace RepoCity
             PlaceCursor(e, count);
             string want = "";
             if (current != null && current.mode == Mode.Screen && !Typing)
-                want = queue.Exists(q => q.context == current.context) ? "Space / Enter  next" : "Space / Enter  close";
+                want = $"{Buttons.Pick("Space / Enter", "A", "Cross")}  {(queue.Exists(q => q.context == current.context) ? "next" : "close")}";
             if (hint.text != want) hint.text = want;
         }
 

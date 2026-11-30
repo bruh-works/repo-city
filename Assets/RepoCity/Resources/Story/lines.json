@@ -176,7 +176,7 @@
   },
   {
    "id": "m1.obj.3",
-   "text": "Hold Shift to push: 20 s"
+   "text": "Hold {Shift} to push: 20 s"
   },
   {
    "id": "m1.dome",
@@ -800,39 +800,39 @@
   },
   {
    "id": "tut.dispatch",
-   "text": "Dispatch is the green kiosk ahead, in the middle of the plaza. Press E at its counter."
+   "text": "Dispatch is the green kiosk ahead, in the middle of the plaza. Press {E} at its counter."
   },
   {
    "id": "tut.deploy",
-   "text": "Open Mission 1's dossier on the counter with E, then E again to stamp it. When Vela holds out her hand, press Shift."
+   "text": "Open Mission 1's dossier on the counter with {E}, then {E} again to stamp it. When Vela holds out her hand, press {Shift}."
   },
   {
    "id": "tut.beacon",
-   "text": "Follow the red beacon. The compass at the top points to it, and M opens the map."
+   "text": "Follow the red beacon. The compass at the top points to it, and {M} opens the map."
   },
   {
    "id": "tut.board",
-   "text": "H steps onto the hoverboard. Hold Shift to boost."
+   "text": "{H} steps onto the hoverboard. Hold {Shift} to boost."
   },
   {
    "id": "tut.enter",
-   "text": "Press E at the tower door to go inside. The crack is on one of its floors."
+   "text": "Press {E} at the tower door to go inside. The crack is on one of its floors."
   },
   {
    "id": "tut.fix",
-   "text": "Find the glowing crack and press E by it. The elevator (E) changes floors."
+   "text": "Find the glowing crack and press {E} by it. The elevator ({E}) changes floors."
   },
   {
    "id": "tut.leave",
-   "text": "Fixed. Press E at the door to leave, then follow the gold marker to the ring."
+   "text": "Fixed. Press {E} at the door to leave, then follow the gold marker to the ring."
   },
   {
    "id": "tut.ring",
-   "text": "Stand in the gold ring and hold Shift till the bar fills. Then stay in the ring till the push is done."
+   "text": "Stand in the gold ring and hold {Shift} till the bar fills. Then stay in the ring till the push is done."
   },
   {
    "id": "tut.next",
-   "text": "Banked. Dispatch has more on its counter now: A and D pick."
+   "text": "Banked. Dispatch has more on its counter now: {AD} pick."
   },
   {
    "id": "rumor.loose.4.debunked",
@@ -848,7 +848,7 @@
   },
   {
    "id": "tx.hud",
-   "text": "Hold E to silence the mast: {secs} s"
+   "text": "Hold {E} to silence the mast: {secs} s"
   },
   {
    "id": "tx.start",
@@ -1508,7 +1508,7 @@
   },
   {
    "id": "archive.empty.relay",
-   "text": "No packets yet. They ride the streets: press E to catch one."
+   "text": "No packets yet. They ride the streets: press {E} to catch one."
   },
   {
    "id": "archive.empty.report",

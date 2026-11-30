@@ -333,7 +333,7 @@ namespace RepoCity.Run
             {
                 if (Flat(p.at - position) > 3f) continue;
                 var packet = p;
-                return new Interaction { prompt = "E  Catch the rumor packet", run = () => Catch(packet) };
+                return new Interaction { prompt = $"{Buttons.Interact}  Catch the rumor packet", run = () => Catch(packet) };
             }
             return null;
         }
@@ -417,7 +417,7 @@ namespace RepoCity.Run
         public Interaction GhostInteraction(Vector3 position)
         {
             if (ghostRoot == null || ghostDone || ghostStep >= 0 || Session.InRun || Flat(ghostAt - position) > 3f) return null;
-            return new Interaction { prompt = $"E  Listen to {ghostDef.name}", run = () => Meet() };
+            return new Interaction { prompt = $"{Buttons.Interact}  Listen to {ghostDef.name}", run = () => Meet() };
         }
 
         /// <summary>Starts the ghost's route (tests call it too).</summary>

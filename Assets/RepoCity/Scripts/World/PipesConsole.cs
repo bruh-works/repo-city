@@ -106,9 +106,13 @@ namespace RepoCity
             title = ConsoleUi.Label(root.transform, font, 34, new Vector2(0f, board * 0.5f + 92f), new Color(0.75f, 1f, 0.8f));
             status = ConsoleUi.Label(root.transform, font, 26, new Vector2(0f, board * 0.5f + 44f), new Color(0.55f, 0.85f, 0.65f));
             footer = ConsoleUi.Label(root.transform, font, 22, new Vector2(0f, -board * 0.5f - 88f), new Color(0.55f, 0.7f, 0.65f));
-            footer.text = "Point and click, or WASD / arrows and E:  turn a tile\n" +
-                          "Right click, Z or Backspace:  take it back, quietly      H:  a hint\n" +
-                          "R  start over      Esc  walk away      (both make noise)";
+            ButtonText.Bind(footer, () => Buttons.Pad
+                ? $"D-pad or stick, then {Buttons.Confirm}:  turn a tile\n" +
+                  $"{Buttons.Pick("", "LB", "L1")}:  take it back, quietly      {Buttons.Pick("", "RB", "R1")}:  a hint\n" +
+                  $"{Buttons.Board}  start over      {Buttons.Back}  walk away      (both make noise)"
+                : "Point and click, or WASD / arrows and E:  turn a tile\n" +
+                  "Right click, Z or Backspace:  take it back, quietly      H:  a hint\n" +
+                  "R  start over      Esc  walk away      (both make noise)");
             footer.rectTransform.sizeDelta = new Vector2(1200f, 100f);
 
             tiles = new Tile[N * N];
@@ -227,10 +231,10 @@ namespace RepoCity
                 }
                 if (pad != null)
                 {
-                    if (pad.dpad.left.wasPressedThisFrame) dx--;
-                    if (pad.dpad.right.wasPressedThisFrame) dx++;
-                    if (pad.dpad.up.wasPressedThisFrame) dy--;
-                    if (pad.dpad.down.wasPressedThisFrame) dy++;
+                    if (Buttons.NavLeft) dx--; // (the d-pad or the stick, repeating)
+                    if (Buttons.NavRight) dx++;
+                    if (Buttons.NavUp) dy--;
+                    if (Buttons.NavDown) dy++;
                 }
                 if (dx != 0 || dy != 0)
                     Cursor = new Vector2Int(Mathf.Clamp(Cursor.x + dx, 0, N - 1), Mathf.Clamp(Cursor.y + dy, 0, N - 1));

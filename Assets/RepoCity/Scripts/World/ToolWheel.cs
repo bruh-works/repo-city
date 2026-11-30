@@ -142,7 +142,9 @@ namespace RepoCity
             patch.state.text = !patchOn ? "" : patches > 0 ? $"x{patches}" : "none";
             patch.ring.fillAmount = 1f;
             patch.ring.color = patch.useful ? PatchColor : patches > 0 ? Dim(PatchColor) : Idle;
-            hubKey.text = Gamepad.current != null ? "Q / LT" : "Q";
+            hubKey.text = Buttons.Tools; // (each name for the hands in use)
+            patch.key.text = Buttons.Patch;
+            revert.key.text = Buttons.Revert;
         }
 
         static Color Dim(Color c) => new Color(c.r * 0.6f, c.g * 0.6f, c.b * 0.6f, 1f);
